@@ -1,16 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+export PYTHONDONTWRITEBYTECODE=1
 
-ROOT="$(cd "$(dirname "$BASH_SOURCE")/.." && pwd)"
-cd "$ROOT"
-
+npm run ai:check
 bash tests/test_todo_state.sh
-python3 tests/test_manifest_registry.py
-python3 tests/test_validate_portability.py
+python3 -m unittest discover -s tests -p 'test_*.py'
+node --test tests/*.test.mjs
 bash tests/test_post_conversation_hook.sh
-bash .codex/scripts/workflow-health-check.sh
-bash .codex/scripts/check-env-template.sh --strict
-python3 .agent-sync/sync_agents.py --check
-./.agents/skills/security-secret-audit/scripts/audit-secrets.sh --all
+bash .ai/scripts/check-env-template.sh --strict
+.ai/scripts/audit-secrets.sh --all --project --strict
 
 printf 'All Study System validations passed.\n'

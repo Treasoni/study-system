@@ -1,108 +1,27 @@
 # Study System
 
-学习笔记自动化生产系统。
+本仓库用于学习笔记生产和 Obsidian 发布。入口由 Rulesync 从 `.ai/rules/00-project.md` 生成。修改公共源后依次执行 `npm run ai:preview`、`npm run ai:sync`、`npm run ai:check`。首次克隆执行 `npm run ai:setup`。所有配置仅限项目，保留客户端私有配置。
 
-## 可用工作流
+## 任务开始前
 
-每个工作流由「planner + orchestrator + workflow definition + state template」组成：
+1. 先读 `.ai/guides/workflow-routing.md`。在修改文件、运行项目命令或调用外部服务前，用原始请求匹配触发条件和排除项。多条命中时取最具体的一条，仍有歧义时先询问用户。
+2. 阅读 `docs/ai/progress.md` 与 `docs/ai/tasks.md`，按需查阅 `docs/ai/architecture.md`、`docs/ai/decisions.md`、`docs/ai/issues.md`。检查 `git status --short --branch` 和 `git log -5 --oneline`，核实已有工作和修改范围。
+3. 开发任务开始时在 tasks.md 登记负责人、状态和范围。遇到同一文件或同一任务有未完成改动，先协调范围。保护他人工作，禁止擅自覆盖、回滚、提交或推送。只读查询无需登记或更新文档。
 
-| 工作流 | 对应 planner | 定义文件 | 用途 |
-|-------|-------------|-----------|------|
-| learning-note-flow | `/research-planner` | `.claude/workflows/learning-note-flow/` | 完整学习笔记生产 + Obsidian 发布 + MOC 同步 |
-| legacy-note-import-flow | `/legacy-note-importer` | `.claude/workflows/legacy-note-import-flow/` | 已有旧笔记批量导入、规范化、可选更新与 MOC 同步 |
-| batch-note-update-flow | `/batch-note-updater` | `.claude/workflows/batch-note-update-flow/` | 多篇既有笔记批量更新、逐篇局部 patch 与 MOC 同步 |
+## 笔记工作流
 
-> 新增工作流：在 `.claude/workflows/{workflow-id}/` 创建 `workflow.md`、`state-template.md` 和 `routing.yaml`，并新建对应 planner 或入口 skill。
-> orchestrator 通常不直接面向用户，由各 planner 或入口 skill 调用。上游负责领域特定的意图澄清，orchestrator 负责生成 `workspace/workflow-runs/*.workflow.md`。
+- 命中 Required 工作流时先读对应 `.ai/workflows/<workflow-id>/workflow.md`。由入口技能澄清意图，workflow-orchestrator 根据 state-template.md 创建或恢复 `workspace/workflow-runs/<run-id>.workflow.md`。使用 WORKSPACE_PATH 指定工作区时沿用该路径。不得重复创建。
+- 每个技能和角色先读当前状态文件，核实 YAML、阶段标记和前置条件。每阶段由主 Agent 使用 `.ai/scripts/todo-state.sh` 执行 start，用户确认后执行 confirm 再 complete。禁止手改阶段标记、代替用户确认或任意跳步。仅在工作流允许时用 mode、skip 或 block 并记录原因。
+- “开始写笔记”“启动写笔记”“创建学习笔记”由 research-planner 发起，先检查同主题已有运行。旧笔记导入用 legacy-note-importer，批量更新用 batch-note-updater，单篇局部更新用 note-updater。发布前确认 Obsidian 位置，未指定时只保存到项目 output/。每章和每个阶段都须按定义等待用户确认。
+- 按 `.ai/guides/common/agent-invocation.md` 调用写作角色，传入当前状态路径。大纲用 `outline-generator`，逐章写作用 `chapter-writer`，组装用 `note-assembler`。支持且获准委派时使用原生子 Agent，否则在当前线程读取 `.ai/subagents/<name>.md` 正文执行。主 Agent 统一维护状态和章节清单。
+- 新增、修改、重命名或删除工作流须同步 routing.yaml，运行 `.ai/scripts/sync-workflow-routing.sh` 及其 `--check` 检查。
 
-## 核心原则
+## 公共资源
 
-### 必须执行 workflow state file
+项目运行时资源统一维护在 `.ai/`。技能见 `.ai/skills/` 及 `.ai/guides/common/skill-invocation.md`。按任务读取 `.ai/guides/research-tools.md`、`.ai/guides/obsidian/note-system.md`、`.ai/guides/common/env.md` 和 `.ai/guides/common/sync-workflow.md`。高频提示遵循 `.ai/guides/common/prompt-cache.md`，固定规则在前，动态内容按需读取。复盘、审计和维护 `.learnings/` 使用 `digest`。
 
-**每个技能/Agent 启动时必须:**
-1. 读取 `workspace/workflow-runs/*.workflow.md` 中的当前运行状态文件
-2. 确认当前阶段状态
-3. 通过 `.claude/scripts/todo-state.sh` 启动或完成阶段
-4. 不可跳步，不可不做
+询问可用研究工具时按 `.ai/guides/research-tools.md` 盘点。更新技能列表使用 `npm run ai:sync`。提交前检查见 `.ai/guides/common/pre-commit.md`。为其他项目安装工作流、缓存规则、技能索引或 Manifest 时读取 `tools/agent-templates/README.md`。
 
-**状态流转（[PN] 标记精准定位，不跨阶段污染）**:
-```
-[PN] ⬜ 未开始 → [PN] 🔲 进行中 → [PN] ✅ 已完成
-```
+## 开发交接
 
-### 断点恢复机制
-
-1. **读取状态**: 每个技能启动时读取当前 workflow state file
-2. **验证前置**: 检查前置阶段是否为 ✅
-3. **更新状态**: 开始时调用 `todo-state.sh start PN`，完成后调用 `todo-state.sh complete PN`
-4. **阶段推进**: 由状态脚本更新 `当前阶段` 字段和 YAML recovery metadata
-
-## 文件结构
-
-```
-${WORKSPACE_PATH:-./workspace}/
-├── {topic-slug}/
-│   ├── 00_intent.md
-│   ├── 01_explore_result.md
-│   ├── 02_deep_research.md
-│   ├── 03_outline.md
-│   ├── chapters/
-│   └── output/
-├── workflow-runs/
-│   └── {run-id}.workflow.md
-└── ...
-```
-
-## 技能依赖关系
-
-核心链路：
-
-```
-research-planner → workflow-orchestrator（生成命名 workflow state file）
-→ research-collector → outline-generator → chapter-writer
-→ note-assembler → note-beautifier → moc-organizer
-```
-
-## 工作流执行规则
-
-### 阶段完成检查点
-
-每阶段结束都必须让用户确认后才进入下一阶段:
-
-| 阶段 | 检查点内容 |
-|------|-----------|
-| 0 → 1 | 用户确认意图文件和研究计划 |
-| 1 → 2 | 用户确认素材质量 |
-| 2 → 3 | 用户确认大纲顺序和深度 |
-| 3 → 4 | 用户确认大纲（大纲模式） |
-| 4 → 5 | 所有章节写作完成 |
-| 5 → 6 | 用户确认组装结果和 Obsidian 输出位置 |
-| 6 → 7 | 用户确认是否同步 MOC |
-
-### 错误处理
-
-| 情况 | 处理方式 |
-|------|---------|
-| 缺少意图文件 | 重新调用 `/research-planner` |
-| 缺少素材文件 | 重新调用 `/research-collector` |
-| 缺少大纲文件 | 重新调用 `outline-generator` |
-| 缺少章节文件 | 重新调用 `chapter-writer` |
-| 缺少输出位置 | 先保存到项目 `output/`，等待用户指定 Obsidian 位置 |
-| 已有一批旧笔记要接入项目 | 调用 `legacy-note-importer`，先盘点和生成迁移计划 |
-| 多篇旧笔记过时 | 调用 `batch-note-updater`，先生成更新清单和批量计划 |
-| 旧笔记过时 | 调用 `note-updater`，不要重跑完整新笔记流程 |
-
-## Workflow Todo State
-
-Named workflow state files are the source of truth for every routed workflow.
-
-- Workflow definitions live under `.claude/workflows/{workflow-id}/`.
-- Workflow state files live under `workspace/workflow-runs/` and should be named after the task.
-- Before any action that changes project files, runs project commands, or calls external services, read `.claude/rules/workflow-routing.md` and match the user's original request against its triggers and exclusions.
-- When a `Required: yes` workflow matches, read its `workflow.md`, create or resume its state file, and start the current phase before doing the work. Do not take the ordinary execution path instead.
-- If the route is ambiguous, ask the user before acting.
-- Read the active workflow state file before starting any phase; do not skip prerequisite phases.
-- Change phase state only through `.claude/scripts/todo-state.sh`.
-- Use one unique phase status line per phase, for example `> [P0] ⬜ 未开始`.
-- On resume after interruption, inspect the YAML frontmatter and current phase before acting.
-- Each workflow directory must contain a `routing.yaml`. After creating, changing, renaming, or deleting a workflow, run `.claude/scripts/sync-workflow-routing.sh`; the update is incomplete until `.claude/scripts/sync-workflow-routing.sh --check` passes.
+完成或暂停时，重新读取当前任务和进度，只更新自己负责的条目。在 `docs/ai/tasks.md` 更新状态，在 `docs/ai/progress.md` 记录改动、验证命令和结果、未验证项、阻塞与下一步。重要决策、问题和变更分别写入 `docs/ai/decisions.md`、`docs/ai/issues.md`、`docs/ai/changelog.md`。项目定位或架构变化同步 `docs/ai/overview.md` 和 `docs/ai/architecture.md`。不要将关键决定只留在对话里，禁止记录密钥、个人路径和私人笔记正文。

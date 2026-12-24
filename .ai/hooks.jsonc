@@ -1,0 +1,14 @@
+{
+  "hooks": {
+    "sessionStart": [
+      { "type": "command", "command": "python3 .ai/hooks/read_learnings.py" }
+    ]
+  },
+  "codexcli": {
+    "hooks": {
+      "stop": [
+        { "type": "command", "command": "python3 .ai/hooks/post_conversation.py" }
+      ]
+    }
+  }
+}

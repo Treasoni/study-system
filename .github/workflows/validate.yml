@@ -17,5 +17,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.15.0"
+          cache: npm
+      - name: Ensure ripgrep is available
+        run: command -v rg || (sudo apt-get update && sudo apt-get install -y ripgrep)
+      - name: Generate local agent files from a clean checkout
+        run: npm run ai:setup
+      - name: Reject stale source indexes and entry points
+        run: git diff --exit-code -- .ai AGENTS.md CLAUDE.md
       - name: Run repository validation
-        run: bash tests/run.sh
+        run: npm test

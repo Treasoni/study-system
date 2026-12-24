@@ -1,8 +1,6 @@
 # Study System
 
-Study System 是一个面向学习笔记生产的 Codex 项目模板。它把资料收集、结构化写作、旧笔记导入、旧笔记更新、Obsidian 美化和 MOC 索引整理拆成可恢复的阶段，让你可以用 Codex 按步骤产出可维护的 Markdown 学习笔记。
-
-这个仓库同时保留 Claude Code 配置镜像，但日常使用 Codex 时只需要关注 `AGENTS.md` 和 `.codex/`。
+Study System 面向学习笔记生产。你可以在 Codex 中收集资料，在 Claude Code 中继续写作，再将确认过的内容发布到 Obsidian。两个客户端读取同一套规则、工作流和项目记忆。
 
 ## 适合做什么
 
@@ -15,21 +13,23 @@ Study System 是一个面向学习笔记生产的 Codex 项目模板。它把资
 
 ## 快速开始
 
-### 1. 准备项目
+### 1. 安装项目配置
+
+使用 Node.js 22.22.2+（22.x）、24.15.0+（24.x）或 26+，以及 npm、Python 3.9+、Git、Bash、Perl 和 ripgrep。CI 使用 Node.js 24.15.0 和 Python 3.11。
 
 ```bash
 git clone <your-repo-url> study-system
 cd study-system
-cp .env.example .env
+npm run ai:setup
 ```
 
-`.env.example` 只包含当前脚本真正读取的最小配置。`.env` 不要提交到 Git。默认工作区是 `./workspace`，项目内路径优先使用相对路径。
+首次安装或锁文件变更时，setup 会用 npm ci 按锁文件重建本地依赖、生成配置并校验。仓库不需要全局安装 Rulesync。日常更新共享资源后用 `npm run ai:sync`。
 
-需要 Obsidian 路径、模型、供应商或服务配置时，查看 `.env.optional.example`，只复制所需变量到你自己的本地 `.env`。自动提交默认关闭；启用 `CODEX_AUTO_GIT=1` 后仍需手动推送。
+默认工作区是 `./workspace`。需要更改时，在启动客户端前设置 WORKSPACE_PATH。可用 `cp .env.example .env` 保存本地设置，按需参考 `.env.optional.example`。这些文件不会自动加载，请通过实际启动环境传入变量。不要提交 .env。
 
-### 2. 在 Codex 中打开项目
+### 2. 使用 Codex 或 Claude Code
 
-把 Codex 的工作目录切到本仓库根目录。Codex 会读取 `AGENTS.md`，并按 `.codex/rules/`、`.codex/skills/` 和 `.codex/workflows/` 中的项目规则执行。
+从仓库根目录打开客户端。Codex 读取 AGENTS.md，Claude Code 读取 CLAUDE.md。已打开的会话可能需要重启才能发现新增技能。只在你信任的项目中启用 Hook。
 
 常用说法示例：
 
@@ -45,13 +45,13 @@ cp .env.example .env
 批量更新 vault/AI 目录下关于 OpenAI API 的旧笔记
 ```
 
-Codex 会先判断是否命中强制工作流。命中后会创建或恢复 `workspace/workflow-runs/*.workflow.md` 状态文件，并在每个阶段结束时让你确认后再继续。
+客户端会先判断是否命中强制工作流。命中后会创建或恢复 `workspace/workflow-runs/*.workflow.md` 状态文件，并在每个阶段结束时让你确认后再继续。
 
 ## 三条核心工作流
 
 ### 新主题学习笔记
 
-适合“想学”“研究一下”“帮我整理某个主题”。
+可以说“开始写笔记”“想学”“研究一下”或“帮我整理某个主题”。未给主题时先询问，已有同主题运行时从当前阶段恢复。
 
 ```text
 research-planner
@@ -76,7 +76,7 @@ workspace/<project-slug>/
 └── output/final_note.md
 ```
 
-如果要发布到 Obsidian，请告诉 Codex vault 路径、目标目录和可选 MOC 路径。未指定时，最终笔记只会写入项目 `output/`。
+如果要发布到 Obsidian，请告诉当前 Agent vault 路径、目标目录和可选 MOC 路径。未指定时，最终笔记只会写入项目 `output/`。
 
 ### 旧笔记导入
 
@@ -103,53 +103,66 @@ batch-note-updater
 
 流程会先生成更新清单和批量计划，再逐篇做局部更新。它的重点是小范围 patch，而不是重写整篇笔记。
 
-## 常用目录
+## 跨 Agent 开发
+
+新任务先查看[当前进度](docs/ai/progress.md)、[任务表](docs/ai/tasks.md)及 Git 状态。接手时确认修改范围和最近验证结果。结束或暂停时更新自己的任务行，写明改动、测试、阻塞和下一步。跨机器协作需要共享相同版本的 Git 文件。项目文档不包含其他客户端的对话历史。
+
+| 位置 | 用途 |
+| --- | --- |
+| `.ai/rules/`、`.ai/guides/` | 启动入口和按需读取的规范 |
+| `.ai/skills/`、`.ai/subagents/` | 共享技能、角色正文及客户端专用参数 |
+| `.ai/workflows/`、`.ai/scripts/` | 三条业务工作流和状态管理 |
+| `.ai/hooks.jsonc`、`.ai/hooks/`、`.ai/mcp.jsonc` | Hook 注册、实现和 MCP 服务清单 |
+| `.ai/platform/` | Manifest 注册策略和校验器 |
+| [tools/agent-templates](tools/agent-templates/README.md) | 可导出的工作流、提示缓存、Manifest 与技能索引模板及共享 profiles |
+| [docs/ai](docs/ai/overview.md) | 项目记忆、决策、已知问题和变更 |
+| `.learnings/` | 经验和错误复盘 |
+| `workspace/` | 笔记产物和每次运行的状态 |
+
+### 九个项目技能
+
+| 场景 | 入口 |
+| --- | --- |
+| 启动新笔记、恢复已有任务、收集资料 | `research-planner`、`workflow-orchestrator`、`research-collector` |
+| 导入旧笔记、批量或单篇更新 | `legacy-note-importer`、`batch-note-updater`、`note-updater` |
+| 美化发布、维护目录、经验复盘及修复 | `note-beautifier`、`moc-organizer`、`digest` |
+
+首次从 17 个技能的版本升级时，旧的 `note-starter` 和 `maintain-learnings` 分别改用 `research-planner` 和 `digest`。工具盘点按[研究工具指南](.ai/guides/research-tools.md)执行。复盘时可运行 `python3 .ai/skills/digest/scripts/audit_learnings.py --json` 查看问题聚类。
+
+技能索引由 `ai:sync` 更新。提交前检查见[审计说明](.ai/guides/common/pre-commit.md)。其余可分发工具见[模板目录](tools/agent-templates/README.md)。
+
+### 日常命令
+
+| 命令 | 用途 |
+| --- | --- |
+| `npm run ai:preview` | 只读预览技能索引和客户端差异 |
+| `npm run ai:sync` | 更新技能索引、工作流路由及 Rulesync 生成物 |
+| `npm run ai:check` | 验证生成物、索引、工作流、Manifest 和共享记忆 |
+| `npm test` | 完整回归、环境变量模板和提交前检查 |
+
+遵循[同步规范](.ai/guides/common/sync-workflow.md)。两个入口由 `.ai/rules/00-project.md` 生成并提交。技能副本、原生角色、客户端设置、Hook 锁和 MCP 输出在每个工作副本生成。空 MCP 清单可能不会创建 Codex 的 config.toml。生成目录内的修改可能被覆盖。卸载或重命名资源时，先确认旧副本归属再清理。详见[架构与扩展方式](docs/ai/architecture.md)。
+
+### 从旧版升级
+
+从旧分支切换前确认已有改动都已保存，尤其是客户端目录中未跟踪的自定义文件。新版本不再维护项目级 CodeBuddy 配置。首次切换运行 `npm run ai:setup`，保留旧的工作区与命名运行文件。新入口按 workflow_id 定位当前工作流定义。历史记录里的 created_from 可保留旧值。
+
+Rulesync 保留个人安装的技能。若曾生成 17 个技能，请核对 `.agents/skills/` 和 `.claude/skills/` 下的旧副本，把确认属于旧项目的下列目录移到技能目录外备份，再重新加载客户端。保留个人文件和链接。
 
 ```text
-.
-├── AGENTS.md                  # Codex 项目入口规则
-├── .env.example               # 环境变量模板
-├── .env.optional.example      # 按需复制的可选配置参考
-├── .codex/
-│   ├── skills/                # 项目级 Codex skills
-│   ├── workflows/             # 命名工作流定义
-│   ├── rules/                 # 长期规则
-│   ├── agents/                # 可模拟的写作 agent 角色
-│   ├── scripts/               # 状态、同步和辅助脚本
-│   ├── platform/              # manifest 注册表、Schema 与策略
-│   └── hooks.json             # 项目本地 hooks
-├── templates/                 # prompt cache 优化模板
-└── workspace/                 # 默认运行产物目录，按需生成
+note-starter            maintain-learnings     tool-discovery       security-secret-audit
+sync-skill-registry     workflow-todo-state    manifest-platform    prompt-cache-optimizer
 ```
-
-Codex 专用配置只写在 `.codex/`。不要手动把 Codex 配置写到全局 `~/.codex/`，也不要在普通 Codex 任务里修改 `.claude/`。
 
 ## Agent Platform manifest
 
-Workflow、Skill、Subagent 和 Hook 都使用相邻的 `manifest.yaml` 声明统一的名称、SemVer 版本、入口、能力、依赖和请求权限。`.codex/platform/` 会按约定目录自动发现这些工件，而不是维护一份手写清单：
+Workflow、Skill、Subagent 和 Hook 都使用相邻的 `manifest.yaml` 声明统一的名称、SemVer 版本、入口、能力、依赖和请求权限。`.ai/platform/` 会按约定目录自动发现这些工件，而不是维护一份手写清单：
 
 ```bash
-python3 .codex/platform/manifest-registry.py --root . validate
-python3 .codex/platform/manifest-registry.py --root . list
+python3 .ai/platform/manifest-registry.py --root . validate
+python3 .ai/platform/manifest-registry.py --root . list
 ```
 
-权限是“请求”而不是授权：真实执行仍由 Codex 的用户授权、工具策略和宿主环境决定。要复用到另一个项目，复制或安装本项目的 `.codex/skills/manifest-platform/`，然后运行：
-
-```bash
-.codex/skills/manifest-platform/scripts/install.sh --target /path/to/other-project
-```
-
-安装后用 `manifest-registry.py init` 为新工件生成最小 manifest，再按真实能力收紧权限；详见 `.codex/platform/README.md`。
-
-若另一个项目还没有这个 Skill，可先复制它的自包含目录：
-
-```bash
-mkdir -p /path/to/other-project/.codex/skills
-cp -R /path/to/study-system/.codex/skills/manifest-platform \
-  /path/to/other-project/.codex/skills/
-/path/to/other-project/.codex/skills/manifest-platform/scripts/install.sh \
-  --target /path/to/other-project
-```
+权限声明由客户端的用户授权、工具策略和宿主环境执行。用 `manifest-registry.py init` 为新工件生成最小 Manifest，再按真实能力收紧权限。参见[注册表说明](.ai/platform/README.md)和[对外安装示例](tools/agent-templates/README.md)。
 
 ## 状态文件怎么用
 
@@ -161,41 +174,42 @@ workspace/workflow-runs/import-old-notes.workflow.md
 workspace/workflow-runs/update-ai-notes.workflow.md
 ```
 
-状态切换由脚本维护：
+主 Agent 通过状态脚本推进阶段。以已创建的示例文件为例，第一步只启动 P0。后两步在用户实际确认意图后执行。
 
 ```bash
-.codex/scripts/todo-state.sh workspace/workflow-runs/demo.workflow.md start P0
-.codex/scripts/todo-state.sh workspace/workflow-runs/demo.workflow.md complete P0
-.codex/scripts/todo-state.sh workspace/workflow-runs/demo.workflow.md skip P3 "用户选择随性模式"
-.codex/scripts/todo-state.sh workspace/workflow-runs/demo.workflow.md block P2 "素材来源不足"
+.ai/scripts/todo-state.sh workspace/workflow-runs/demo.workflow.md start P0
+.ai/scripts/todo-state.sh workspace/workflow-runs/demo.workflow.md confirm P0 "用户确认研究方向"
+.ai/scripts/todo-state.sh workspace/workflow-runs/demo.workflow.md complete P0
 ```
 
-通常不需要你手动运行这些命令；Codex 会按工作流规则调用。你只需要在阶段检查点确认方向、质量和输出位置。
+客户端会按工作流规则调用这些命令。你只需要在阶段检查点确认方向、质量和输出位置。
 
 ## 使用 prompt cache 模板
 
-`templates/` 目录可复制到其他项目，用来优化 Codex、Claude Code 或两者的提示缓存命中率。
+使用提示缓存模板可将规则安装到 Codex、Claude Code 或其他受支持的 agent 项目。
 
 先只检查，不写入文件：
 
 ```bash
-bash templates/prompt-cache-bootstrap.sh --check --platform both --target /path/to/project
+bash tools/agent-templates/prompt-cache/scripts/prompt-cache-bootstrap.sh \
+  --check --platform both --target /path/to/project
 ```
 
 确认后安装：
 
 ```bash
-bash templates/prompt-cache-bootstrap.sh --apply --platform both --target /path/to/project
+bash tools/agent-templates/prompt-cache/scripts/prompt-cache-bootstrap.sh \
+  --apply --platform both --with-skill --target /path/to/project
 ```
 
 只配置一个平台时，把 `both` 换成 `codex` 或 `claude`。
 
 ## 检查项目健康
 
-工作流、agent 或 skill 变更后，先运行工作流健康检查，确认没有旧 `todo.md` 状态文件引用、手写阶段 `sed`、过期 `.claude/skills` 示例路径或陈旧 routing 表：
+工作流、agent 或 skill 变更后，先运行工作流健康检查，确认没有旧 `todo.md` 状态文件引用、手写阶段 `sed`、陈旧路由表或 Manifest 错误：
 
 ```bash
-.codex/scripts/workflow-health-check.sh
+.ai/scripts/workflow-health-check.sh
 ```
 
 看到下面这行就表示检查通过：
@@ -212,7 +226,7 @@ Workflow health check passed.
 bash tests/run.sh
 ```
 
-该命令会执行状态机与平台回归测试、工作流健康检查、严格环境模板检查、Codex/Claude 镜像检查和 Git 历史密钥扫描；GitHub Actions 在 push 和 pull request 上执行同一套校验。
+该命令会执行状态机与平台回归测试、工作流健康检查、严格环境模板检查、双端配置生成与交接测试和 Git 历史密钥扫描；GitHub Actions 在 push 和 pull request 上执行同一套校验。
 
 ## 检查环境变量模板
 
@@ -221,7 +235,7 @@ bash tests/run.sh
 最常用的命令：
 
 ```bash
-.codex/scripts/check-env-template.sh
+.ai/scripts/check-env-template.sh
 ```
 
 看到下面这行就表示基础检查通过：
@@ -239,13 +253,13 @@ Env template check passed.
 如果你希望“未被引用的模板变量”也导致失败，使用严格模式：
 
 ```bash
-.codex/scripts/check-env-template.sh --strict
+.ai/scripts/check-env-template.sh --strict
 ```
 
 如果要检查另一个模板文件，使用：
 
 ```bash
-.codex/scripts/check-env-template.sh --env-file .env.production.example
+.ai/scripts/check-env-template.sh --env-file .env.production.example
 ```
 
 常见输出和处理方式：
@@ -260,7 +274,7 @@ Env template check passed.
 
 1. 新增或修改代码中的环境变量读取后。
 2. 更新 `.env.example` 后。
-3. 修改 `.codex/scripts`、hooks 或 workflow 后。
+3. 修改 `.ai/scripts`、hooks 或 workflow 后。
 4. 提交前做一次安全检查。
 
 ## 协作和安全约定
@@ -268,27 +282,27 @@ Env template check passed.
 - 提交前先查看 `git status --short`，不要覆盖他人的未提交改动。
 - 不提交 `.env`、API key、token、私钥或本地个人配置。
 - 不把用户机器上的绝对路径硬编码进项目产物。
-- 修改 `.codex/skills`、`.codex/agents`、`.codex/rules` 或 `.codex/scripts` 后，需要运行 `.codex/scripts/sync-codex-to-claude.sh` 维护 Claude Code 镜像。
-- 新增、修改、重命名或删除工作流后，需要运行 `.codex/scripts/sync-workflow-routing.sh`，并确保 `--check` 通过。
+- 运行时配置修改 `.ai/` 公共源，对外模板修改 `tools/agent-templates/`。Codex Stop Hook 仅报告改动。独立提交前检查可运行 `.ai/scripts/audit-secrets.sh --staged --project --strict`。
+- 新增、修改、重命名或删除工作流后，需要运行 `.ai/scripts/sync-workflow-routing.sh`，并确保 `--check` 通过。
 - Obsidian 发布前先确认目标 vault、目录和同名文件处理策略。
 
 ## 给使用者的推荐流程
 
-1. 先用自然语言告诉 Codex 你的目标、已有材料、期望深度和输出位置。
-2. 等 Codex 生成阶段计划或状态文件后，确认第一阶段是否符合你的意图。
+1. 先用自然语言告诉当前 Agent 你的目标、已有材料、期望深度和输出位置。
+2. 等当前 Agent 生成阶段计划或状态文件后，确认第一阶段是否符合你的意图。
 3. 每个检查点只反馈方向、删改要求和质量标准，不需要手动维护中间文件。
 4. 最终发布前确认保存到项目 `output/` 还是 Obsidian vault。
-5. 发布后如需要索引，提供 MOC 文件路径，让 Codex 只追加索引，不复制正文。
+5. 发布后如需要索引，提供 MOC 文件路径，让当前 Agent 只追加索引，不复制正文。
 
 ## 排错
 
 | 问题 | 处理方式 |
 | --- | --- |
-| 不确定该走哪个流程 | 直接描述目标，Codex 会按 `.codex/rules/workflow-routing.md` 判断；无法判断时会询问你 |
-| 工作流中断 | 让 Codex 读取 `workspace/workflow-runs/*.workflow.md` 并从当前阶段恢复 |
+| 不确定该走哪个流程 | 直接描述目标，客户端会按 `.ai/guides/workflow-routing.md` 判断；无法判断时会询问你 |
+| 工作流中断 | 让当前 Agent 读取 `workspace/workflow-runs/*.workflow.md` 并从当前阶段恢复 |
 | 没有指定 Obsidian 路径 | 先输出到项目 `workspace/<project-slug>/output/` |
 | 旧笔记怕被覆盖 | 选择复制到 `normalized/` 或 `updates/`，不要选择原地 patch |
-| 资料需要联网 | 明确告诉 Codex 需要收集最新资料，并确认可用来源范围 |
+| 资料需要联网 | 明确告诉当前 Agent 需要收集最新资料，并确认可用来源范围 |
 
 ## 许可证
 

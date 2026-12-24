@@ -10,10 +10,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 REGISTRIES = (
-    ROOT / ".codex" / "platform" / "manifest-registry.py",
-    ROOT / ".agents" / "skills" / "manifest-platform" / "assets" / "platform" / "manifest-registry.py",
+    ROOT / ".ai" / "platform" / "manifest-registry.py",
+    ROOT / "tools" / "agent-templates" / "manifest-platform" / "assets" / "platform" / "manifest-registry.py",
 )
-REGISTRY_CONFIG = ROOT / ".codex" / "platform" / "registry.yaml"
+REGISTRY_CONFIG = ROOT / ".ai" / "platform" / "registry.yaml"
 
 
 def manifest(name: str, dependency: str) -> str:
@@ -41,15 +41,20 @@ spec:
 
 
 class ManifestRegistryTests(unittest.TestCase):
+    def test_installed_validator_matches_distributable(self) -> None:
+        for filename in ("manifest-registry.py", "manifest.schema.json"):
+            project, bundled = [path.with_name(filename).read_bytes() for path in REGISTRIES]
+            self.assertEqual(project, bundled, filename)
+
     def test_rejects_dependency_cycle(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_dir:
             project = Path(temporary_dir)
-            platform = project / ".codex" / "platform"
+            platform = project / ".ai" / "platform"
             platform.mkdir(parents=True)
             shutil.copy2(REGISTRY_CONFIG, platform / "registry.yaml")
 
             for name, dependency in (("alpha", "Skill/beta"), ("beta", "Skill/alpha")):
-                skill = project / ".agents" / "skills" / name
+                skill = project / ".ai" / "skills" / name
                 skill.mkdir(parents=True)
                 (skill / "SKILL.md").write_text(f"# {name}\n", encoding="utf-8")
                 (skill / "manifest.yaml").write_text(manifest(name, dependency), encoding="utf-8")
@@ -57,7 +62,7 @@ class ManifestRegistryTests(unittest.TestCase):
             for registry in REGISTRIES:
                 with self.subTest(registry=registry):
                     result = subprocess.run(
-                        [sys.executable, str(registry), "--root", str(project), "validate"],
+                        [sys.executable, str(registry), "--root", str(project), "--registry", ".ai/platform/registry.yaml", "validate"],
                         text=True,
                         capture_output=True,
                         check=False,

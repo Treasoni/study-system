@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / ".agent-sync"))
+sys.path.insert(0, str(ROOT / ".ai/scripts"))
 
 from validate_portability import validate_tree  # noqa: E402
 

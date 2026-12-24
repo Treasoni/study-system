@@ -1,0 +1,9 @@
+# 重要变更
+
+## 2026-12-24
+
+- 将 Codex 与 Claude Code 迁移至 Rulesync，新增 `ai:setup`、`ai:preview`、`ai:sync`、`ai:check`。已有工作副本切换后执行一次 `npm run ai:setup`。
+- 技能、原生子 Agent、Hook 和 MCP 使用项目公共源。笔记工作流与脚本改用共享路径，保留旧运行记录的恢复能力。
+- 新增七份项目记忆文档，交接由两个客户端共同维护。
+- 取消项目级 CodeBuddy、旧同步命令与自动提交。可分发的其他平台模板仍可使用。
+- 项目技能由 17 个精简为 9 个。新笔记启动和经验维护分别并入 research-planner 与 digest，开发工具移到脚本、指南及模板目录。12 个客户端布局只维护一份。

@@ -1,0 +1,19 @@
+{
+  "name": "study-system",
+  "private": true,
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
+  },
+  "scripts": {
+    "ai:setup": "npm ci --ignore-scripts --no-audit --no-fund && npm run ai:sync && npm run ai:check",
+    "ai:preview": "bash .ai/scripts/sync.sh preview",
+    "ai:sync": "bash .ai/scripts/sync.sh sync",
+    "ai:check": "bash .ai/scripts/sync.sh check",
+    "test": "bash tests/run.sh"
+  },
+  "devDependencies": {
+    "js-yaml": "5.6.0",
+    "rulesync": "53.1.0",
+    "smol-toml": "1.9.1"
+  }
+}

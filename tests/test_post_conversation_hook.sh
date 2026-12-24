@@ -1,56 +1,29 @@
 #!/usr/bin/env bash
 set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+project="$(mktemp -d "${TMPDIR:-/tmp}/study-system-hook-test.XXXXXX")"
+trap 'rm -rf "$project"' EXIT
 
-ROOT="$(cd "$(dirname "$BASH_SOURCE")/.." && pwd)"
-TEST_ROOT="$(mktemp -d /private/tmp/study-system-hook-test.XXXXXX)"
-trap 'rm -rf "$TEST_ROOT"' EXIT
-
-[ -f "$ROOT/.codex/hooks/post_conversation.py" ] || {
-  printf 'FAIL: post-conversation hook is missing\n' >&2
+mkdir -p "$project/.ai/hooks" "$project/.codex/hooks"
+cp "$root/.ai/hooks/post_conversation.py" "$project/.ai/hooks/"
+cp "$root/.codex/hooks/post_conversation.py" "$project/.codex/hooks/"
+cd "$project"
+git init -q
+printf 'staged\n' > first.md
+git add first.md
+printf 'unstaged\n' >> first.md
+printf 'another agent\n' > second.md
+before="$(git status --short)"
+index="$(git write-tree)"
+# Even a legacy opt-in must have no effect on the index or branch.
+report="$(CODEX_AUTO_GIT=1 python3 .ai/hooks/post_conversation.py)"
+[[ "$report" == *"$before"* ]]
+legacy_report="$(CODEX_AUTO_GIT=1 python3 '.codex/hooks/post_conversation.py')"
+[[ "$legacy_report" == "$report" ]]
+[[ "$(git status --short)" == "$before" ]]
+[[ "$(git write-tree)" == "$index" ]]
+if git rev-parse --verify HEAD >/dev/null 2>&1; then
+  echo "Stop hook created a commit" >&2
   exit 1
-}
-
-fail() {
-  printf 'FAIL: %s\n' "$1" >&2
-  exit 1
-}
-
-prepare_project() {
-  local project="$1"
-  mkdir -p "$project/.codex/hooks" "$project/.agents/skills/security-secret-audit/scripts"
-  cp "$ROOT/.codex/hooks/post_conversation.py" "$project/.codex/hooks/"
-  cp "$ROOT/.agents/skills/security-secret-audit/scripts/audit-secrets.sh" "$project/.agents/skills/security-secret-audit/scripts/"
-  cp "$ROOT/.agents/skills/security-secret-audit/scripts/detect-secrets.pl" "$project/.agents/skills/security-secret-audit/scripts/"
-
-  git -C "$project" init -q
-  git -C "$project" config user.name "Hook Test"
-  git -C "$project" config user.email "hook-test@example.invalid"
-  printf '# fixture\n' > "$project/README.md"
-  git -C "$project" add README.md
-  git -C "$project" commit -qm "test: initial fixture"
-}
-
-secret_project="$TEST_ROOT/secret"
-prepare_project "$secret_project"
-secret_prefix="sk-"
-secret_tail="abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz"
-printf 'OPENAI_API_KEY=%s%s\n' "$secret_prefix" "$secret_tail" > "$secret_project/credentials.env"
-before_count="$(git -C "$secret_project" rev-list --count HEAD)"
-set +e
-CODEX_AUTO_GIT=1 python3 "$secret_project/.codex/hooks/post_conversation.py" > "$secret_project/hook.log" 2>&1
-hook_status=$?
-set -e
-after_count="$(git -C "$secret_project" rev-list --count HEAD)"
-[ "$after_count" = "$before_count" ] || fail "hook committed a potential credential"
-[ "$hook_status" -ne 0 ] || fail "hook reported success after a potential credential"
-rg -q 'Potential credentials found' "$secret_project/hook.log" || fail "hook did not report the redacted audit failure"
-
-clean_project="$TEST_ROOT/clean"
-prepare_project "$clean_project"
-printf 'safe change\n' >> "$clean_project/README.md"
-before_count="$(git -C "$clean_project" rev-list --count HEAD)"
-CODEX_AUTO_GIT=1 python3 "$clean_project/.codex/hooks/post_conversation.py" > "$clean_project/hook.log" 2>&1
-after_count="$(git -C "$clean_project" rev-list --count HEAD)"
-[ "$after_count" -eq $((before_count + 1)) ] || fail "hook did not commit clean changes"
-
-printf 'post-conversation hook tests passed.\n'
+fi
+echo "Read-only Stop hook test passed."

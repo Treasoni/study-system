@@ -1,0 +1,35 @@
+# 系统架构
+
+## 配置生成
+
+`rulesync.jsonc` 指向 `.ai/`。运行 `npm run ai:sync` 时，脚本检查可移植性，更新技能索引和工作流路由，然后调用项目锁定的 Rulesync。入口的正文只有一份，客户端生成物不参与反向同步。
+
+| 公共源 | Codex | Claude Code |
+| --- | --- | --- |
+| `.ai/rules/00-project.md` | `AGENTS.md` | `CLAUDE.md` |
+| `.ai/skills/<name>/` | `.agents/skills/` | `.claude/skills/` |
+| `.ai/subagents/<name>.md` | `.codex/agents/*.toml` | `.claude/agents/*.md` |
+| `.ai/hooks.jsonc` | `.codex/hooks.json` | `.claude/settings.json` |
+| `.ai/mcp.jsonc` | `.codex/config.toml`（有服务时） | `.mcp.json` |
+
+仅两个生成入口随 Git 提交。角色展示与工具参数写在对应客户端的前置元数据中。两端直接读取详细指南，共用 Python Hook 脚本。SessionStart 读取经验库，Codex Stop 只报告 Git 状态。两个客户端各自的 Hook 锁文件用于区分 Rulesync 和本地配置。
+
+## 技能与模板
+
+Rulesync 仅加载 [9 个项目技能](../../.ai/guides/common/skill-invocation.md)。新主题启动与恢复由 research-planner 接收，经验审计和修复由 digest 按需加载。研究工具盘点由指南提供，索引和提交前检查分别使用 `.ai/scripts/sync-skill-registry.py`、`.ai/scripts/audit-secrets.sh`。
+
+`tools/agent-templates/` 存放可导出到其他项目的模板。状态、缓存和技能索引安装器共用 [profiles](../../tools/agent-templates/profiles/README.md) 的 12 份布局。只有显式导出时才在目标项目附带快照。当前仓库依然只生成 Codex 和 Claude Code 两端。
+
+## 工作流与状态
+
+1. 入口根据 `.ai/workflows/*/routing.yaml` 生成的[路由表](../../.ai/guides/workflow-routing.md)选择 planner。
+2. workflow-orchestrator 读取工作流模板，创建或恢复命名运行。每个运行写入 `${WORKSPACE_PATH:-./workspace}/workflow-runs/<run-id>.workflow.md`。
+3. 主 Agent 使用 `.ai/scripts/todo-state.sh` 管理开始、确认、完成、阻塞、跳过与模式切换。写作角色返回产物和待确认项，主 Agent 管理清单。运行旧记录时按 workflow_id 查找当前定义，保留 created_from 的历史值。
+4. 新主题按确认的模式完成收集、大纲、逐章写作与组装，随性模式可跳过大纲和逐章写作。发布和 MOC 同步均需确认。
+
+## 扩展与验证
+
+- 新增技能需提供 SKILL.md 和 manifest.yaml，角色正文位于 subagents，相邻同名目录保存 manifest.yaml。工作流和 Hook 也须登记。项目策略见[注册表](../../.ai/platform/registry.yaml)。
+- `.ai/platform/` 由 manifest-platform 安装，校验器与[可分发模板](../../tools/agent-templates/README.md)一起核验。项目状态脚本有额外的用户确认和模式约束，保留其独立实现。
+- 新客户端先在临时目录运行 `node_modules/.bin/rulesync generate --targets antigravity-cli --features rules,skills --output-roots .tmp/extra-client --strict`。Rulesync 53.1.0 已通过 antigravity-cli 的隔离预演，未启用该客户端。该版本无法直接使用 geminicli 目标。核对支持范围、共享路径与工具专用字段，再更新 targets、忽略项和集成测试。
+- 运行状态只在工作区维护，项目交接摘要放在 docs/ai，复发错误和经验放在 .learnings。请勿在交接文档中复制私人笔记或完整会话。
