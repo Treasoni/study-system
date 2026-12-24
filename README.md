@@ -199,7 +199,7 @@ batch-note-updater
 | --- | --- |
 | `npm run workflow:check -- workspace/workflow-runs/demo.workflow.md P3` | 只读复查阶段与前置产物，省略阶段时检查当前阶段 |
 | `npm run note:check -- draft.md --report quality_report.md` | 静态检查并写报告。错误阻止发布，警告留给用户判断。可用 `--json` |
-| `npm run note:publish -- draft.md --to Notes/demo.md` | 预览正文差异和附件去向。用 `--source-root`、`--vault` 指定来源和目标根目录。确认后使用审阅码，覆盖需要额外的原文码 |
+| `npm run note:publish -- draft.md --to Notes/demo.md` | 预览正文差异和附件去向。用 `--source-root`、`--vault` 指定来源和目标根目录。确认后使用审阅码，覆盖需要额外的原文码。新版学习 P6 预览和写入均带 `--state`，见[交付与回执](.ai/guides/obsidian/note-system.md) |
 | `npm run knowledge:index -- --vault Notes/Network` | 增量更新指定目录和项目成稿的本地索引 |
 | `npm run knowledge:search -- "MQTT 心跳 重连" --vault Notes/Network` | 显示匹配词、章节、行号和段落。每次查询按本次授权范围刷新 |
 | `npm run knowledge:group -- --vault Notes/Network --topic MQTT` | 生成候选分组和段落证据，项目默认为 mqtt，可显式传 --project |
@@ -261,6 +261,8 @@ npm run workflow:state -- workspace/workflow-runs/demo.workflow.md start P0
 npm run workflow:state -- workspace/workflow-runs/demo.workflow.md confirm P0 "用户确认研究方向"
 npm run workflow:state -- workspace/workflow-runs/demo.workflow.md complete P0
 ```
+
+带 `review_contract: 1` 的新运行会核对章节内容、批次覆盖和实际交付。章节变更需逐章重新确认，批量任务在 P2 给出 `batch_plan.json`。P6 选择外部发布或明确保留工作区成稿，详见[验收约定](.ai/guides/note-quality.md)。
 
 客户端会按工作流规则调用这些命令。你只需要在阶段检查点确认方向、质量和输出位置。
 

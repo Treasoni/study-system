@@ -1,8 +1,7 @@
 import { parseArgs } from 'node:util'
 import { dirname, resolve } from 'node:path'
 import { existsSync, lstatSync, readFileSync, writeFileSync } from 'node:fs'
-import { validate } from './markdown.mjs'
-import { localFindings } from '../publishing/references.mjs'
+import { checkDraft } from './markdown.mjs'
 import { preview } from './preview.mjs'
 
 try {
@@ -12,9 +11,7 @@ try {
   if (positionals.length!==1) throw Error('用法：npm run note:check -- <草稿.md> [--report 报告.md] [--preview-vault 测试库 --screenshot 截图.png]')
   const file = positionals[0]
   const text = readFileSync(file,'utf8')
-  const findings = await validate(text,dirname(file))
-  findings.push(...localFindings(text,dirname(file)))
-  findings.sort((a,b)=>a.line-b.line)
+  const findings = await checkDraft(text,dirname(file))
   const errors = findings.filter(f=>f.level==='error').length
   const rendering = values['preview-vault'] && !errors ?
     await preview(text,values['preview-vault'],resolve(values.screenshot || 'preview.png')) :

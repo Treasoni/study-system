@@ -2,7 +2,7 @@
 
 ## 个人安装
 
-从可信的稳定仓库克隆，保留 main 跟踪 origin/main。在仓库根目录运行 `npm run study:doctor`，解决 FAIL 项后执行 `npm run study:init`。Windows 使用 PowerShell，macOS 和 Linux 使用终端。安装要求见 [README](../README.md)，可选采集环境另行安装。初始化不会打开任何 Obsidian 库。
+从可信的稳定仓库克隆，保留 main 跟踪 origin/main。在仓库根目录运行 `npm run study:doctor`，解决 FAIL 项后执行 `npm run study:init`。Windows 使用 PowerShell，macOS 和 Linux 使用终端。安装要求见 [README](../README.md)，可选采集环境另行安装。初始化不会打开任何 Obsidian 库。已有独立个人技能可保留。若占用了项目同名技能、角色或修改过受管配置，初始化会先检查差异，请先备份并解决冲突。
 
 无配置时会在工具目录旁新建 study-data，并创建 Git 忽略的 study.local.json。首次初始化复制原有默认 workspace 中的文件，原件保留。指定过 WORKSPACE_PATH 时继续用该路径，不自动复制。若新目录已有不同版本，检查两份内容后另选空目录。个人经验目录为空时用仓库 .learnings 的内容初始化。不要在共享电脑上复用别人的数据目录。
 
@@ -27,7 +27,7 @@
 
 ## 从旧项目迁入
 
-建议在独立的新安装中执行 `npm run study:migrate -- plan --source "../旧项目" --type legacy-project`。按[迁移指南](../.ai/guides/migration.md)确认后分批写入新目录，核对工作区、旧运行、经验和笔记库副本。不会替换当前使用者的数据或自动启用旧配置。迁移记录位于个人目录的 migrations，升级前备份该目录和另选的迁移目标。不要把私人迁移计划放入 Git。
+建议在独立的新安装中执行 `npm run study:migrate -- plan --source "../旧项目" --type legacy-project`。按[迁移指南](../.ai/guides/migration.md)确认后分批写入新目录，核对工作区、旧运行、经验和笔记库副本。不会替换当前使用者的数据或自动启用旧配置。新迁移记录位于个人目录的 migrations。初始化前已运行的迁移按原编号保留在原位置，若已绑定工作流则继续使用原工作区。升级前查看 `npm run study:paths`，备份列出的所有 `migrationRoots` 和另选的迁移目标。不要把私人迁移计划放入 Git。
 
 ## 接收更新
 

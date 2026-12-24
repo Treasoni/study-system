@@ -2,7 +2,8 @@ import fs from 'node:fs'
 import { basename, dirname, join, posix } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { absolute, child, digest, ensure, identity, read, requireLinks, save, sha, stat, within } from './storage.mjs'
-import { contentFor, inventory } from './plan.mjs'
+import { checkDestinations, contentFor, inventory } from './plan.mjs'
+import { rewriteReferences } from '../markdown/references.mjs'
 import { indexLinks } from './notes.mjs'
 import { validate } from '../quality/markdown.mjs'
 
@@ -123,9 +124,34 @@ export async function verify(run) {
   currentSources(plan)
   checkCreated(run)
   const findings = []
+  // Compare resolved references, not just the bytes of the planned files.
+  // Existing broken links remain visible in the risk report.
+  const delivered = plan.items.filter(i=>['note','asset'].includes(i.kind))
+    .map(i=>({...i,from:i.to.slice('vault/'.length)}))
+  const expected = [], actual = []
+  const before = indexLinks(plan.items,plan.type,(_,dest)=>{ expected[expected.length-1]=dest.to })
+  const after = indexLinks(delivered,'vault',(_,dest)=>{ actual[actual.length-1]=dest.to })
   for (const item of plan.items) {
     if (!['note','moc'].includes(item.kind)) continue
-    const issues = await validate(fs.readFileSync(child(plan.target,item.to),'utf8'))
+    const body = fs.readFileSync(child(plan.target,item.to),'utf8')
+    const issues = await validate(body)
+    if (item.kind==='note') {
+      expected.length = actual.length = 0
+      const source = fs.readFileSync(child(plan.source,item.from),'utf8')
+      const dest = {from:item.to.slice('vault/'.length)}
+      const known = new Set(), missing = new Set()
+      rewriteReferences(source,(raw,{wiki})=>{
+        expected.push(null)
+        return before(item,raw,wiki,known)
+      })
+      rewriteReferences(body,(raw,{wiki})=>{
+        actual.push(null)
+        return after(dest,raw,wiki,missing)
+      })
+      ensure(expected.length===actual.length && expected.every((to,i)=>!to || actual[i]===to) &&
+        [...missing].every(r=>known.has(r)),
+        '迁移后引用缺失或目标改变 '+item.to)
+    }
     for (const issue of issues) findings.push({file:item.to,...issue})
   }
   ensure(!findings.some(f=>f.level==='error'),'规范化结果有阻断错误，请核对计划')
@@ -136,6 +162,7 @@ export async function verify(run) {
 export function checkResume(run) {
   const {state,plan} = run
   ensure(['planned','running','verified'].includes(state.phase),'迁移已回滚或正在回滚')
+  checkDestinations(plan.items)
   currentSources(plan)
   if (state.phase==='planned') {
     ensure(!stat(plan.target),'目标目录已被占用')
@@ -154,6 +181,7 @@ export async function apply(run,batch) {
   const {plan,state,dir} = run
   ensure(['planned','running'].includes(state.phase),'该运行已结束或正在回滚')
   ensure(!plan.items.some(i=>i.blocked),'计划包含阻断错误，请重新规划')
+  checkDestinations(plan.items)
   currentSources(plan)
   if (state.root) checkRoot(run)
   requireLinks(state.root ? plan.target : dirname(plan.target))

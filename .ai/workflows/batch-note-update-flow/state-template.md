@@ -2,6 +2,7 @@
 workflow_id: batch-note-update-flow
 workflow_name: 批量旧笔记更新工作流
 workflow_version: 2
+review_contract: 1
 state_file_type: workflow-run
 run_id: "{run_id}"
 task: "{topic}"
@@ -63,6 +64,8 @@ blocked_reason: ""
 - [ ] 覆盖风险和需用户确认项已列出
 - [ ] 批量更新计划已保存：`./02_batch_update_plan.md`
 - [ ] 用户已确认计划后才进入下一阶段
+
+- [ ] 状态含 `review_contract: 1` 时，按 `.ai/guides/note-quality.md` 的逐篇核对约定，在 P2 同时交付 `batch_plan.json`，对照 CSV 逐项确认草稿路径和处置原因。逐篇更新后在 P4 日志核对全部结果。
 
 > [P2] ⬜ 未开始
 

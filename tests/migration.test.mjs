@@ -361,3 +361,34 @@ test('incomplete projects with only intermediate artifacts never default to a va
   assert.equal(fs.existsSync(join(p.target,'vault')),false)
   assert.equal(read(join(p.target,'workspace/未完成/research/网页.md')),'内部素材')
 })
+
+test('legacy migration promotes visible reference images only and preserves hidden originals',t=>{
+  const {put,plan,apply,cli}=fixture(t)
+  const dir='workspace/课/output/'
+  put(dir+'final_note.md',['# 图示','![流程图] ![封面][] ![图][图 二]','',
+    '[流程图]: public.png','[封面]: <cover.png> "标题"','[图  二]:','  second.png',
+    '[未用]: secret.png','','%% ![[secret.png]] %%','%%','![未用]','%%',
+    '`![未用]`','<!-- ![](secret.png) -->','![](normal.png)'].join('\r\n'))
+  for (const name of ['public','cover','second','secret','normal']) put(dir+name+'.png',name)
+  const p=plan()
+  assert.equal(p.counts.asset,4)
+  assert.equal(apply(p).phase,'verified')
+  assert.equal(cli('verify','--run',p.run).verified,p.total)
+  const dest=join(p.target,'vault')
+  assert.deepEqual(fs.readdirSync(join(dest,'90-Assets')).sort(),['cover.png','normal.png','public.png','second.png'])
+  assert.equal(read(join(p.target,dir,'secret.png')),'secret')
+  const note=read(join(dest,'01-Knowledge/图示.md'))
+  assert.ok(note.includes('[流程图]: ../90-Assets/public.png'))
+  assert.ok(note.includes('%% ![[secret.png]] %%'))
+})
+
+test('migration stops before writing for conflicting parent spelling on any platform',t=>{
+  const {root,runs,put,cli,source}=fixture(t)
+  put('one.md','# A')
+  put('two.md','# B')
+  for (const [a,b] of [['Topics','topics'],['Café','Cafe\u0301']]) {
+    const map=write(join(root,'map.json'),JSON.stringify({'one.md':a+'/one/A.md','two.md':b+'/two/B.md'}))
+    cli(/父目录/,'plan','--source',source,'--map',map)
+    assert.equal(fs.existsSync(runs),false)
+  }
+})

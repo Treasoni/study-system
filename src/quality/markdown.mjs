@@ -1,3 +1,5 @@
+import { maskComments } from '../markdown/references.mjs'
+import { localFindings } from '../publishing/references.mjs'
 import MarkdownIt from 'markdown-it'
 import { load } from 'js-yaml'
 import { existsSync } from 'node:fs'
@@ -14,6 +16,12 @@ async function parseMermaid(code) {
     engine.initialize({ startOnLoad:false, securityLevel:'strict' })
   }
   return engine.parse(code, { suppressErrors:true })
+}
+
+export async function checkDraft(text, directory) {
+  const findings = await validate(text, directory)
+  findings.push(...localFindings(text,directory))
+  return findings.sort((a,b)=>a.line-b.line)
 }
 
 export async function validate(text, directory) {
@@ -73,10 +81,11 @@ export async function validate(text, directory) {
         flag(j,'table','表格列数不一致','检查分隔符，表格内双链的竖线需要转义')
     }
   }
+  const visible = maskComments(lines,ignore,start)
   let display = null
   for (let i=start;i<lines.length;i++) {
     if (ignore.has(i)) continue
-    const line = lines[i].replace(/(`+).*?\1/g,'').replace(/\\([$\[\]])/g,' ')
+    const line = visible[i].replace(/(`+).*?\1/g,'').replace(/\\([$\[\]])/g,' ')
     if (/^(\s*>\s*)*\s*\[!/.test(line) && !/^(?:\s*>\s*)+\[![\w-]+\][+-]?(?:\s|$)/.test(line))
       flag(i,'callout','Callout 头部格式异常','使用 > [!note] 标题')
     if (/\|/.test(line) && /^(?:\s*\|)?\s*:?-+:?\s*\|[\s|:-]+$/.test(line) && i > start) {

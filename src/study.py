@@ -56,21 +56,73 @@ def environment():
         db.execute("CREATE VIRTUAL TABLE probe USING fts5(body)")
 
 
-def snapshot_copy(source, destination):
+def snapshot_copy(source, destination, exclude=()):
     """Copy missing files only. Never follow links into a vault or replace personal data."""
     if not source.exists() or source.resolve()==destination.resolve():
         return
     require(not linked(source), "拒绝复制链接目录："+str(source))
-    for path in source.rglob("*"):
-        target = destination / path.relative_to(source)
-        require(not linked(path) and target.resolve()==target, "迁移路径包含链接："+str(path))
-        if path.is_file():
+    for path in source.iterdir():
+        if path.name in exclude:
+            continue
+        target = destination / path.name
+        require(not linked(path) and not linked(target) and target.resolve()==target, "迁移路径包含链接："+str(path))
+        if path.is_dir():
+            snapshot_copy(path,target)
+        elif path.is_file():
             target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             if target.exists():
                 require(target.read_bytes()==path.read_bytes(), "数据已有不同版本，保留两份并停止："+str(target))
             else:
                 with target.open("xb") as stream, path.open("rb") as src:
                     shutil.copyfileobj(src, stream)
+
+
+def managed_runtime():
+    """Personal skills alone do not mean a managed installation exists."""
+    found = False
+    for name in RUNTIME:
+        folder = ROOT/name
+        require(not linked(folder) and folder.resolve()==folder, "生成路径含链接："+name)
+        if not folder.exists():
+            continue
+        if name.endswith("/skills"):
+            entries = [p.parent.name for p in (ROOT/".ai/skills").glob("*/SKILL.md")]
+        elif name.endswith("/agents"):
+            ext = ".toml" if name.startswith(".codex") else ".md"
+            entries = [p.stem+ext for p in (ROOT/".ai/subagents").glob("*.md")]
+        else:
+            found = True
+            continue
+        require(folder.is_dir(),"生成目录被占用："+name)
+        for entry in entries:
+            candidate = folder/entry
+            require(not linked(candidate),"与个人链接同名："+str(candidate))
+            if candidate.exists():
+                found = True
+    return found
+
+
+def preserve_runs(previous, raw):
+    """Journals must stay with the files and workflow they were created for."""
+    records = previous["migrations"]
+    require(not linked(records) and records.resolve()==records,"迁移记录目录不能是链接")
+    if not records.exists():
+        return False
+    bound = False
+    for folder in records.iterdir():
+        if not re.fullmatch("[a-f0-9]{32}",folder.name):
+            continue
+        plan = folder/"migration-plan.json"
+        require(not linked(folder) and not linked(plan),"迁移记录不能是链接")
+        raw["migrationRoots"] = [str(records)]
+        if plan.is_file() and json.loads(plan.read_text(encoding="utf-8")).get("workflow"):
+            bound = True
+    if "migrationRoots" in raw:
+        print("保留原迁移记录和副本，请勿移除",records)
+    if bound:
+        raw["workspace"] = str(previous["workspace"])
+        print("存在绑定原工作区的迁移，继续使用",raw["workspace"])
+    return bound
 
 
 def init(args):
@@ -87,7 +139,7 @@ def init(args):
     for name in ("workspace","learnings","preferences","backups","cache","migrations"):
         require(not linked(data/name), "数据子目录不能是链接："+name)
     # Check existing managed resources before regenerating, so hand edits are never silently reset.
-    if any((ROOT/name).exists() for name in RUNTIME):
+    if managed_runtime():
         if not (ROOT/"node_modules/rulesync/package.json").exists():
             subprocess.run(npm_command("ci","--ignore-scripts","--no-audit","--no-fund"),check=True)
         npm("ai:check")
@@ -100,11 +152,12 @@ def init(args):
         with writing.open("x",encoding="utf-8") as stream:
             stream.write("{}\n")
     if first:
-        if not os.getenv("WORKSPACE_PATH"):
-            snapshot_copy(ROOT/"workspace", data/"workspace")
+        raw = dict(dataVersion=1, dataDir=str(data), preferences={})
+        bound = preserve_runs(previous,raw)
+        if not bound and not os.getenv("WORKSPACE_PATH"):
+            snapshot_copy(ROOT/"workspace", data/"workspace",exclude=(".migrations",))
         if not any((data/"learnings").iterdir()):
             snapshot_copy(ROOT/".learnings", data/"learnings")
-        raw = dict(dataVersion=1, dataDir=str(data), preferences={})
         with CONFIG.open("x",encoding="utf-8") as file:
             file.write(json.dumps(raw,ensure_ascii=False,indent=2)+"\n")
     print("初始化完成，当前工作区", settings()["workspace"])

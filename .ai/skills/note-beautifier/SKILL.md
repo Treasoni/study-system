@@ -279,8 +279,9 @@ npm run workflow:state -- "<状态文件>" start P6
 
 **用户确认草稿、目标及必要的覆盖授权后，主 Agent 仅在新版学习工作流 P6 先 confirm，再按发布指南写入，成功后 complete，之后才询问是否在 P7 同步 MOC。仅保留项目成稿时无需外部写入。**
 ```bash
-npm run workflow:state -- "<状态文件>" confirm P6 "用户确认草稿与目标"
-# 若目标是 vault，先按指南发布，失败时留在当前阶段
+# review_contract 为 1 时，预览与发布都用 note:publish --state "<状态文件>"
+npm run workflow:state -- "<状态文件>" confirm P6 "用户确认草稿与目标" "<审阅码>"
+# 仅保留成稿时用 workspace-only 代替审阅码。外部发布先核对 output/publication.json 和实际文件，失败时留在 P6
 npm run workflow:state -- "<状态文件>" complete P6
 ```
 

@@ -29,7 +29,7 @@ def field(raw, key):
 def change(path,text,args):
     require(len(args)>=2,"需要动作和阶段号")
     action,phase,*params = args
-    require(action in ("start","confirm","complete","skip","mode","block","resume"),"unknown action")
+    require(action in ("start","confirm","complete","skip","mode","block","resume","reconfirm"),"unknown action")
     now = datetime.now()
     stamp = now.strftime("%Y-%m-%d %H:%M")
     if not text.startswith("---\n"):
@@ -53,9 +53,9 @@ def change(path,text,args):
         require(blocked and get("current_phase")==phase,"resume requires the current blocked phase")
     if version=="2":
         require(get("current_phase")==phase,"current phase mismatch")
-    reason = (params[1:] if action=="mode" else params) or [""]
+    reason = (params[1:] if action in ("mode","reconfirm") else params) or [""]
     reason = reason[0]
-    if action in ("confirm","skip","block","resume","mode"):
+    if action in ("confirm","skip","block","resume","mode","reconfirm"):
         require(reason.strip() and not re.search(r"[\r\n]",reason),"requires a non-empty reason on one line")
     require(status.startswith(PENDING if action=="start" else ACTIVE),"phase must be pending to start or in progress to update")
 
@@ -89,8 +89,17 @@ def change(path,text,args):
     if action=="complete":
         require(contains("confirmed_phases",phase),"phase requires recorded user confirmation before completion")
     approval = snapshot = ""
-    if version=="2" and action in ("confirm","complete","resume"):
+    strict = get("review_contract")=="1"
+    if action=="reconfirm":
+        require(strict and version=="2" and len(params)==2 and not re.search(r"[\r\n]",params[0]),
+                "reconfirm 需要章节文件名和确认说明")
+    if version=="2" and (action in ("confirm","complete","resume","reconfirm") or
+                         (strict and action=="skip")):
         cmd = [os.getenv("STUDY_NODE","node"),Path(__file__).with_name("check.mjs"),path,phase,action]
+        if action=="reconfirm":
+            cmd.append(params[0])
+        elif action=="confirm" and phase=="P6" and len(params)>1:
+            cmd.append(params[1])
         result = subprocess.run(cmd,stdout=subprocess.PIPE,text=True,encoding="utf-8")
         if result.returncode:
             sys.exit(result.returncode)
@@ -109,8 +118,27 @@ def change(path,text,args):
         if snapshot:
             put("confirmed_snapshot",snapshot)
         if approval:
-            put("approved_plan" if get("mode") in ("consolidate","migrate") else "approved_sample",approval)
+            if get("workflow_id")!="learning-note-flow":
+                key = {"P1":"approved_inventory","P2":"approved_plan"}.get(phase,"approved_results_"+phase.lower())
+                put(key,approval)
+            elif phase=="P4":
+                put("approved_chapters",approval)
+            elif phase=="P6":
+                decision, draft = approval.split(":")
+                put("approved_publication",decision)
+                put("published_draft",draft)
+                reason+=" ("+decision+")"
+            else:
+                put("approved_sample",approval)
         row("用户确认记录",phase,reason,stamp)
+    elif action=="reconfirm":
+        put("approved_chapters",approval)
+        if phase=="P6":
+            put("approved_publication","")
+            put("published_draft","")
+        put("confirmed_snapshot","")
+        put("confirmed_phases",",".join(p for p in get("confirmed_phases").split(",") if p!=phase))
+        row("用户确认记录",phase,"重新确认章节 "+params[0]+" "+reason,stamp)
     elif action in ("complete","skip"):
         if action=="skip":
             require(contains("skippable_phases",phase) or

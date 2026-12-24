@@ -50,9 +50,22 @@ def settings(root=None):
                 raise ValueError("writing.json 应为对象")
     preferences.update(raw.get("preferences", {}))
     workspace = os.getenv("WORKSPACE_PATH") or raw.get("workspace") or (data or root) / "workspace"
+    migrations = data/"migrations" if data else path(workspace)/".migrations"
+    legacy = raw.get("migrationRoots", [])
+    if not isinstance(legacy,list) or not all(isinstance(p,str) and p.strip() for p in legacy):
+        raise ValueError("migrationRoots 应为路径数组")
+    # Earlier installations copied journals under data/workspace. They contain
+    # absolute paths and file identities, so consult the original journals only.
+    if data and not legacy and (data/"workspace/.migrations").is_dir():
+        legacy = [str(root/"workspace/.migrations")]
+    roots = [migrations]
+    for name in legacy:
+        folder = (root / Path(name).expanduser()).absolute()
+        if folder not in roots:
+            roots.append(folder)
     return dict(workspace=path(workspace), dataDir=data,
                 learnings=data/"learnings" if data else root/".learnings",
-                migrations=data/"migrations" if data else path(workspace)/".migrations",
+                migrations=migrations, migrationRoots=roots,
                 cache=data/"cache" if data else root/".cache",
                 vault=path(raw["vault"]) if raw.get("vault") else None,
                 preferences=preferences)
@@ -63,6 +76,8 @@ if __name__ == "__main__":
         values = settings()
         if len(sys.argv) == 1:
             print(json.dumps(values, default=str, ensure_ascii=False, indent=2))
+        elif sys.argv[1]=="migrationRoots":
+            print(json.dumps(values["migrationRoots"],default=str))
         else:
             print(values[sys.argv[1]] or "")
     except (KeyError, OSError, ValueError) as error:

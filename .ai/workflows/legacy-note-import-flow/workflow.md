@@ -99,6 +99,8 @@ ${WORKSPACE_PATH:-./workspace}/${PROJECT_SLUG}/
 └── updates/
 ```
 
+状态含 `review_contract: 1` 时，按 `.ai/guides/note-quality.md` 的逐篇核对约定，在 P2 同时交付 `batch_plan.json`，对照 CSV 逐项确认草稿路径和处置原因。仅 normalize 模式执行，migrate 和 consolidate 仍用各自的计划。含 update 的计划不可跳过 P4。
+
 ## 阶段完成检查点
 
 每阶段结束都必须让用户确认后才进入下一阶段：

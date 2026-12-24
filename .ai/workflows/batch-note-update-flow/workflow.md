@@ -99,6 +99,8 @@ ${WORKSPACE_PATH:-./workspace}/${PROJECT_SLUG}/
         └── update_report.md
 ```
 
+状态含 `review_contract: 1` 时，按 `.ai/guides/note-quality.md` 的逐篇核对约定，在 P2 同时交付 `batch_plan.json`，对照 CSV 逐项确认草稿路径和处置原因。逐篇更新后在 P4 日志核对全部结果。
+
 ## 阶段完成检查点
 
 每阶段结束都必须让用户确认后才进入下一阶段：

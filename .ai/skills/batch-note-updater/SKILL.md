@@ -10,6 +10,8 @@ codexcli:
 
 # Batch Note Updater
 
+状态含 `review_contract: 1` 时，按 `.ai/guides/note-quality.md` 的逐篇核对约定，在 P2 同时交付 `batch_plan.json`，对照 CSV 逐项确认草稿路径和处置原因。逐篇更新后在 P4 日志核对全部结果。
+
 草稿和发布遵循 `.ai/guides/obsidian/note-system.md`。所有写入先在工作区准备副本，逐份执行 `npm run note:check -- <草稿>`，先展示结果和差异并获得用户确认，再用 `npm run note:publish` 发布。即使选择 patch 或覆盖模式，也要单独确认修改原文。在 `03_batch_update_log.md` 逐行写 `- 草稿：updates/笔记ID/updated_note.md`，每个目录同时保存 `update_report.md`。全部跳过时记录“无待处理笔记”及原因。
 
 为多篇旧笔记做批量更新编排。本技能不直接重写每篇笔记正文；它负责筛选、排序、共享资料收集、批次控制和汇总报告，单篇内容更新必须交给 `note-updater`。

@@ -130,6 +130,15 @@ export function planReferences(text,draft,target,options) {
     const {path,suffix} = ref
     const from = findSource(path,wiki)
     const dest = findTarget(path,wiki)
+    if (from && dest && from!==dest && from!==draft && /\.md$/i.test(from)) {
+      const hash = digest(from)
+      if (hash!==digest(dest)) {
+        const detail = 'L'+line+' 同名笔记内容不同 '+from+' → '+dest
+        ensure(options['use-target']?.includes(path),detail+'。请修改链接或明确选择 --use-target "'+path+'"')
+        dependencies.set(from,hash)
+        warnings.push(detail+'（已选择目标库）')
+      }
+    }
     let final
     if (from===draft || dest===target) final = target
     else if (attachment.test(path)) {

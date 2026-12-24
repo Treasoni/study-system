@@ -2,6 +2,7 @@
 workflow_id: learning-note-flow
 workflow_name: 学习笔记工作流
 workflow_version: 2
+review_contract: 1
 state_file_type: workflow-run
 run_id: "{run_id}"
 task: "{topic}"
@@ -111,7 +112,7 @@ blocked_reason: ""
 - [ ] 已读取 Obsidian 输出规则
 - [ ] 用户已确认最终保存位置（vault_path + note_folder，或仅项目 output）
 - [ ] frontmatter、标签、Callout、双链已按 Obsidian 规则处理
-- [ ] 工作区草稿已通过 note:check，获确认后保存到用户指定位置或 `./output/final_note.md`
+- [ ] 工作区草稿已通过 note:check。按 `.ai/guides/obsidian/note-system.md` 确认审阅码并用 `--state` 发布、核对回执，或明确确认 `workspace-only`
 
 > [P6] ⬜ 未开始
 

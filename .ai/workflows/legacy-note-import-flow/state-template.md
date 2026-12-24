@@ -2,6 +2,7 @@
 workflow_id: legacy-note-import-flow
 workflow_name: 旧笔记导入工作流
 workflow_version: 2
+review_contract: 1
 state_file_type: workflow-run
 run_id: "{run_id}"
 task: "{topic}"
@@ -65,6 +66,8 @@ blocked_reason: ""
 - [ ] 风险和需要用户确认的问题已列出
 - [ ] 迁移计划已保存：`./02_migration_plan.md`
 - [ ] 用户已确认计划后才进入下一阶段
+
+- [ ] 状态含 `review_contract: 1` 时，按 `.ai/guides/note-quality.md` 的逐篇核对约定，在 P2 同时交付 `batch_plan.json`，对照 CSV 逐项确认草稿路径和处置原因。仅 normalize 模式执行，migrate 和 consolidate 仍用各自的计划。含 update 的计划不可跳过 P4。
 
 > [P2] ⬜ 未开始
 

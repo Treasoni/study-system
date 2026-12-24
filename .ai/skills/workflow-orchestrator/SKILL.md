@@ -118,6 +118,8 @@ npm run workflow:state -- "<状态文件>" block P2 "原因"
 npm run workflow:state -- "<状态文件>" resume P2 "阻塞已解除，已核实前置材料"
 ```
 
+状态含 `review_contract: 1` 时，按 `.ai/guides/note-quality.md` 核对逐章变动、P6 审阅码或 workspace-only 选择，以及批量计划和结果。不可对历史运行手工添加标记或补造确认。
+
 新版 blocked 只能恢复当前进行中的阶段。恢复不会批准当前产物。操作遇到写入冲突时停止，重新读取状态及项目产物，与当前负责人协调后再继续。
 
 如果状态文件结构需要调整，更新项目的 `state-template.md` 和 `npm run workflow:state --`，验证现有运行仍能恢复。

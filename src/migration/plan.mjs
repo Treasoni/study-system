@@ -154,6 +154,20 @@ export function contentFor(item,plan,lookup) {
   return normalize(text,item,basename(plan.source),lookup)
 }
 
+export function checkDestinations(items) {
+  const files = new Set(items.map(i=>key(i.to)))
+  const parents = new Map()
+  for (const {to} of items) {
+    for (let p=posix.dirname(to);p!=='.';p=posix.dirname(p)) {
+      const normalized = key(p)
+      ensure(!files.has(normalized),'目标文件和目录冲突 '+p)
+      const existing = parents.get(normalized)
+      ensure(!existing || existing===p,'目标父目录大小写或 Unicode 冲突 '+existing+' / '+p)
+      parents.set(normalized,p)
+    }
+  }
+}
+
 export async function buildPlan(scan, options) {
   const {layout,mapping} = options
   ensure(['standard','preserve'].includes(layout),'未知布局')
@@ -220,10 +234,9 @@ export async function buildPlan(scan, options) {
   if (items.some(i=>i.kind==='note') && layout==='standard') add({kind:'moc',risks:[]},'vault/04-MOC/迁移索引.md')
   const plan = {version:1,...options,source:scan.source,type:scan.type,
     includeNotes:scan.includeNotes,inventoryHash:sha(JSON.stringify(scan)),skipped:scan.skipped,items}
+  checkDestinations(items)
   const lookup = indexLinks(items,scan.type)
   for (const item of items) {
-    for (let p=posix.dirname(item.to);p!=='.';p=posix.dirname(p))
-      ensure(!used.has(key(p)),'目标文件和目录冲突 '+p)
     if (!['note','moc','workflow'].includes(item.kind)) continue
     const {content,issues} = contentFor(item,plan,lookup)
     item.outputHash = sha(content)

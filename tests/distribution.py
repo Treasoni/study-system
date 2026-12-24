@@ -40,7 +40,12 @@ def exercise(scratch):
     git("commit","-qm","Public fixture")
     npm("study:release","--","--public",cwd=origin)
     git("clone","-q",origin,install)
+    personal=install/".agents/skills/my-local-skill/SKILL.md"
+    personal.parent.mkdir(parents=True)
+    personal.write_bytes(b"---\nname: my-local-skill\ndescription: Personal\n---\nKeep me\n")
+    before_init=personal.read_bytes()
     npm("study:init")
+    assert personal.read_bytes()==before_init
     npm("study:init")
     # Public memory templates have their own links. Exercise those in the
     # same isolated Rulesync fixtures as the development checkout.
@@ -64,7 +69,7 @@ def exercise(scratch):
     private.write_bytes(b"personal")
     learn=data/"learnings/LEARNINGS.md"
     learn.write_bytes("保留".encode())
-    files=[state,private,learn,install/"study.local.json",data/"preferences/writing.json"]
+    files=[state,private,personal,learn,install/"study.local.json",data/"preferences/writing.json"]
     before=[f.read_bytes() for f in files]
     pkg=origin/"package.json"
     old=json.loads(pkg.read_text(encoding="utf-8"))["version"]

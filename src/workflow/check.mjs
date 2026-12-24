@@ -5,7 +5,10 @@ import { readFileSync, readdirSync, realpathSync, lstatSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { load } from 'js-yaml'
 import { gate as migrationGate } from '../migration/workflow.mjs'
-import { validate } from '../quality/markdown.mjs'
+import { checkDraft } from '../quality/markdown.mjs'
+import { sha } from '../migration/storage.mjs'
+import { verifyPublication } from '../publishing/receipt.mjs'
+import { batchPlan, checkLog, inventoryIds } from './batch.mjs'
 
 const files = {
   'learning-note-flow': [
@@ -46,13 +49,15 @@ function chapterTitles(outline) {
   return titles
 }
 
-async function check(state, phase, action) {
+async function check(state, phase, action, choice) {
   const text = readFileSync(state, 'utf8')
   const header = text.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/)
   requireValue(header, '缺少状态文件 YAML')
   const meta = load(header[1])
   if (meta.workflow_version == null || Number(meta.workflow_version) === 1) return 'legacy'
   requireValue(Number(meta.workflow_version) === 2, '未知工作流版本')
+  const strict = meta.review_contract===1
+  requireValue(strict || meta.review_contract==null,'未知审阅协议')
   const flow = meta.workflow_id
   const spec = files[flow]
   requireValue(Array.isArray(spec), '未知工作流 ' + flow)
@@ -76,7 +81,7 @@ async function check(state, phase, action) {
     return body
   }
   async function quality(file, content) {
-    const issues = (await validate(content, dirname(join(root,file)))).filter(f=>f.level==='error')
+    const issues = (await checkDraft(content, dirname(join(root,file)))).filter(f=>f.level==='error')
     requireValue(!issues.length, file+' '+issues.map(f=>'L'+f.line+' '+f.reason).join(', '))
   }
   const consolidating = flow==='legacy-note-import-flow' && meta.mode==='consolidate'
@@ -84,15 +89,23 @@ async function check(state, phase, action) {
   if (flow==='legacy-note-import-flow') requireValue(['standard','normalize','consolidate','migrate'].includes(meta.mode), '无效的导入模式')
   const learning = flow === 'learning-note-flow'
   const free = learning && meta.mode === 'freeform'
+  if (action==='--draft') requireValue(strict && learning && end===6 && meta.current_status==='in_progress',
+    '--draft 只检查新版学习工作流进行中的 P6 草稿')
   if (learning) requireValue(free || meta.mode === 'outline', '无效的写作模式')
   const statuses = [...text.replace(/\r\n/g,'\n').matchAll(/^> \[(P\d+)\] (.+)$/gm)]
   requireValue(statuses.length === spec.length && statuses.every((m, i) => m[1] === 'P' + i),
     '阶段标记缺失、重复或顺序错误')
-  let titles, approvalHash
+  const batch = flow==='batch-note-update-flow'
+  const planned = strict && !learning && !consolidating && !migrating
+  let titles, approvalHash, ids, entries
+  const reconfirm = action==='reconfirm'
+  if (reconfirm) requireValue(strict && learning && !free && [5,6].includes(end),
+    '只能在新版大纲模式 P5 或 P6 复核章节')
   const resuming = action==='resume'
   if (resuming) requireValue(meta.current_status==='blocked' && statuses[end][2].startsWith('🔲'), '只能恢复当前阻塞阶段')
   // Incomplete current artifacts are expected on resume. Recheck every prerequisite.
-  for (let i = 0; i <= (resuming ? end-1 : end); i++) {
+  const prerequisites = resuming || action==='skip' || reconfirm
+  for (let i = 0; i <= (prerequisites ? end-1 : end); i++) {
     const status = statuses[i][2]
     const skipped = status.startsWith('⏭')
     if (skipped) {
@@ -105,7 +118,15 @@ async function check(state, phase, action) {
       '未完成或未确认的前置阶段 P' + i)
     requireValue(!(free && [3, 4].includes(i)), '随性模式请显式 skip P' + i)
     const [file] = spec[i]
-    const [content] = spec[i].map(read)
+    const [content,csv] = spec[i].map(read)
+    if (strict && learning && i===6) {
+      if (i===end && action==='confirm') {
+        requireValue(choice==='workspace-only' || /^[a-f0-9]{64}$/.test(choice??''),
+          '请在确认说明后指定发布审阅码或 workspace-only')
+        approvalHash = choice+':'+sha(content)
+      } else if (!['prepublish','--draft'].includes(action)) verifyPublication(root,meta,content)
+      snapshot.update(JSON.stringify(['publication',approvalHash?.split(':')[0]??meta.approved_publication]))
+    }
     if (learning && i === 5) {
       await quality(file, content)
       if (meta.learning_review === true) {
@@ -114,6 +135,23 @@ async function check(state, phase, action) {
       }
     }
     if (!learning) {
+      if (planned && i===1) {
+        ids = inventoryIds(csv)
+        const hash = sha(csv)
+        if (i<end) requireValue(hash===meta.approved_inventory,'已确认的清单已改变')
+        if (i===end && action==='confirm') approvalHash=hash
+      }
+      if (planned && i===2) {
+        const manifest = read('batch_plan.json')
+        entries = batchPlan(manifest,ids,batch)
+        const hash = sha(JSON.stringify([meta.approved_inventory,content,manifest]))
+        if (i<end) requireValue(meta.approved_plan===hash,'批量计划已改变，请重新规划')
+        if (i===end && action==='confirm') approvalHash=hash
+        if (!batch && entries.some(e=>e.action==='update')) {
+          requireValue(!(end===4 && action==='skip') && !statuses[4][2].startsWith('⏭'),
+            '已计划 update，不能跳过 P4')
+        }
+      }
       if (migrating && i===2) {
         const hash = await migrationGate(state, read, end>=3, resuming && end===3)
         if (end>2) requireValue(meta.approved_plan===hash, '迁移计划已改变，请重新规划')
@@ -144,14 +182,22 @@ async function check(state, phase, action) {
         }
         continue
       }
-      const batch = flow === 'batch-note-update-flow'
-      if ((!batch && i === 3) || (batch && i === 4)) {
+      const updates = planned && !batch && i===4 && entries.some(e=>e.action==='update')
+      if ((!batch && i === 3) || (batch && i === 4) || updates) {
         const drafts = [...content.matchAll(/^- 草稿[：:] *(.+\.md)\s*$/gm)].map(m => m[1].trim())
+        if (planned) checkLog(entries.filter(e=>batch || (e.action==='update')===updates),content,drafts)
         requireValue(drafts.length || content.includes('无待处理笔记'), file+' 需列出草稿路径或说明无待处理笔记')
+        const results = []
         for (const path of drafts) {
-          requireValue(!path.includes('\\') && !path.split('/').includes('..') && (batch ? /^updates\/[^/]+\/updated_note\.md$/ : /^normalized\/.+\.md$/).test(path), '草稿目录不匹配')
-          await quality(path, read(path))
-          if (batch) read(dirname(path)+'/update_report.md')
+          requireValue(!path.includes('\\') && !path.split('/').includes('..') && ((batch || updates) ? /^updates\/[^/]+\/updated_note\.md$/ : /^normalized\/.+\.md$/).test(path), '草稿目录不匹配')
+          const body = read(path)
+          await quality(path,body)
+          results.push([path,sha(body),(batch || updates) ? sha(read(dirname(path)+'/update_report.md')) : null])
+        }
+        if (planned) {
+          const hash = sha(JSON.stringify([content,results]))
+          if (i<end) requireValue(hash===meta['approved_results_p'+i],'已确认的批次产物已改变 P'+i)
+          if (i===end && action==='confirm') approvalHash=hash
         }
       }
       continue
@@ -174,24 +220,37 @@ async function check(state, phase, action) {
       const approved = [...content.matchAll(/^- \[[xX]\] (.+\.md)\s*$/gm)].map(m => m[1])
       const chapters = readdirSync(join(root,'chapters')).filter(f => /^\d+_.*\.md$/.test(f))
       requireValue(approved.length === titles.length && chapters.length === titles.length, '章节文件、清单与大纲数量不一致')
+      const hashes = {}
       titles.forEach((title, index) => {
         const name = approved[index]
         requireValue(chapters.includes(name) && Number(name.split('_')[0]) === index + 1 &&
           name.slice(name.indexOf('_') + 1, -3) === title, '缺失或未确认的章节 ' + title)
-        read('chapters/' + name)
+        hashes[name]=sha(read('chapters/' + name))
       })
+      if (strict && i===end && action==='confirm') approvalHash=JSON.stringify(hashes)
+      if (strict && i<end) {
+        const original = JSON.parse(meta.approved_chapters??'{}')
+        requireValue(JSON.stringify(Object.keys(original))===JSON.stringify(approved),'已确认章节清单已改变')
+        const changed = approved.filter(name=>hashes[name]!==original[name])
+        if (reconfirm) {
+          requireValue(changed.includes(choice),'请选择实际变化的已确认章节 '+changed.join(', '))
+          original[choice] = hashes[choice]
+          approvalHash = JSON.stringify(original)
+        } else requireValue(!changed.length,'已确认章节已变化，请逐章复核后 reconfirm '+changed.join(', '))
+      }
     }
   }
   const digest = snapshot.digest('hex')
-  if (action === 'complete') requireValue(meta.confirmed_snapshot === digest, '产物或模式在确认后有变动，请重新展示并 confirm')
+  if (action === 'complete' || action==='prepublish') requireValue(meta.confirmed_snapshot === digest, '产物或模式在确认后有变动，请重新展示并 confirm')
   return approvalHash ? approvalHash + ' ' + digest : digest
 }
 
-const [state, phase, action] = process.argv.slice(2)
+const [state, phase, action, choice] = process.argv.slice(2)
 try {
   requireValue(state, '用法：npm run workflow:check -- <state.workflow.md> [P0…P7]')
-  const result = await check(state, phase, action)
-  if (action) console.log(result)
+  const result = await check(state, phase, action, choice)
+  if (action==='--draft') console.log('仅草稿检查通过，尚未核验发布结果')
+  else if (action) console.log(result)
   else console.log(result === 'legacy' ? '旧运行沿用原状态机校验' : '阶段产物校验通过')
 } catch (err) {
   console.error('workflow:check:', err.message)

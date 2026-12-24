@@ -2,6 +2,8 @@
 
 原始运行文件是状态依据。以下产物使用相对于 `WORKSPACE_PATH/<project_slug>/` 的路径。所有命令从仓库根目录执行。缺少版本号或版本为 1 的旧运行沿用原确认流程，无需补齐新版产物。
 
+新建的 v2 状态含 `review_contract: 1`。未标记的旧运行不用补写章节摘要、发布回执或批量清单。所有 v2 草稿均按 `note:check` 检查本地引用。
+
 ## 学习笔记
 
 | 阶段 | 提交给用户确认前应备齐的内容 |
@@ -14,6 +16,12 @@
 | P5 | `output/final_note.md` 是工作区成稿。按每项验收要求展示对应段落、字数与证据缺口。状态中有 `learning_review: true` 时另写 `output/learning_review.md`，必含二级标题“核心问题回顾”“知识缺口”。按需展示理解自测、实战验证、知识关联。检查是否与样稿详略一致，邀请用户解释或实操，不给用户代打分。沿用 P5 确认，不给正文添加固定模板。 |
 | P6 | 在工作区美化成稿，按[发布规范](obsidian/note-system.md)检查草稿、核对位置、确认后发布。 |
 | P7 | 用户要求同步目录时，保存 `output/moc-report.md` 记录实际路径与核对结果。否则记录原因并跳过。 |
+
+### 确认后的修改
+
+大纲模式确认 P4 时记录每章内容摘要。P5 或 P6 报告章节变化时，先展示差异。每次获得用户对一个改动的确认后执行 `npm run workflow:state -- "<状态文件>" reconfirm P5 "01_标题.md" "用户确认的具体改动"`，阶段号换成实际阶段。其他章节仍须分别核对。当前阶段的旧确认失效，重新组装、核查报告、检查成稿并重新获得批准。重排章节、改大纲或已发布后改写，另开修订运行。
+
+P6 确认前仅检查草稿用 `npm run workflow:check -- "<状态文件>" P6 --draft`，省略 `--draft` 会要求核验交付。P6 预览和写入必须使用同一个 `--state`，详见[发布顺序](obsidian/note-system.md)。仅保留工作区成稿要求明确选择 `workspace-only`。P6 完成和 P7 跳过或完成时再次核验交付。
 
 ### 先查重再动笔
 
@@ -35,6 +43,20 @@ npm run knowledge:search -- "大纲重点或随性模式研究主题" --project 
 ## 导入、批量更新和单篇修改
 
 沿用各自阶段的文件清单。导入 P3 在 `03_batch_log.md` 逐行记录 `- 草稿：normalized/文件名.md`。批量更新 P4 在 `03_batch_update_log.md` 逐行记录 `- 草稿：updates/笔记ID/updated_note.md`，同目录放 `update_report.md`。整批跳过时在日志注明“无待处理笔记”和原因。所有新版草稿及单篇更新执行同一套发布检查。旧笔记的局部补充需保留原文风格。
+
+### 逐篇核对批次
+
+新版 normalize 和批量更新使用下列约定。migrate 与 consolidate 继续执行各自的计划校验。
+
+1. P1 的 CSV 首列为 `id`，另有 `relative_path`。每篇路径、编号都须唯一，编号可用文字、数字、短横线、下划线和点。按 CSV 规则给含逗号或换行的字段加双引号。
+2. P2 与人类可读计划一起保存 `batch_plan.json`，逐一核对动作、路径和风险并交用户确认。每个清单 ID 恰好出现一次。例如批量更新可以使用以下计划。
+
+```json
+{"items":[{"id":"A","action":"update"},{"id":"B","action":"skip","reason":"用户保留旧版"}]}
+```
+
+3. `update` 只接受 `updates/A/updated_note.md` 及同目录 `update_report.md`。`normalize` 默认 `normalized/A.md`。自选路径时在计划条目写 `"drafts":["normalized/标题.md"]`。`merge` 允许多项共用一个目标，`split` 要列出至少两份独立草稿。`skip`、`flag-only`、`needs-review` 需写 `reason`，日志逐条写 `- 处置：B skip 用户保留旧版`，不得把未完成项当作跳过。
+4. 批量更新 P4 记录全部结果。规范化 P3 记录除 `update` 外的全部结果。规范化计划含 `update` 时必须在 P4 的 `updates/update_report.md` 登记对应的草稿路径，每篇附单独报告。每份草稿在对应日志只登记一次。一阶段无草稿时仍核对处置并写“无待处理笔记”。P5 前再次核对计划、清单和已确认结果，范围变化另建修订运行。
 
 ## 校验与恢复
 

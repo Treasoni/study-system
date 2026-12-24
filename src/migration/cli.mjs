@@ -55,8 +55,9 @@ async function main() {
     if (v.state) await withProject(v.state,'P1',()=>inventoryReport(scan,absolute(v.state)))
     return {...scan,counts:counts(scan.files)}
   }
-  const runs = absolute(v['runs-dir'] || execFileSync(python(),['-B',join(import.meta.dirname,'../study_paths.py'),'migrations'],
-    {encoding:'utf8'}).trimEnd())
+  const roots = v['runs-dir'] ? [v['runs-dir']] : JSON.parse(execFileSync(python(),
+    ['-B',join(import.meta.dirname,'../study_paths.py'),'migrationRoots'],{encoding:'utf8'}))
+  const runs = absolute(roots[0])
   if (command==='plan') return withProject(v.state,'P2',async()=>{
     const id = randomUUID().replaceAll('-','')
     const dir = join(runs,id)
@@ -75,14 +76,23 @@ async function main() {
     if (plan.workflow) planReport(run)
     return summary(run)
   })
+  const journals = v.plan ? [] : [...new Set(roots.map(root=>{
+    const path = absolute(root)
+    ensure(v['runs-dir'] || path===root,'迁移记录根目录已改变 '+root)
+    return path
+  }))]
   if (command==='status' && !v.run && !v.plan) {
-    return !stat(runs) ? [] : fs.readdirSync(runs).filter(id=>idPattern.test(id)).map(id=>{
-      try { return summary(openRun(child(runs,id))) }
-      catch (e) { return {run:id,error:e.message} }
-    })
+    return journals.flatMap(root=>!stat(root) ? [] : fs.readdirSync(root).filter(id=>idPattern.test(id)).map(id=>{
+      try { return summary(openRun(child(root,id))) }
+      catch (e) { return {run:id,root,error:e.message} }
+    }))
   }
   ensure(Boolean(v.run)!==Boolean(v.plan),'请指定 --run 或 --plan')
-  const dir = v.plan ? dirname(absolute(v.plan)) : child(runs,v.run)
+  ensure(!v.run || idPattern.test(v.run),'无效运行编号')
+  const matches = journals.map(root=>child(root,v.run)).filter(dir=>stat(dir))
+  ensure(matches.length<=1,'多个记录目录含同一编号，请指定 --runs-dir 或 --plan')
+  const dir = v.plan ? dirname(absolute(v.plan)) : matches[0]
+  ensure(dir,'未找到迁移记录，请核对 --run 或使用 --plan')
   ensure(idPattern.test(basename(dir)) && (!v.plan || absolute(v.plan)===join(dir,'migration-plan.json')),
     '无效运行编号或计划文件')
   if (command==='status') return summary(openRun(dir))

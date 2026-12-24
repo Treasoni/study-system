@@ -85,6 +85,69 @@ class DistributionTests(unittest.TestCase):
         self.assertTrue((self.data/"cache/knowledge/notes.sqlite").is_file())
         self.assertFalse(self.git("status","--porcelain",cwd=self.local))
 
+    def test_init_preserves_preexisting_migrations_by_id(self):
+        source = self.base/"旧资料"
+        source.mkdir()
+        (source/"a.md").write_bytes(b"# A\n![](img.png)")
+        (source/"img.png").write_bytes(b"image")
+        def migrate(*args, fail=False):
+            result = subprocess.run(["node",ROOT/"src/migration/cli.mjs",*args],cwd=self.local,
+                                    capture_output=True,text=True,env=self.env)
+            self.assertEqual(result.returncode!=0,fail,result.stderr)
+            return result.stderr if fail else json.loads(result.stdout)
+        plan = migrate("plan","--source",source)
+        run = plan["run"]
+        migrate("apply","--run",run,"--confirm",plan["confirm"],"--batch-size","1")
+        self.call("init")
+        self.call("init")
+        self.assertFalse((self.data/"workspace/.migrations").exists())
+        self.assertEqual(migrate("status")[0]["plan"],plan["plan"])
+        self.assertEqual(migrate("status","--run",run)["completed"],1)
+        first = self.data/"migrations"/run
+        first.mkdir()
+        self.assertIn("多个记录",migrate("resume","--run",run,fail=True))
+        first.rmdir()
+        self.assertEqual(migrate("resume","--run",run)["phase"],"verified")
+        self.assertEqual(migrate("verify","--run",run)["verified"],plan["total"])
+        undo = migrate("rollback","--run",run)
+        self.assertEqual(migrate("rollback","--run",run,"--confirm",undo["rollbackConfirm"])["phase"],"rolled-back")
+        self.assertEqual((source/"img.png").read_bytes(),b"image")
+        fresh = migrate("plan","--source",source)
+        self.assertEqual(Path(fresh["plan"]).parent.parent,self.data/"migrations")
+        self.assertEqual(len(migrate("status")),2)
+
+    def test_workflow_migration_keeps_original_workspace(self):
+        workspace = self.local/"workspace"
+        journal = workspace/".migrations"/("a"*32)
+        journal.mkdir(parents=True)
+        (journal/"migration-plan.json").write_text(json.dumps({"workflow":str(workspace/"workflow-runs/a.workflow.md")}))
+        self.call("init")
+        config = json.loads(self.config.read_text())
+        self.assertEqual(Path(config["workspace"]),workspace)
+        self.assertEqual(config["migrationRoots"],[str(workspace/".migrations")])
+
+    def test_first_install_distinguishes_custom_and_managed_names(self):
+        source = self.local/".ai/skills/core/SKILL.md"
+        source.parent.mkdir(parents=True)
+        source.write_text("managed")
+        personal = self.local/".agents/skills/mine/SKILL.md"
+        personal.parent.mkdir(parents=True)
+        personal.write_text("keep")
+        package = self.local/"package.json"
+        data = json.loads(package.read_text())
+        data["scripts"]["ai:check"] = "node -e \"process.exit(1)\""
+        package.write_text(json.dumps(data))
+        dep = self.local/"node_modules/rulesync/package.json"
+        dep.parent.mkdir(parents=True)
+        dep.write_text("{}")
+        self.call("init")
+        self.assertEqual(personal.read_text(),"keep")
+        conflict = self.local/".claude/skills/core/SKILL.md"
+        conflict.parent.mkdir(parents=True)
+        conflict.write_text("my own")
+        self.call("init",fail=True)
+        self.assertEqual(conflict.read_text(),"my own")
+
     def test_tag_upgrade_preserves_private_data_and_runs(self):
         self.call("init")
         original = self.config.read_bytes()

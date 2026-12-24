@@ -20,10 +20,10 @@ function context(state,phase) {
 }
 
 // Share the same project lock as todo-state.sh during workflow writes.
-export async function withProject(state,phase,operation) {
+export async function withProject(state,phase,operation,validate=context) {
   if (!state) return operation()
   const path = absolute(state)
-  context(path,phase)
+  validate(path,phase)
   // A pipe keeps the portable Python lock alive until this operation exits,
   // also releasing it if the parent disappears without running finally.
   const guard = spawn(python(),['-B',join(import.meta.dirname,'../workflow/guard.py'),'acquire',path],
@@ -34,7 +34,7 @@ export async function withProject(state,phase,operation) {
   try {
     const ready = await Promise.race([once(guard.stdout,'data'),closed.then(()=>null)])
     ensure(ready && ready[0].toString().trim()==='locked',error.trim() || '无法取得项目锁')
-    context(path,phase)
+    validate(path,phase)
     return await operation()
   } finally {
     guard.stdin.end()

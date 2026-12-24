@@ -89,7 +89,7 @@
   - [ ] 已读取 Obsidian 输出规则
   - [ ] 用户已确认最终保存位置（vault_path + note_folder，或仅项目 output）
   - [ ] frontmatter、标签、Callout、双链已按 Obsidian 规则处理
-  - [ ] 工作区草稿已通过 note:check，获确认后保存到用户指定位置或 `./output/final_note.md`
+  - [ ] 工作区草稿已通过 note:check。按 `.ai/guides/obsidian/note-system.md` 确认审阅码并用 `--state` 发布、核对回执，或明确确认 `workspace-only`
 - **输出文件**: 用户指定的 Obsidian 笔记路径，或 `output/final_note.md`
 - **状态**: [P6] ⬜ 未开始
 
