@@ -24,14 +24,16 @@ Rulesync 仅加载 [9 个项目技能](../../.ai/guides/common/skill-invocation.
 
 1. 入口根据 `.ai/workflows/*/routing.yaml` 生成的[路由表](../../.ai/guides/workflow-routing.md)选择 planner。
 2. workflow-orchestrator 读取工作流模板，创建或恢复命名运行。每个运行写入 `${WORKSPACE_PATH:-./workspace}/workflow-runs/<run-id>.workflow.md`。
-3. 主 Agent 使用 `.ai/scripts/todo-state.sh` 管理开始、确认、完成、阻塞、跳过与模式切换。写作角色返回产物和待确认项，主 Agent 管理清单。运行旧记录时按 workflow_id 查找当前定义，保留 created_from 的历史值。
+3. 主 Agent 使用 `.ai/scripts/todo-state.sh` 管理开始、确认、完成、阻塞、恢复、跳过与模式切换。写作角色返回产物和待确认项，主 Agent 管理清单。运行旧记录时按 workflow_id 查找当前定义，保留 created_from 的历史值。
 4. 新主题按确认的模式完成收集、大纲、逐章写作与组装，随性模式可跳过大纲和逐章写作。发布和 MOC 同步均需确认。
+
+`src/workflow/guard.py` 将项目标识与命名运行关联。脚本在项目目录持锁，校验并更新临时状态，成功后原子替换。关联迁移写入与阶段变更共用这把锁。
 
 旧导入的 `migrate` 模式复用这套状态机。`src/migration/` 管理私有目录中的计划、逐文件写入记录和静态验证报告。P2 绑定清单和路径映射，P3 及后续阶段复验结果。文件恢复和工作流确认分别记录，复用步骤见[迁移指南](../../.ai/guides/migration.md)。
 
 ## 笔记质量与知识复用
 
-`src/workflow` 读取状态文件所在工作区的产物，新版 confirm 记录本次审阅的内容摘要，complete 再次核对。`src/quality` 为新建、导入、更新和发布共用的静态检查器，支持在测试库内调用 Obsidian CLI 截图。`src/publishing` 默认预览，只有审阅码匹配才执行写入。用户意愿和语义验收仍由主 Agent 负责。
+`src/workflow` 读取状态文件所在工作区的产物，新版 confirm 记录本次审阅的内容摘要，complete 再次核对。`src/quality` 为新建、导入、更新和发布共用的静态检查器，支持在测试库内调用 Obsidian CLI 截图。`src/markdown` 供迁移和发布共用，识别本地引用并跳过代码示例。`src/publishing` 默认预览，审阅码绑定正文、目标、附件和引用。确认后校验附件，再写入正文。用户意愿和语义验收仍由主 Agent 负责。
 
 `src/knowledge` 使用 Python SQLite FTS5，按段落建立标题、标签、正文和中文单字与双字索引。`src/research` 优先使用原始文档和 GitHub 内容接口，HTML 走 Trafilatura 与结构提取，动态页面复用 Crawl4AI。数据仅写入项目本地缓存和用户工作区。参见[产物约定](../../.ai/guides/note-quality.md)。
 

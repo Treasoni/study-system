@@ -81,8 +81,8 @@ workspace/workflow-runs/{run-id}.workflow.md
 3. 生成或接收 `run_id`。默认从 `project_slug` 或 `topic` 派生，只使用小写字母、数字和连字符。
 4. 检查 `${WORKSPACE_PATH:-./workspace}/workflow-runs/{run_id}.workflow.md` 是否已存在。
 5. 如果已存在，核对 workflow_id 和任务。匹配则返回路径并恢复当前阶段，冲突时先澄清，禁止覆盖。
-6. 如果不存在，从 `state-template.md` 渲染状态文件。
-7. 创建业务项目目录 `${WORKSPACE_PATH:-./workspace}/{project_slug}/`，用于保存阶段产物。
+6. 如果不存在，检查其他命名运行的 `project_slug`。同一项目继续使用原运行。新任务或修订另选空目录及新编号。
+7. 调用下方创建脚本，由脚本渲染模板、创建项目目录和 `.workflow-owner.json` 归属记录。不要手工复制状态、删除归属记录或在已有产物的目录中重建运行。
 8. 返回 run state file 路径，后续阶段必须通过 `.ai/scripts/todo-state.sh` 更新状态。
 
 ## 渲染规则
@@ -113,6 +113,9 @@ RUN_STATE_FILE="$(node src/workflow/create.mjs "$workflow_id" "$topic" "$project
 .ai/scripts/todo-state.sh "${RUN_STATE_FILE}" complete P1
 .ai/scripts/todo-state.sh "${RUN_STATE_FILE}" skip P3 "原因"
 .ai/scripts/todo-state.sh "${RUN_STATE_FILE}" block P2 "原因"
+.ai/scripts/todo-state.sh "${RUN_STATE_FILE}" resume P2 "阻塞已解除，已核实前置材料"
 ```
+
+新版 blocked 只能恢复当前进行中的阶段。恢复不会批准当前产物。操作遇到写入冲突时停止，重新读取状态及项目产物，与当前负责人协调后再继续。
 
 如果状态文件结构需要调整，更新项目的 `state-template.md` 和 `.ai/scripts/todo-state.sh`，验证现有运行仍能恢复。

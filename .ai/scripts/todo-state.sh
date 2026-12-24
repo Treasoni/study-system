@@ -9,6 +9,7 @@ Usage:
   <agent-dir>/scripts/todo-state.sh <workflow-state.md> complete P1
   <agent-dir>/scripts/todo-state.sh <workflow-state.md> skip P3 "reason"
   <agent-dir>/scripts/todo-state.sh <workflow-state.md> block P2 "reason"
+  <agent-dir>/scripts/todo-state.sh <workflow-state.md> resume P2 "reason"
   <agent-dir>/scripts/todo-state.sh <workflow-state.md> mode P2 freeform "reason"
 
 Enforces confirmed phase completion, bounded skips, and configured mode changes.
@@ -18,6 +19,10 @@ USAGE
 if [ "$#" -lt 3 ]; then
   usage
   exit 2
+fi
+
+if [ "${_STUDY_STATE_COPY:-}" != "$1" ] || [ -z "${_STUDY_LIVE_STATE:-}" ]; then
+  exec python3 -B "$(dirname "$0")/../../src/workflow/guard.py" transition "$@"
 fi
 
 TODO_FILE="$1"
@@ -33,7 +38,7 @@ fi
 
 case "$ACTION" in
   start|complete) ;;
-  confirm|skip|block)
+  confirm|skip|block|resume)
     if [ "$#" -ge 4 ]; then REASON="$4"; fi
     ;;
   mode)
@@ -105,7 +110,8 @@ set_frontmatter_key() {
   local value="$2"
   local tmp
   tmp="$(mktemp "${TODO_FILE}.XXXXXX")"
-  awk -v key="$key" -v value="$value" '
+  FIELD_VALUE="$value" awk -v key="$key" '
+    BEGIN { value = ENVIRON["FIELD_VALUE"] }
     NR == 1 && $0 == "---" { in_fm = 1; print; next }
     in_fm && $0 == "---" {
       if (!done) print key ": " value
@@ -182,8 +188,8 @@ csv_contains() {
 }
 
 require_nonempty_reason() {
-  if [ -z "$2" ]; then
-    echo "todo-state: $1 requires a non-empty reason" >&2
+  if [[ ! "$2" =~ [^[:space:]] || "$2" == *$'\n'* || "$2" == *$'\r'* ]]; then
+    echo "todo-state: $1 requires a non-empty reason on one line" >&2
     exit 1
   fi
 }
@@ -221,7 +227,7 @@ validate_artifacts() {
   if [ -z "$version" ] || [ "$version" = 1 ]; then return; fi
   script="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/src/workflow/check.mjs"
   local result
-  result="$(node "$script" "$TODO_FILE" "$PHASE" "$ACTION")" || exit 1
+  result="$(node "$script" "$_STUDY_LIVE_STATE" "$PHASE" "$ACTION")" || exit 1
   SNAPSHOT="${result##* }"
   if [ "$result" != "$SNAPSHOT" ]; then ARTIFACT_HASH="${result%% *}"; fi
 }
@@ -311,7 +317,26 @@ append_exception_record() {
   ' "$TODO_FILE"
 }
 
+if [ "$(frontmatter_value current_status)" = blocked ] && [ "$ACTION" != resume ] &&
+   [ "$(frontmatter_value workflow_version)" = 2 ]; then
+  echo "todo-state: blocked，请用 resume 恢复阻塞阶段" >&2
+  exit 1
+fi
+
 case "$ACTION" in
+  resume)
+    require_nonempty_reason "resume" "$REASON"
+    if [ "$(frontmatter_value current_status)" != blocked ] || [ "$(frontmatter_value current_phase)" != "$PHASE" ]; then
+      echo "todo-state: resume requires the current blocked phase" >&2
+      exit 1
+    fi
+    ensure_previous_phases_closed
+    require_phase_in_progress
+    validate_artifacts
+    append_exception_record "恢复阶段：$(frontmatter_value blocked_reason)" "$REASON"
+    set_recovery_state "$PHASE" "in_progress"
+    set_visible_current_phase "$PHASE"
+    ;;
   start)
     ensure_previous_phases_closed
     if phase_has_status "✅ 已完成" || phase_has_status "⏭️ 跳过" || phase_has_status "🔲 进行中"; then

@@ -283,3 +283,74 @@ test('empty or flow YAML, duplicate attachment names and missing links remain re
   assert.equal(load(b.split('\n---\n')[0]).status,'done')
   assert.deepEqual(undo(p).kept,[])
 })
+
+test('legacy private material never enters vault, only deliverables and their resolved attachments',t=>{
+  const {put,source,cli,plan,apply} = fixture(t)
+  put('AGENTS.md','工具')
+  put('workspace/mqtt/output/final_note.md',[
+    '# 已确认笔记','![](../chapters/图%20片.png)','![[manual.pdf#page=2]]',
+    '`![[private.png]]`','注释 <!-- ![[private.png]] --> 文字','<!--','![[private.png]]','-->','```txt','![[secret.jpg]]','```','[[未确认]]'].join('\n'))
+  put('workspace/mqtt/chapters/图 片.png','image')
+  put('workspace/mqtt/output/manual.pdf','pdf')
+  for (const f of ['research/raw.txt','import/inventory.csv','chapters/private.png','chapters/secret.jpg',
+    'output/merge-tmp/merge_draft.md','output/未确认.md','output/learning_review.md','output/draft.md'])
+    put('workspace/mqtt/'+f,'未确认')
+  put('workspace/unrelated/chapters/manual.pdf','other project')
+  const scan = cli('scan','--source',source)
+  assert.equal(scan.counts.note,1)
+  assert.equal(scan.counts.asset,2)
+  const p = plan()
+  apply(p)
+  const items = json(p.plan).items
+  assert.deepEqual(items.filter(i=>i.to.startsWith('vault/') && i.from).map(i=>i.from).sort(),
+    ['workspace/mqtt/chapters/图 片.png','workspace/mqtt/output/final_note.md','workspace/mqtt/output/manual.pdf'])
+  assert.equal(read(join(p.target,'vault/90-Assets/manual.pdf')),'pdf')
+  assert.match(read(join(p.target,'vault/01-Knowledge/已确认笔记.md')),/90-Assets\/manual.pdf#page=2/)
+  for (const f of scan.files) assert.deepEqual(fs.readFileSync(join(p.target,f.from)),fs.readFileSync(join(source,f.from)))
+  const custom = plan('--include-note','workspace/mqtt/output/未确认.md')
+  assert.equal(custom.counts.note,2)
+})
+
+test('legacy project markers without workspace do not expose tool docs as notes',t=>{
+  const {put,source,cli} = fixture(t)
+  put('AGENTS.md','主入口')
+  put('.agent-sync/sync_agents.py','旧工具')
+  put('README.md','文档')
+  const scan = cli('scan','--source',source)
+  assert.equal(scan.type,'legacy-project')
+  assert.deepEqual(scan.files,[])
+})
+
+test('legacy projects resolve identical short names independently and keep rejected drafts private',t=>{
+  const {put,plan,apply} = fixture(t)
+  for (const id of ['甲','乙']) {
+    put('workspace/'+id+'/output/final_note.md','# '+id+'\n![[图.png]]')
+    put('workspace/'+id+'/images/图.png',id)
+  }
+  put('workspace/丙/output/final_note.md','# 错误稿\n![[仅草稿.pdf]]\n```js\n未闭合')
+  put('workspace/丙/output/仅草稿.pdf','不应进入笔记库')
+  const p=plan()
+  assert.equal(p.counts.asset,2)
+  assert.equal(p.counts.review,1)
+  apply(p)
+  const items=json(p.plan).items
+  for (const id of ['甲','乙']) {
+    const media=items.find(i=>i.kind==='asset' && i.from==='workspace/'+id+'/images/图.png')
+    assert.ok(read(join(p.target,'vault/01-Knowledge/'+id+'.md')).includes('![['+media.to.slice(6)+']]'))
+    assert.equal(read(join(p.target,media.to)),id)
+  }
+  assert.equal(read(join(p.target,'workspace/丙/output/仅草稿.pdf')),'不应进入笔记库')
+})
+
+test('incomplete projects with only intermediate artifacts never default to a vault',t=>{
+  const {put,source,cli,plan,apply}=fixture(t)
+  put('workspace/未完成/research/网页.md','内部素材')
+  put('workspace/未完成/output/审阅草稿.md','等待确认')
+  const scan=cli('scan','--source',source)
+  assert.equal(scan.type,'legacy-project')
+  assert.ok(scan.files.every(f=>f.kind==='archive'))
+  const p=plan()
+  apply(p)
+  assert.equal(fs.existsSync(join(p.target,'vault')),false)
+  assert.equal(read(join(p.target,'workspace/未完成/research/网页.md')),'内部素材')
+})

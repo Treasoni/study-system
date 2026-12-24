@@ -4,6 +4,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, mkdirSync, rmSync, writeFileSync, unlinkSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { load } from 'js-yaml'
+import { withProject } from '../src/migration/workflow.mjs'
 import { tmpdir } from 'node:os'
 
 function runFixture(t, flow = 'learning-note-flow') {
@@ -213,7 +214,7 @@ for (const topic of ['concept','practice','brief']) test('learning acceptance ex
   approve(5)
 })
 
-test('migration binds inventory and P2 approval to one run, rechecks the live copy before advancing',t=>{
+test('migration binds inventory and P2 approval to one run, rechecks the live copy before advancing',async t=>{
   const {save,run,start,approve,state} = runFixture(t,'legacy-note-import-flow')
   const workspace = dirname(dirname(state))
   const source = join(workspace,'input')
@@ -246,6 +247,12 @@ test('migration binds inventory and P2 approval to one run, rechecks the live co
   migrate(/P3/,...apply)
   approve(2)
   start(3)
+  const beforeWrite = readFileSync(state,'utf8')
+  await withProject(state,'P3',()=>{
+    run('block',3,'等资料',/正在写入/)
+    migrate(/正在写入/,...apply)
+  })
+  assert.equal(readFileSync(state,'utf8'),beforeWrite)
   const plan = join(workspace,'lesson/02_migration_plan.md')
   const approved = readFileSync(plan,'utf8')
   save('02_migration_plan.md',approved+'\n改目录')
@@ -253,6 +260,23 @@ test('migration binds inventory and P2 approval to one run, rechecks the live co
   save('02_migration_plan.md',approved)
   migrate(...apply)
   run('confirm',3,'用户确认',/尚未验证/)
+  run('block',3,'等待用户检查原始文件')
+  migrate(/P3/,'resume','--run',p.run)
+  run('resume',3,'',/reason/)
+  run('resume',2,'错误阶段',/phase/)
+  run('confirm',3,'直接确认',/阻塞|blocked/)
+  writeFileSync(join(source,'new.md'),'# 新增来源')
+  run('resume',3,'已复核',/来源清单/)
+  unlinkSync(join(source,'new.md'))
+  const first = join(p.target,'vault/02-Practice/案例.md')
+  const saved = readFileSync(first,'utf8')
+  writeFileSync(first,'改动')
+  run('resume',3,'已复核',/被修改/)
+  assert.match(readFileSync(state,'utf8'),/current_status: blocked/)
+  writeFileSync(first,saved)
+  run('resume',3,'重新核对来源')
+  run('resume',3,'再次恢复',/blocked/)
+  assert.match(readFileSync(state,'utf8'),/重新核对来源/)
   migrate('resume','--run',p.run)
   run('confirm',3,'用户确认')
   const draft = join(p.target,'vault/02-Practice/案例.md')
@@ -269,4 +293,59 @@ test('migration binds inventory and P2 approval to one run, rechecks the live co
   const rollback = ['rollback','--run',p.run]
   migrate(...rollback,'--confirm',migrate(...rollback).rollbackConfirm)
   run('complete',5,'',/已回滚/)
+})
+
+test('blocked v2 workflow rechecks prerequisites and rejects advancement until resumed',t=>{
+  const {start,save,approve,run,state} = runFixture(t,'legacy-note-import-flow')
+  start(0)
+  save('00_import_intent.md')
+  approve(0)
+  start(1)
+  save('01_inventory.md')
+  save('inventory.csv')
+  const reason = '等待确认 "项目" 与 C:\\测试'
+  run('block',1,reason)
+  assert.equal(load(readFileSync(state,'utf8').split('\n---\n')[0]).blocked_reason,reason)
+  run('resume',1,'  ',/reason/)
+  run('confirm',1,'直接确认',/blocked|阻塞/)
+  const blocked = readFileSync(state,'utf8')
+  unlinkSync(join(dirname(dirname(state)),'lesson/00_import_intent.md'))
+  run('resume',1,'用户已回复',/00_import_intent/)
+  assert.equal(readFileSync(state,'utf8'),blocked)
+  save('00_import_intent.md')
+  run('resume',1,'确认恢复')
+  const raw = readFileSync(state,'utf8')
+  assert.match(raw,/blocked_reason: ""/)
+  assert.match(raw,/等待确认/)
+  assert.match(raw,/确认恢复/)
+  approve(1)
+})
+
+test('workflow ownership is exclusive for simultaneous creation and transitions',async t=>{
+  const {execFile} = await import('node:child_process')
+  const workspace = mkdtempSync(join(tmpdir(),'并发 test '))
+  t.after(()=>rmSync(workspace,{recursive:true,force:true}))
+  const launch = (bin,args)=>new Promise(resolve=>{
+    execFile(bin,args,{env:{...process.env,WORKSPACE_PATH:workspace}},(err,out,stderr)=>resolve({ok:!err,out:out.trim(),stderr}))
+  })
+  const create = (id,slug='same')=>launch(process.execPath,['src/workflow/create.mjs','legacy-note-import-flow','并发',slug,id])
+  mkdirSync(join(workspace,'old'))
+  writeFileSync(join(workspace,'old/00_import_intent.md'),'另一运行的产物')
+  assert.equal((await create('revision','old')).ok,false)
+  assert.equal(readFileSync(join(workspace,'old/00_import_intent.md'),'utf8'),'另一运行的产物')
+  const pair = await Promise.all([create('first'),create('second')])
+  assert.equal(pair.filter(x=>x.ok).length,1,JSON.stringify(pair))
+  const state = pair.find(x=>x.ok).out
+  const action = (...args)=>launch('bash',['.ai/scripts/todo-state.sh',state,...args])
+  const starts = await Promise.all([action('start','P0'),action('start','P0')])
+  assert.equal(starts.filter(x=>x.ok).length,1)
+  const text = readFileSync(state,'utf8')
+  assert.equal(load(text.split('\n---\n')[0]).current_status,'in_progress')
+  assert.equal((await create('third')).ok,false)
+  const other=join(workspace,'workflow-runs','copy.workflow.md')
+  writeFileSync(other,text)
+  const conflicting = await launch('bash',['.ai/scripts/todo-state.sh',other,'block','P0','模拟并发'])
+  assert.equal(conflicting.ok,false)
+  assert.equal(readFileSync(other,'utf8'),text)
+  assert.equal(readFileSync(state,'utf8'),text)
 })

@@ -88,7 +88,10 @@ async function check(state, phase, action) {
   requireValue(statuses.length === spec.length && statuses.every((m, i) => m[1] === 'P' + i),
     '阶段标记缺失、重复或顺序错误')
   let titles, approvalHash
-  for (let i = 0; i <= end; i++) {
+  const resuming = action==='resume'
+  if (resuming) requireValue(meta.current_status==='blocked' && statuses[end][2].startsWith('🔲'), '只能恢复当前阻塞阶段')
+  // Incomplete current artifacts are expected on resume. Recheck every prerequisite.
+  for (let i = 0; i <= (resuming ? end-1 : end); i++) {
     const status = statuses[i][2]
     const skipped = status.startsWith('⏭')
     if (skipped) {
@@ -111,7 +114,7 @@ async function check(state, phase, action) {
     }
     if (!learning) {
       if (migrating && i===2) {
-        const hash = await migrationGate(state, read, end>=3)
+        const hash = await migrationGate(state, read, end>=3, resuming && end===3)
         if (end>2) requireValue(meta.approved_plan===hash, '迁移计划已改变，请重新规划')
         if (end===2 && action==='confirm') approvalHash = hash
       }

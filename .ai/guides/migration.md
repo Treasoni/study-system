@@ -48,7 +48,7 @@ npm run study:migrate -- verify --run "编号"
 ## 旧项目的边界
 
 - 自动识别 workspace 配合运行文件、成稿或工具标记。缺少这些特征时显式选 `--type legacy-project`。普通笔记库用 `--type vault`。旧项目根目录只接纳 workspace、.learnings、learnings、notes、vault、output、assets、attachments 和 todo.md。自定义位置单独指定来源。
-- `target/workspace/` 保留原工作区文件，包括研究材料、章节、旧 todo、批次记录、附件和成稿。`workspace/<项目>/output/` 中的笔记另做规范化副本，验收报告和中间稿留在工作区。`target/learnings/` 仅供复核，不激活旧经验。跳过符号链接、隐藏项（旧经验目录除外）、依赖缓存和常见凭据文件。查看排除清单，勿把输出当成整机备份。
+- `target/workspace/` 保留原工作区文件，包括研究材料、章节、旧 todo、批次记录、附件和成稿。默认只为 `workspace/<项目>/output/final_note.md`、`workspace/output/final_note.md`、`output/final_note.md` 和根目录 `notes/`、`vault/` 中的 Markdown 生成规范化副本。研究材料、清单、章节、验收报告和中间稿留在工作区。其他成稿在 scan 和 plan 使用相同的 `--include-note "workspace/项目/output/专题.md"`，多个文件重复该参数。只将成稿实际引用且可定位的常见图片、文档和音视频等附件带入新库。核对未定位和有歧义的引用。`target/learnings/` 仅供复核，不激活旧经验。跳过符号链接、隐藏项（旧经验目录除外）、依赖缓存和常见凭据文件。查看排除清单，勿把输出当成整机备份。
 - 已有命名运行按原样保留。能确认工作流类型、项目、阶段顺序和当前状态的旧 `todo.md` 在 `workspace/workflow-runs/` 另建命名运行。早期格式转换为 v1，补空确认表，沿用已记录的进度，不补造用户批准。冲突、无法识别的运行只留原件并列入待核对项。先核实运行依赖和旧绝对路径。需要接续时，在独立会话把 `WORKSPACE_PATH` 指向核对过的 `target/workspace`，读取命名状态并按原版本恢复。切换前保存迁移编号和计划绝对路径。
 - 切勿直接运行旧项目的脚本或加载旧客户端配置。工具升级另用 `study:update`。核对完成后如需长期使用副本，单独备份到永久位置，避免日后回滚清除仍在依赖的文件。
 
@@ -75,5 +75,7 @@ npm run study:migrate -- rollback --run "编号" --confirm "回滚码"
 | P3 | 仅对已批准的编号执行 apply，分批时先 status 再 resume。完成自动校验后生成 03_batch_log.md。展示原文对照、附件、复核项和检查结果。阶段检查会重新核实原件和实际输出。 |
 | P4 | 需要内容更新时另做工作区草稿，保持已验证副本稳定。用户同意跳过时先启动 P4 再按规则 skip。 |
 | P5 | 明确交付位置，写 04_import_report.md，记录运行编号、清单、待复核项、索引与回滚范围。需要正式发布时按 [Obsidian 规范](obsidian/note-system.md)检查、确认目标与差异，再发布并核对附件与 MOC。 |
+
+如果 P3 已被 block，先用 `.ai/scripts/todo-state.sh "$RUN_STATE_FILE" resume P3 "阻塞解除依据"` 核实计划、原件和已有副本。再查 `status`，planned 使用首次 apply 流程，running 用 `study:migrate -- resume --run "编号"` 续批。仅中断未 block 时无需恢复工作流。
 
 回滚需要另行取得用户明确确认。回滚后保留原工作流记录，未完成的工作流记录阻塞原因，重新规划使用独立项目。

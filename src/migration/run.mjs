@@ -32,7 +32,7 @@ function commit({dir,state}) {
   save(child(dir,'state.json'),state)
 }
 function currentSources(plan) {
-  const scan = inventory(plan.source,plan.type)
+  const scan = inventory(plan.source,plan.type,plan.includeNotes)
   ensure(sha(JSON.stringify(scan))===plan.inventoryHash,'来源清单或内容已变化，请保留现有结果并重新规划')
 }
 function checkRoot({plan,state}) {
@@ -131,6 +131,23 @@ export async function verify(run) {
   ensure(!findings.some(f=>f.level==='error'),'规范化结果有阻断错误，请核对计划')
   return {planHash:state.planHash,verified:state.files.length,findings,
     review:plan.items.filter(i=>i.risks.length).map(i=>({file:i.to,risks:i.risks}))}
+}
+
+export function checkResume(run) {
+  const {state,plan} = run
+  ensure(['planned','running','verified'].includes(state.phase),'迁移已回滚或正在回滚')
+  currentSources(plan)
+  if (state.phase==='planned') {
+    ensure(!stat(plan.target),'目标目录已被占用')
+    return
+  }
+  checkRoot(run)
+  checkCreated(run)
+  const next = plan.items[state.files.length]
+  if (next) {
+    const file = child(plan.target,next.to)
+    if (stat(file)) ensure(state.pending && owned(file,state.pending.id,next.outputHash),'下一文件冲突 '+next.to)
+  }
 }
 
 export async function apply(run,batch) {

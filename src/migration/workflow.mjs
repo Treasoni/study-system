@@ -1,8 +1,9 @@
 import fs from 'node:fs'
+import { spawnSync } from 'node:child_process'
 import { dirname, join } from 'node:path'
 import { load } from 'js-yaml'
-import { absolute, child, ensure, json, sha, stat, within } from './storage.mjs'
-import { openRun, planHash, reviewCode, verify } from './run.mjs'
+import { absolute, child, ensure, json, locked, sha, stat, within } from './storage.mjs'
+import { openRun, planHash, reviewCode, verify, checkResume } from './run.mjs'
 
 function context(state,phase) {
   const text = fs.readFileSync(state,'utf8')
@@ -14,6 +15,21 @@ function context(state,phase) {
   const root = child(dirname(dirname(state)),meta.project_slug)
   ensure(stat(root)?.isDirectory(),'工作区项目目录不存在')
   return {root,meta}
+}
+
+// Share the same project lock as todo-state.sh during workflow writes.
+export async function withProject(state,phase,operation) {
+  if (!state) return operation()
+  const path = absolute(state)
+  const {root} = context(path,phase)
+  const fd = fs.openSync(root,fs.constants.O_RDONLY | fs.constants.O_DIRECTORY | fs.constants.O_NOFOLLOW)
+  try {
+    const lock = spawnSync('python3',['-B',join(import.meta.dirname,'../workflow/guard.py'),'acquire',path],
+      {stdio:['ignore','ignore','pipe',fd],encoding:'utf8'})
+    ensure(lock.status===0,lock.stderr?.trim() || '无法取得项目锁')
+    context(path,phase)
+    return await operation()
+  } finally { fs.closeSync(fd) }
 }
 
 // Replays are safe, even when interrupted between two workflow artifacts.
@@ -74,14 +90,15 @@ export function finishWorkflow(run) {
 
 // Called on confirm, complete and later gates. A prior successful report alone
 // cannot advance a changed, interrupted or rolled-back migration.
-export async function gate(state,read,final) {
+export async function gate(state,read,final,resumingBatch=false) {
   const ref = JSON.parse(read('migration.json'))
   const run = openRun(ref.dir)
   const {plan} = run
   ensure(plan.workflow===absolute(state) && ref.hash===planHash(plan) &&
     read('01_inventory.md').includes(plan.inventoryHash) &&
     read('02_migration_plan.md').includes(reviewCode(plan)),'工作流与计划不匹配')
-  if (final) {
+  if (resumingBatch) await locked(run.dir,()=>checkResume(openRun(ref.dir)))
+  else if (final) {
     ensure(run.state.phase==='verified' && read('03_batch_log.md')===log(run),'迁移尚未验证或已回滚')
     await verify(run)
   }

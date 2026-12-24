@@ -1,47 +1,95 @@
-import { createHash, randomUUID } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
-import { lstatSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import fs from 'node:fs'
+import { dirname, join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { validate } from '../quality/markdown.mjs'
+import { absolute, child, digest, ensure, identity, sha, stat } from '../migration/storage.mjs'
+import { planReferences } from './references.mjs'
 
-const hash = value => createHash('sha256').update(value).digest('hex')
+function previewDiff(file,body) {
+  const diff = spawnSync('git',['diff','--no-index','--no-ext-diff','--no-textconv','--no-color','--',file,'-'],
+    {stdio:['pipe','inherit','inherit'],input:body})
+  ensure(!diff.error && [0,1].includes(diff.status),'无法展示差异，请检查 Git 和文件路径')
+}
+
+function verifyInputs(plan,draft,text,target,original) {
+  ensure(fs.readFileSync(draft,'utf8')===text,'审阅期间草稿变化，请重新预览')
+  ensure(original ? digest(target)===original : !stat(target),'原文已变化，请重新预览')
+  for (const [file,hash] of plan.dependencies)
+    ensure(absolute(file)===file && digest(file)===hash,'引用已变化 '+file)
+}
+
+function publish(plan,draft,text,target,original) {
+  const folder=dirname(target)
+  const temp=fs.mkdtempSync(join(folder,'.study-publish-'))
+  const created=[]
+  let newDir
+  try {
+    const note = join(temp,'note')
+    fs.writeFileSync(note,plan.body,{mode:stat(target)?.mode??0o600,flag:'wx',flush:true})
+    for (const [i,asset] of plan.assets.entries()) {
+      if (!asset.copy) continue
+      const stage=join(temp,String(i))
+      fs.copyFileSync(asset.from,stage,fs.constants.COPYFILE_EXCL)
+      fs.chmodSync(stage,0o600)
+      ensure(digest(stage)===asset.hash,'附件内容已变化 '+asset.from)
+      const dir=child(folder,'assets')
+      if (!stat(dir)) {
+        fs.mkdirSync(dir,{mode:0o700})
+        newDir=identity(stat(dir))
+      }
+      fs.linkSync(stage,asset.to)
+      created.push({...asset,id:identity(stat(stage))})
+    }
+    verifyInputs(plan,draft,text,target,original)
+    for (const asset of plan.assets)
+      ensure(absolute(asset.to)===asset.to && digest(asset.to)===asset.hash,'目标附件不一致 '+asset.to)
+    // Commit the note last, once every reference has a verified destination.
+    if (original) fs.renameSync(note,target)
+    else fs.linkSync(note,target)
+  } catch (err) {
+    for (const {to,id,hash} of created) {
+      try {
+        if (absolute(to)===to && identity(stat(to))===id && digest(to)===hash) fs.unlinkSync(to)
+      } catch { console.error('请检查保留的附件 '+to) }
+    }
+    if (newDir) {
+      try {
+        const dir=child(folder,'assets')
+        if (identity(stat(dir))===newDir) fs.rmdirSync(dir)
+      } catch { /* Do not remove another writer's files. */ }
+    }
+    throw err
+  } finally { fs.rmSync(temp,{recursive:true,force:true}) }
+}
+
 try {
   const {values,positionals} = parseArgs({allowPositionals:true,options:{
-    to:{type:'string'}, confirm:{type:'string'}, replace:{type:'string'}
+    to:{type:'string'}, confirm:{type:'string'}, replace:{type:'string'},
+    vault:{type:'string'},'source-root':{type:'string'},'allow-missing':{type:'boolean'}
   }})
-  const target = values.to
-  if (positionals.length!==1 || !target || !target.endsWith('.md') || resolve(positionals[0])===resolve(target))
-    throw Error('用法：npm run note:publish -- <草稿.md> --to <另一目标.md> [--confirm 审阅码] [--replace 原文码]')
-  const body = readFileSync(positionals[0],'utf8')
-  const issues = await validate(body,dirname(target))
+  ensure(positionals.length===1 && values.to?.endsWith('.md'),
+    '用法：npm run note:publish -- <草稿.md> --to <目标.md> [--source-root <来源目录>] [--vault <库根目录>] [--confirm 审阅码] [--replace 原文码]')
+  const draft=absolute(positionals[0]), target=absolute(values.to)
+  ensure(draft!==target && stat(draft)?.isFile() && stat(dirname(target))?.isDirectory(),'草稿与目标须不同，目标父目录须存在')
+  const original = stat(target) ? digest(target) : undefined
+  const text=fs.readFileSync(draft,'utf8')
+  const plan=planReferences(text,draft,target,values)
+  const issues=await validate(plan.body)
   for (const issue of issues) console.error(issue.level,issue.line,issue.reason,issue.fix)
-  if (issues.some(issue=>issue.level==='error')) throw Error('草稿检查失败，禁止发布')
-  const stat = lstatSync(target,{throwIfNoEntry:false})
-  if (stat && !stat.isFile()) throw Error('拒绝覆盖目录或链接')
-  const original = stat && hash(readFileSync(target))
-  const review = hash(JSON.stringify([resolve(target),body,original]))
+  ensure(!issues.some(issue=>issue.level==='error'),'草稿检查失败，禁止发布')
+  for (const warning of plan.warnings) console.error('保留失效引用 '+warning)
+  const review=sha(JSON.stringify([draft,sha(text),target,original,plan]))
   if (!values.confirm) {
-    if (stat) {
-      const diff = spawnSync('git', ['diff','--no-index','--no-ext-diff','--no-textconv','--no-color',
-        '--',resolve(target),resolve(positionals[0])], {stdio:['ignore','inherit','inherit']})
-      if (diff.error || ![0,1].includes(diff.status)) throw Error('无法展示原文差异，请检查 Git 和文件路径')
-      if (hash(readFileSync(target))!==original || readFileSync(positionals[0],'utf8')!==body)
-        throw Error('审阅期间文件变化，请重新预览')
-    }
+    for (const {from,to,copy,hash} of plan.assets)
+      console.log((copy?'复制附件 ':'复用附件 ')+from+' → '+to+' ('+hash.slice(0,12)+')')
+    if (original || text!==plan.body) previewDiff(original ? target : draft,plan.body)
+    verifyInputs(plan,draft,text,target,original)
     console.log('仅预览，尚未发布。确认草稿与目标后使用 --confirm '+review)
     if (original) console.log('另行确认覆盖原文后追加 --replace '+original)
   } else {
-    if (values.confirm!==review || values.replace!==original) throw Error('缺少覆盖确认，或草稿、目标有变化，请重新审阅')
-    if (!stat) writeFileSync(target,body,{flag:'wx'})
-    else {
-      const tmp = target+'.'+randomUUID()+'.tmp'
-      writeFileSync(tmp,body,{flag:'wx',mode:stat.mode})
-      try {
-        if (!lstatSync(target).isFile() || hash(readFileSync(target))!==original) throw Error('原文已变化')
-        renameSync(tmp,target)
-      } finally { if (lstatSync(tmp,{throwIfNoEntry:false})) unlinkSync(tmp) }
-    }
+    ensure(values.confirm===review && values.replace===original,'缺少覆盖确认，或草稿、附件、目标有变化，请重新审阅')
+    publish(plan,draft,text,target,original)
     console.log('已发布 '+target)
   }
 } catch (e) { console.error(e.message);process.exitCode=1 }

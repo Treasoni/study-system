@@ -54,7 +54,7 @@ Learning/
 批量更新 vault/AI 目录下关于 OpenAI API 的旧笔记
 ```
 
-客户端会先判断是否命中强制工作流。命中后会创建或恢复 `workspace/workflow-runs/*.workflow.md` 状态文件，并在每个阶段结束时让你确认后再继续。
+客户端会先判断是否命中强制工作流。命中后会创建或恢复 `workspace/workflow-runs/*.workflow.md` 状态文件，并在每个阶段结束时让你确认后再继续。一个项目目录只对应一个运行。交接时沿用原状态，独立修订需另取项目和运行编号。
 
 ## 如何让笔记符合本次需求
 
@@ -125,7 +125,7 @@ npm run study:migrate -- resume --run "编号"
 npm run study:migrate -- verify --run "编号"
 ```
 
-迁移旧版本时用 `--source "../旧项目" --type legacy-project` 生成计划。打开返回的计划文件，核对逐文件去向和排除项后，再使用对应的编号和审阅码。生成的副本与原件隔离。`status` 查看进度，`rollback --run "编号"` 先预览回滚范围。详见[迁移、目录映射和回滚](.ai/guides/migration.md)。
+迁移旧版本时用 `--source "../旧项目" --type legacy-project` 生成计划。默认只规范化标准成稿和笔记目录，并带上实际引用的附件。额外成稿在 scan 和 plan 中用 `--include-note "workspace/项目/output/专题.md"` 指定。打开返回的计划文件，核对逐文件去向和排除项后，再使用对应的编号和审阅码。生成的副本与原件隔离。`status` 查看进度，`rollback --run "编号"` 先预览回滚范围。详见[迁移、目录映射和回滚](.ai/guides/migration.md)。
 
 #### 用同一条导入流程整合已有笔记
 
@@ -194,7 +194,7 @@ batch-note-updater
 | --- | --- |
 | `npm run workflow:check -- workspace/workflow-runs/demo.workflow.md P3` | 只读复查阶段与前置产物，省略阶段时检查当前阶段 |
 | `npm run note:check -- draft.md --report quality_report.md` | 静态检查并写报告。错误阻止发布，警告留给用户判断。可用 `--json` |
-| `npm run note:publish -- draft.md --to Notes/demo.md` | 预览，确认后使用返回的审阅码。覆盖需要额外的原文码 |
+| `npm run note:publish -- draft.md --to Notes/demo.md` | 预览正文差异和附件去向。用 `--source-root`、`--vault` 指定来源和目标根目录。确认后使用审阅码，覆盖需要额外的原文码 |
 | `npm run knowledge:index -- --vault Notes/Network` | 增量更新指定目录和项目成稿的本地索引 |
 | `npm run knowledge:search -- "MQTT 心跳 重连" --vault Notes/Network` | 显示匹配词、章节、行号和段落。每次查询按本次授权范围刷新 |
 | `npm run knowledge:group -- --vault Notes/Network --topic MQTT` | 生成候选分组和段落证据，项目默认为 mqtt，可显式传 --project |
@@ -368,7 +368,7 @@ Env template check passed.
 | 问题 | 处理方式 |
 | --- | --- |
 | 不确定该走哪个流程 | 直接描述目标，客户端会按 `.ai/guides/workflow-routing.md` 判断；无法判断时会询问你 |
-| 工作流中断 | 让当前 Agent 读取 `workspace/workflow-runs/*.workflow.md` 并从当前阶段恢复 |
+| 工作流中断 | 让当前 Agent 读取 `workspace/workflow-runs/*.workflow.md` 并从当前阶段恢复。新版 blocked 解除后由主 Agent 执行 `.ai/scripts/todo-state.sh "$RUN_STATE_FILE" resume P2 "恢复依据"`，阶段号须匹配 |
 | 没有指定 Obsidian 路径 | 先输出到项目 `workspace/<project-slug>/output/` |
 | 旧笔记怕被覆盖 | 选择复制到 `normalized/` 或 `updates/`，不要选择原地 patch |
 | 资料需要联网 | 明确告诉当前 Agent 需要收集最新资料，并确认可用来源范围 |

@@ -2,6 +2,7 @@ import { parseArgs } from 'node:util'
 import { dirname, resolve } from 'node:path'
 import { existsSync, lstatSync, readFileSync, writeFileSync } from 'node:fs'
 import { validate } from './markdown.mjs'
+import { localFindings } from '../publishing/references.mjs'
 import { preview } from './preview.mjs'
 
 try {
@@ -12,6 +13,8 @@ try {
   const file = positionals[0]
   const text = readFileSync(file,'utf8')
   const findings = await validate(text,dirname(file))
+  findings.push(...localFindings(text,dirname(file)))
+  findings.sort((a,b)=>a.line-b.line)
   const errors = findings.filter(f=>f.level==='error').length
   const rendering = values['preview-vault'] && !errors ?
     await preview(text,values['preview-vault'],resolve(values.screenshot || 'preview.png')) :

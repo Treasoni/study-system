@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import { basename, extname, join, posix } from 'node:path'
+import { rewriteReferences } from '../markdown/references.mjs'
 import { stateInfo, upgradeTodo } from './legacy.mjs'
 import { validate } from '../quality/markdown.mjs'
 import { absolute, child, digest, ensure, key, sha, stat } from './storage.mjs'
@@ -7,23 +8,51 @@ import { indexLinks, moc, normalize, properties } from './notes.mjs'
 
 const legacyRoots = /^(?:workspace|\.learnings|learnings|notes|vault|output|assets|attachments|todo\.md)$/i
 const excluded = /^(?:node_modules|__pycache__|study\.local\.json|credentials\.json|secrets?\.json|.*\.(?:key|pem|pfx|p12|env))$/i
-export function inventory(source, type='auto') {
+const deliverable = /^(?:workspace\/(?:[^/]+\/)?)?output\/final_note\.md$/i
+const media = /\.(?:png|jpe?g|webp|gif|svg|pdf|avif|bmp|mp[34]|m4a|webm|mov|wav|zip|docx?|xlsx?|pptx?|ogg|flac|heic|tiff?)$/i
+
+// Keep every private candidate in the archive. Promote only files addressed
+// by a deliverable, resolving short Obsidian names within the same project.
+function selectAttachments(source,files) {
+  const retained = new Set()
+  const lookup = indexLinks(files,'legacy-project',(_,target)=>{
+    if (target.kind==='asset') retained.add(target.from)
+  })
+  for (const note of files.filter(f=>f.kind==='note')) {
+    const issues = new Set()
+    rewriteReferences(fs.readFileSync(child(source,note.from),'utf8'),(url,{wiki})=>lookup(note,url,wiki,issues))
+    note.risks.push(...[...issues].filter(r=>!note.risks.includes(r)))
+  }
+  for (const f of files)
+    if (f.kind==='asset' && !retained.has(f.from)) f.kind='archive'
+}
+
+export function inventory(source, type='auto', includeNotes=[]) {
   ensure(source && stat(source)?.isDirectory(), '请用 --source 指定原始目录，不能是符号链接')
   source = absolute(source)
   ensure(['auto','vault','legacy-project'].includes(type),'未知来源类型')
   const names = fs.readdirSync(source)
   if (type==='auto') {
     const ws = join(source,'workspace')
-    const old = stat(ws)?.isDirectory() && (names.some(n=>['.codex','.agent-sync','.learnings','.ai','AGENTS.md','study.local.json'].includes(n))
+    const old = names.includes('.agent-sync') || (names.includes('AGENTS.md') &&
+      (names.includes('.ai') || names.includes('CODEBUDDY.md'))) ||
+      stat(ws)?.isDirectory() && (names.some(n=>['.codex','.agent-sync','.learnings','.ai','AGENTS.md','study.local.json'].includes(n))
       || stat(join(ws,'workflow-runs'))?.isDirectory() || fs.readdirSync(ws).some(name=>{
         const topic = join(ws,name)
-        return stat(topic)?.isDirectory() && (stat(join(topic,'todo.md'))?.isFile() ||
-          stat(join(topic,'00_intent.md'))?.isFile() || (stat(join(topic,'output'))?.isDirectory() &&
-          stat(join(topic,'output/final_note.md'))?.isFile()))
+        if (!stat(topic)?.isDirectory()) return false
+        // Partially copied projects may have neither configuration nor a final note.
+        return ['todo.md','00_intent.md','00_import_intent.md','00_batch_update_intent.md',
+          '02_deep_research.md','03_outline.md','inventory.csv','01_inventory.md',
+          'chapters','research','consolidation','normalized','output'].some(entry=>{
+            const info = stat(join(topic,entry))
+            return info?.isFile() || info?.isDirectory()
+          })
       }))
     type = old ? 'legacy-project' : 'vault'
   }
   const legacy = type==='legacy-project'
+  const extra = new Set(includeNotes)
+  ensure(!extra.size || legacy,'--include-note 仅用于旧项目的额外成稿')
   const files = [], skipped = []
   function walk(folder) {
     for (const name of fs.readdirSync(join(source,folder)).sort()) {
@@ -42,17 +71,22 @@ export function inventory(source, type='auto') {
       const run = legacy && (workspace || from==='todo.md') && /(^|\/)(todo\.md|[^/]+\.workflow\.md)$/i.test(from)
       const markdown = /\.md$/i.test(name)
       const item = {from,bytes:info.size,modified:info.mtime.toISOString(),hash:digest(file),risks:[]}
-      if (workspace || learning || run) {
-        item.archive = learning ? from.replace(/^\.?learnings\//i,'learnings/') :
-          workspace ? from.replace(/^workspace\//i,'workspace/') : 'workspace/'+from
+      if (legacy) {
+        const library = /^(?:notes|vault)\//i.test(from)
+        const explicit = markdown && !run && !learning && extra.delete(from)
+        const final = markdown && (explicit || deliverable.test(from) || library)
+        if (!final || workspace) {
+          item.archive = learning ? from.replace(/^\.?learnings\//i,'learnings/') :
+            workspace ? from.replace(/^workspace\//i,'workspace/') : 'workspace/'+from
+        }
         if (run) {
           item.state = stateInfo(fs.readFileSync(file,'utf8'))
           if (!item.state) item.risks.push('运行状态待人工核对，保留原件，不推断阶段')
         }
-        if (run || learning || (markdown && (!/^workspace\/(?:[^/]+\/)?output\//i.test(from) ||
-            /^(?:learning_review|moc-report|quality_report|check_report)\.md$/i.test(name))) ||
-            (!markdown && !/\.(?:png|jpe?g|webp|gif|svg|pdf|avif|bmp|mp[34]|m4a|webm|mov|wav|zip|docx?|xlsx?|pptx?|csv|txt)$/i.test(name))) {
-          item.kind = 'archive'
+        if (!final) {
+          item.kind = !learning && !run && media.test(name) ? 'asset' : 'archive'
+          if (markdown && !learning && !run && !/^workspace\/[^/]+\/chapters\//i.test(from))
+            item.risks.push('仅保留工作区副本，额外成稿需显式指定')
         }
       }
       if (!item.kind && markdown) {
@@ -78,6 +112,8 @@ export function inventory(source, type='auto') {
     }
   }
   walk('')
+  ensure(!extra.size,'指定的成稿不存在或不在可迁移范围 '+[...extra].join(', '))
+  if (legacy) selectAttachments(source,files)
   const titles = new Map()
   for (const item of files.filter(f=>f.title)) {
     const first = titles.get(key(item.title))
@@ -86,7 +122,7 @@ export function inventory(source, type='auto') {
       if (!first.risks.includes('标题重复')) first.risks.push('标题重复')
     } else titles.set(key(item.title),item)
   }
-  return {source,type,files,skipped}
+  return {source,type,files,skipped,...(includeNotes.length ? {includeNotes} : {})}
 }
 
 function safe(name) {
@@ -133,14 +169,28 @@ export async function buildPlan(scan, options) {
     used.add(key(to))
     items.push({...item,to,outputHash:item.hash})
   }
-  for (const file of scan.files) {
+  // Resolve attachments again after quarantining malformed notes. A rejected
+  // draft cannot promote its private dependencies into the library.
+  const files = scan.files.map(f=>({...f,risks:[...f.risks]}))
+  for (const item of files) {
+    if (item.kind==='note') {
+      const raw = fs.readFileSync(child(scan.source,item.from),'utf8')
+      const issues = await validate(raw.replace(/^\uFEFF?---\r?\n(?:[ \t]*\r?\n)*---(?:\r?\n|$)/,''))
+      if (issues.some(f=>f.level==='error')) {
+        item.kind = 'review'
+        item.risks.push(...issues.map(f=>'L'+f.line+' '+f.reason))
+      }
+    }
+  }
+  if (scan.type==='legacy-project') selectAttachments(scan.source,files)
+  for (const file of files) {
     if (file.archive) add({...file,risks:[...file.risks],kind:'archive'},file.archive,true)
   }
-  for (const file of scan.files) {
+  for (const file of files) {
     if (file.kind==='archive') {
       if (file.state && /(^|\/)todo\.md$/i.test(file.from)) {
         const to = 'workspace/workflow-runs/imported-'+file.state.slug+'.workflow.md'
-        const ambiguous = scan.files.some(f=>f!==file && f.state?.slug===file.state.slug)
+        const ambiguous = files.some(f=>f!==file && f.state?.slug===file.state.slug)
         if (ambiguous || used.has(key(to))) {
           items.find(i=>i.from===file.from).risks.push('同项目已有运行，未建立额外运行')
         } else {
@@ -151,15 +201,7 @@ export async function buildPlan(scan, options) {
       }
       continue
     }
-    const item = {...file,risks:[...file.risks]}
-    if (item.kind==='note') {
-      const raw = fs.readFileSync(child(scan.source,item.from),'utf8')
-      const issues = await validate(raw.replace(/^\uFEFF?---\r?\n(?:[ \t]*\r?\n)*---(?:\r?\n|$)/,''))
-      if (issues.some(f=>f.level==='error')) {
-        item.kind = 'review'
-        item.risks.push(...issues.map(f=>'L'+f.line+' '+f.reason))
-      }
-    }
+    const item = file
     const custom = mapped.delete(file.from)
     let to = destination(item,layout)
     if (custom) {
@@ -175,7 +217,7 @@ export async function buildPlan(scan, options) {
   ensure(!mapped.size,'映射包含未找到的来源 '+[...mapped].join(', '))
   if (items.some(i=>i.kind==='note') && layout==='standard') add({kind:'moc',risks:[]},'vault/04-MOC/迁移索引.md')
   const plan = {version:1,...options,source:scan.source,type:scan.type,
-    inventoryHash:sha(JSON.stringify(scan)),skipped:scan.skipped,items}
+    includeNotes:scan.includeNotes,inventoryHash:sha(JSON.stringify(scan)),skipped:scan.skipped,items}
   const lookup = indexLinks(items,scan.type)
   for (const item of items) {
     for (let p=posix.dirname(item.to);p!=='.';p=posix.dirname(p))
@@ -184,7 +226,7 @@ export async function buildPlan(scan, options) {
     const {content,issues} = contentFor(item,plan,lookup)
     item.outputHash = sha(content)
     if (item.kind==='workflow') continue
-    item.risks.push(...issues)
+    item.risks.push(...issues.filter(issue=>!item.risks.includes(issue)))
     const findings = await validate(content)
     item.risks.push(...findings.map(f=>'L'+f.line+' '+f.reason))
     if (findings.some(f=>f.level==='error')) item.blocked = true

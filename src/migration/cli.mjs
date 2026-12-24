@@ -6,12 +6,13 @@ import { execFileSync } from 'node:child_process'
 import { absolute, child, ensure, json, locked, read, save, stat } from './storage.mjs'
 import { buildPlan, inventory } from './plan.mjs'
 import { apply, checkRoots, openRun, planHash, reviewCode, rollback, previewRollback, verify } from './run.mjs'
-import { approvedRun, finishWorkflow, inventoryReport, planReport } from './workflow.mjs'
+import { approvedRun, finishWorkflow, inventoryReport, planReport, withProject } from './workflow.mjs'
 
 const usage = `npm run study:migrate -- <命令> [参数]
   scan --source <目录> [--type auto|vault|legacy-project] [--state <运行文件>]
+       [--include-note <旧项目内的成稿相对路径，可重复>]
   plan --source <目录> [--type ...] [--layout standard|preserve] [--map <JSON>]
-       [--target <新目录>] [--state <运行文件>]
+       [--include-note <额外成稿>] [--target <新目录>] [--state <运行文件>]
   apply --run <编号> --confirm <计划审阅码> [--batch-size <数量>]
   status [--run <编号>]
   resume --run <编号> [--batch-size <数量>]
@@ -21,7 +22,7 @@ const usage = `npm run study:migrate -- <命令> [参数]
 --plan <migration-plan.json> 可代替 --run。默认仅写独立副本。
 --runs-dir <目录> 指定私有迁移记录位置。详见 .ai/guides/migration.md。`
 const commands = {
-  scan:['source','type','state'],plan:['source','type','state','target','layout','map'],
+  scan:['source','type','include-note','state'],plan:['source','type','include-note','state','target','layout','map'],
   apply:['run','plan','batch-size','confirm'],resume:['run','plan','batch-size'],
   status:['run','plan'],verify:['run','plan'],rollback:['run','plan','confirm']
 }
@@ -44,20 +45,21 @@ async function main() {
   if (!command || ['help','--help','-h'].includes(command)) return usage
   ensure(Object.hasOwn(commands,command),usage)
   const options = Object.fromEntries([...commands[command],'runs-dir'].map(name=>[name,{type:'string'}]))
+  if (options['include-note']) options['include-note'].multiple=true
   const {values:v} = parseArgs({args,options})
-  ensure(Object.values(v).every(s=>s.trim()),'参数不能为空')
+  ensure(Object.values(v).every(s=>[s].flat().every(x=>x.trim())),'参数不能为空')
   if (command==='scan') {
-    const scan = inventory(v.source,v.type)
-    if (v.state) inventoryReport(scan,absolute(v.state))
+    const scan = inventory(v.source,v.type,v['include-note'])
+    if (v.state) await withProject(v.state,'P1',()=>inventoryReport(scan,absolute(v.state)))
     return {...scan,counts:counts(scan.files)}
   }
   const runs = absolute(v['runs-dir'] || execFileSync('python3',['-B',join(import.meta.dirname,'../study_paths.py'),'migrations'],
     {encoding:'utf8'}).trimEnd())
-  if (command==='plan') {
+  if (command==='plan') return withProject(v.state,'P2',async()=>{
     const id = randomUUID().replaceAll('-','')
     const dir = join(runs,id)
     const target = v.target ? absolute(v.target) : join(dir,'output')
-    const scan = inventory(v.source,v.type)
+    const scan = inventory(v.source,v.type,v['include-note'])
     checkRoots({source:scan.source,target},dir)
     ensure(!stat(target) && (!v.target || stat(dirname(target))?.isDirectory()),'目标必须是新目录，父目录须已存在')
     const plan = await buildPlan(scan,{id,target,workflow:v.state ? absolute(v.state) : null,
@@ -70,7 +72,7 @@ async function main() {
     const run = {dir,plan,state}
     if (plan.workflow) planReport(run)
     return summary(run)
-  }
+  })
   if (command==='status' && !v.run && !v.plan) {
     return !stat(runs) ? [] : fs.readdirSync(runs).filter(id=>idPattern.test(id)).map(id=>{
       try { return summary(openRun(child(runs,id))) }
@@ -104,10 +106,12 @@ async function main() {
         ensure(state.phase==='planned','已启动的迁移请用 resume')
         ensure(v.confirm===reviewCode(plan),'请审阅计划并使用 --confirm 传入计划审阅码')
       } else ensure(state.phase==='running' || state.phase==='verified','只能恢复已确认、未回滚的迁移')
-      if (plan.workflow) approvedRun(run)
-      if (state.phase==='verified') await verify(run)
-      else await apply(run,batch)
-      if (plan.workflow && state.phase==='verified') finishWorkflow(run)
+      await withProject(plan.workflow,'P3',async()=>{
+        if (plan.workflow) approvedRun(run)
+        if (state.phase==='verified') await verify(run)
+        else await apply(run,batch)
+        if (plan.workflow && state.phase==='verified') finishWorkflow(run)
+      })
     }
     return summary(run)
   })

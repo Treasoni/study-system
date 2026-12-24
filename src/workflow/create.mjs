@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { load } from 'js-yaml'
@@ -27,8 +27,8 @@ try {
   if (meta.workflow_id!==flow || meta.workflow_version!==2 || meta.topic!==topic ||
       meta.project_slug!==slug || meta.run_id!==id) throw Error('工作流模板与输入不一致')
   mkdirSync(runs,{recursive:true})
-  mkdirSync(project,{recursive:true})
-  writeFileSync(state,text,{flag:'wx'})
+  execFileSync('python3',['-B',join(import.meta.dirname,'guard.py'),'create',state],
+    {input:text,stdio:['pipe','inherit','inherit']})
   console.log(state)
 } catch (e) {
   console.error(e.message)

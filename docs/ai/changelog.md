@@ -2,6 +2,8 @@
 
 ## 2026-12-24
 
+- AI-08 收紧旧项目成稿和附件的迁移范围。新增 `todo-state.sh resume`，防止多个运行共用同一项目目录。跨目录发布展示附件去向，发布失败时清理本次创建且未变化的附件。
+
 - AI-07 为 legacy-note-importer 增加 migrate 模式，提供 `study:migrate`，支持旧库批量规范化、附件、旧项目工作区、早期 todo 状态、批次恢复和预览回滚。
 
 - 将 Codex 与 Claude Code 迁移至 Rulesync，新增 `ai:setup`、`ai:preview`、`ai:sync`、`ai:check`。已有工作副本切换后执行一次 `npm run ai:setup`。
