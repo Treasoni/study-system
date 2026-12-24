@@ -33,6 +33,12 @@ Rulesync 仅加载 [9 个项目技能](../../.ai/guides/common/skill-invocation.
 
 `src/knowledge` 使用 Python SQLite FTS5，按段落建立标题、标签、正文和中文单字与双字索引。`src/research` 优先使用原始文档和 GitHub 内容接口，HTML 走 Trafilatura 与结构提取，动态页面复用 Crawl4AI。数据仅写入项目本地缓存和用户工作区。参见[产物约定](../../.ai/guides/note-quality.md)。
 
+## 整合与个人安装
+
+旧笔记导入保留 standard 兼容，新运行默认 normalize，在 P0 选择 consolidate 可按问题整合。每个候选组以来源路径和内容指纹标识。P2 绑定提案和证据，P3 逐组保存映射、草稿、差异及审阅记录，P5 再次核对原件。程序只能识别词项线索和结构问题，主 Agent 逐组核实语义。新学习运行用 learning_review 标记开启独立的 P5 验收，未标记的历史运行保持原契约。
+
+`src/study_paths.py` 统一解析个人路径，供工作流、经验 Hook、审计、检索与采集共用。`study:init` 创建仓库外数据目录，`study:update` 从 origin 稳定标签预检并快进 main。见[分发约定](../distribution.md)。项目进度与个人笔记的阶段进度分别存放，Git 交接不包含个人工作区。
+
 ## 扩展与验证
 
 - 新增技能需提供 SKILL.md 和 manifest.yaml，角色正文位于 subagents，相邻同名目录保存 manifest.yaml。工作流和 Hook 也须登记。项目策略见[注册表](../../.ai/platform/registry.yaml)。

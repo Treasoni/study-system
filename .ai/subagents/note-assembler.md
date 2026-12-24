@@ -140,6 +140,8 @@ Return the saved file path to the parent for review and confirmation.
 
 ### Step 8: Generate Assembly Report
 
+If the state declares `learning_review: true`, write `output/learning_review.md` separately from the note. Under `## 核心问题回顾` map the actual question and acceptance criteria to sections, depth and size versus the approved sample. Under `## 知识缺口` name unresolved issues or state none known. Select `## 理解自测`, `## 实战验证` (steps, expected observation, actual result only if executed) and `## 知识关联` as appropriate. Ask the learner to explain the answer or try the example. Never claim they passed. Legacy runs need no extra file. Return the report with the draft for the same P5 review.
+
 Present a summary to the user:
 
 ```markdown

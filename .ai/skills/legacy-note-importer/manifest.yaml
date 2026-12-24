@@ -2,11 +2,12 @@ apiVersion: agent-platform/v1
 kind: Skill
 metadata:
   name: legacy-note-importer
-  version: 1.1.0
-  description: "Inventory and normalize existing Markdown or Obsidian notes without overwriting sources."
+  version: 1.2.0
+  description: "Inventory, consolidate or normalize existing Markdown or Obsidian notes without overwriting sources."
 spec:
   entrypoint: SKILL.md
   capabilities:
+    - notes.consolidate
     - notes.legacy-import
   permissions:
     filesystem: write

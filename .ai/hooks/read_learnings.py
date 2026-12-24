@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import sys
 from pathlib import Path
 
 
@@ -39,7 +40,9 @@ def main() -> int:
     args = parser.parse_args()
 
     project_root = Path(args.project_root).resolve() if args.project_root else default_project_root()
-    learnings_dir = project_root / ".learnings"
+    sys.path.insert(0, str(default_project_root() / "src"))
+    from study_paths import settings
+    learnings_dir = settings(project_root)["learnings"]
 
     print("<system-reminder>")
     print("# Learnings Reminder")

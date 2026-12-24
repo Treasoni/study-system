@@ -61,6 +61,8 @@ workspace/workflow-runs/{run_id}.workflow.md
 
 ## 目录约定
 
+用 `npm run --silent study:paths -- workspace` 获取以下 WORKSPACE_PATH 的有效值。脚本自动读取配置。不要在已初始化后改回仓库内工作区。
+
 ```text
 .ai/workflows/{workflow-id}/workflow.md
 .ai/workflows/{workflow-id}/state-template.md

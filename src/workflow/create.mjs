@@ -1,5 +1,6 @@
 import { existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { execFileSync } from 'node:child_process'
 import { load } from 'js-yaml'
 
 // Creation is exclusive. The parent resumes an existing run only after inspecting its state.
@@ -9,7 +10,7 @@ try {
       ![slug,id].every(value => /^[\p{L}\p{N}_-]+$/u.test(value ?? '')) || slug === 'workflow-runs')
     throw Error('用法：node src/workflow/create.mjs <workflow_id> <单行主题> <project_slug> [run_id]')
   const template = readFileSync(join('.ai/workflows',flow,'state-template.md'),'utf8')
-  const workspace = resolve(process.env.WORKSPACE_PATH || 'workspace')
+  const workspace = resolve(process.env.WORKSPACE_PATH || execFileSync('python3',['-B','src/study_paths.py','workspace'],{encoding:'utf8'}).trimEnd())
   const runs = join(workspace,'workflow-runs')
   const project = join(workspace,slug)
   const state = join(runs,id+'.workflow.md')

@@ -4,6 +4,10 @@
 
 将已有 Markdown/Obsidian 笔记批量接入 Study System。流程先盘点旧笔记，再生成迁移计划，经用户确认后按批次规范化、可选更新过时内容，最后发布到项目 output 或 Obsidian vault 并同步 MOC。
 
+## 两种执行模式
+
+默认 normalize，旧状态 standard 保持兼容。用户指定主题、目录或文件要做知识整合时，P0 选择 consolidate。遵循 `.ai/guides/consolidation.md`，用候选分组评审替换 P2 的规范化计划，P3 逐组确认草稿、来源映射与差异，P4 按需核验，P5 另行确认发布及目录。以下规范化专用路径仅适用于 normalize。
+
 ## 阶段定义
 
 ### 阶段 0: 导入意图确认

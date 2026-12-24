@@ -20,12 +20,21 @@ Study System 面向学习笔记生产。你可以在 Codex 中收集资料，在
 ```bash
 git clone <your-repo-url> study-system
 cd study-system
-npm run ai:setup
+npm run study:init
 ```
 
-首次安装或锁文件变更时，setup 会用 npm ci 按锁文件重建本地依赖、生成配置并校验。仓库不需要全局安装 Rulesync。日常更新共享资源后用 `npm run ai:sync`。
+个人使用请选择可信来源的独立 Git 克隆。`study:init` 检查运行环境和 SQLite FTS5，调用 `ai:setup` 安装锁定依赖并生成、校验客户端资源，数据默认放在仓库同级的 `study-data/`。另选目录可用 `npm run study:init -- --data-dir "../my-data"`。同一台机器的不同使用者应选择各自的目录。可重复运行，已有个人数据不覆盖。
 
-默认工作区是 `./workspace`。需要更改时，在启动客户端前设置 WORKSPACE_PATH。可用 `cp .env.example .env` 保存本地设置，按需参考 `.env.optional.example`。这些文件不会自动加载，请通过实际启动环境传入变量。不要提交 .env。
+```text
+Learning/
+├── study-system/       # 工具，含被 Git 忽略的 study.local.json
+├── study-data/         # workspace、learnings、preferences、backups、cache
+└── ObsidianVault/      # 正式笔记，按需指定
+```
+
+`npm run --silent study:paths` 显示实际路径与偏好。个人配置和例子见[安装与升级](docs/distribution.md)。使用稳定版的用户可先 `npm run study:update -- --preview` 查看变更，随后 `npm run study:update` 升级。重新加载 Codex 或 Claude Code。
+
+开发与 CI 可只运行 `npm run ai:setup`。未初始化个人配置时默认工作区是 `./workspace`。本文中的 `workspace/` 指实际工作区。需要更改时，在启动客户端前设置 WORKSPACE_PATH。可用 `cp .env.example .env` 保存本地设置，按需参考 `.env.optional.example`。这些文件不会自动加载，请通过实际启动环境传入变量。不要提交 .env。
 
 ### 2. 使用 Codex 或 Claude Code
 
@@ -54,6 +63,8 @@ npm run ai:setup
 1. 在 P0 核对核心问题、基础、重点深度、排除项、篇幅与验收要求。系统检索已有成稿并展示相关段落。由你选择新建、引用、补旧文或合并。
 2. 确认研究方向和资料后，写作前再次查重。大纲模式在 P3 同时展示大纲和 300–500 字样稿。随性模式在 P2 同时确认资料和样稿。可以直接提出“这段讲得太快，请补一个推导”并核对修订稿。
 3. 逐章确认后再组装。发布前先检查工作区草稿，修改原文需单独确认。详见[阶段产物与验收](.ai/guides/note-quality.md)和[发布规范](.ai/guides/obsidian/note-system.md)。
+
+P5 验收报告与正文分离。新运行对照问题、样稿和篇幅，记录未覆盖的知识。按需附上自测、可运行的实验或知识关联。试读[概念笔记](examples/learning/concept/final_note.md)、[实战笔记](examples/learning/practice/final_note.md)和[简明笔记](examples/learning/brief/final_note.md)，各目录下都有独立的 learning_review.md。
 
 ## 三条核心工作流
 
@@ -102,6 +113,14 @@ legacy-note-importer
 
 流程会先盘点旧笔记，生成迁移计划，经你确认后再分批规范化。默认不会覆盖原始文件，除非你明确要求原地 patch。
 
+#### 用同一条导入流程整合已有笔记
+
+需要聚合知识时可以说“整合 Notes/Network 中的 MQTT 笔记。按问题列出分组、重合段落和冲突，我确认后再逐组写主笔记，实践案例用双链关联，原文保留”。
+
+- 2–5 篇可点名文件。几十篇先提案，较大目录按范围分批复用索引。`consolidate` 模式记录每组的来源映射、原文指纹、差异和用户审阅结果。`normalize` 模式保留旧的规范化流程。
+- 程序提供候选和结构校验。Agent 需回读原文，解决重复和版本分歧。主笔记按问题组织，原文移动、归档和覆盖分别确认。
+- 命令例子见[分组、调整与断点恢复](.ai/guides/consolidation.md)。单独运行分组命令只生成提案，不会自动写入原笔记或替用户批准。
+
 ### 多篇旧笔记批量更新
 
 适合“多篇笔记过时了”“更新一个目录的笔记”“refresh multiple notes”。
@@ -127,7 +146,7 @@ batch-note-updater
 | `.ai/platform/` | Manifest 注册策略和校验器 |
 | [tools/agent-templates](tools/agent-templates/README.md) | 可导出的工作流、提示缓存、Manifest 与技能索引模板及共享 profiles |
 | [docs/ai](docs/ai/overview.md) | 项目记忆、决策、已知问题和变更 |
-| `.learnings/` | 经验和错误复盘 |
+| `.learnings/` | 公共经验模板。个人安装后复盘与 Hook 读取 study-data/learnings |
 | `workspace/` | 笔记产物和每次运行的状态 |
 
 ### 九个项目技能
@@ -164,6 +183,8 @@ batch-note-updater
 | `npm run note:publish -- draft.md --to Notes/demo.md` | 预览，确认后使用返回的审阅码。覆盖需要额外的原文码 |
 | `npm run knowledge:index -- --vault Notes/Network` | 增量更新指定目录和项目成稿的本地索引 |
 | `npm run knowledge:search -- "MQTT 心跳 重连" --vault Notes/Network` | 显示匹配词、章节、行号和段落。每次查询按本次授权范围刷新 |
+| `npm run knowledge:group -- --vault Notes/Network --topic MQTT` | 生成候选分组和段落证据，项目默认为 mqtt，可显式传 --project |
+| `npm run knowledge:check -- --project mqtt` | 查看下一组、来源变化、冲突记录及链接风险，--final 检查全组确认 |
 | `npm run knowledge:merge -- --project demo a.md b.md` | 将原文集中到独立草稿，并生成逐篇差异。编辑去重后加 `--draft 修订稿.md` 重新比较 |
 | `npm run research:setup` | 在项目虚拟环境安装 Trafilatura。需 Python venv、pip 和网络 |
 | `npm run research:fetch -- --url https://github.com/dyoshikawa/rulesync --focus skills` | 采集公开资料并输出 JSON。URL 与关键词可重复指定 |
@@ -173,7 +194,7 @@ batch-note-updater
 
 - 新版状态文件在 confirm 和 complete 时自动运行产物检查。确认后内容改变需要重新审阅。旧运行保持原版本。程序不判定用户是否真的同意。
 - Obsidian 真实预览需已注册的独立测试库和可用的 Obsidian CLI。为 `note:check` 追加 `--preview-vault 测试库路径 --screenshot 预览.png`。命令打开临时文件并截图，结束时清理未被编辑的临时文件。请人工核对截图，静态检查不涵盖所有插件、公式语义和主题差异。
-- 索引需 Python 的 SQLite FTS5，默认搜 `workspace/*/output/final_note.md`。外部目录需每次显式指定。全文索引、网页缓存保存在被 Git 忽略的 `.cache/`。默认工作区同样不进 Git，使用自定义目录时请自行排除私人内容。
+- 索引需 Python 的 SQLite FTS5，默认搜 `workspace/*/output/final_note.md`。外部目录需每次显式指定。个人安装后索引和采集缓存位于外部数据目录的 cache 下，开发模式沿用被 Git 忽略的 `.cache/`。默认工作区同样不进 Git，使用自定义目录时请自行排除私人内容。
 - 动态网页继续使用原有 Crawl4AI Conda 环境和 Chromium。首次缺失时执行 `bash .ai/skills/research-collector/scripts/setup.sh`。正文延迟出现时给抓取命令追加 `--wait-for "article"`。缓存、版本、证据核验及失败处理见[采集指南](.ai/guides/research-tools.md)。
 
 ### 从旧版升级
@@ -340,4 +361,4 @@ Env template check passed.
 
 ## 许可证
 
-如果你要对外发布或复用本项目，请先补充明确的许可证文件。
+当前未选择许可证，也未正式发布。请阅读[分发检查及许可选项](docs/distribution.md)和[版本记录](CHANGELOG.md)。

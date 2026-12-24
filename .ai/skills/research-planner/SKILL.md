@@ -31,7 +31,9 @@ codexcli:
 
 ### 先检查路由和已有运行
 
-1. 先读 `.ai/guides/workflow-routing.md`。导入旧笔记交给 `legacy-note-importer`，单篇更新交给 `note-updater`，批量更新交给 `batch-note-updater`。一般知识问答无需新建笔记。
+从 `npm run --silent study:paths` 读取工作区和 preferences，作为默认写作偏好。已提供的意图优先，vault 设置不代表授权。
+
+1. 先读 `.ai/guides/workflow-routing.md`。导入和整合旧笔记交给 `legacy-note-importer`，单篇更新交给 `note-updater`，批量更新交给 `batch-note-updater`。一般知识问答无需新建笔记。
 2. 确认命中 `learning-note-flow` 后读取 `.ai/workflows/learning-note-flow/workflow.md`。没有主题且未指定已有运行时，只询问学习主题，不创建文件或开始研究。
 3. 优先使用用户指定的运行。否则按 `workflow-orchestrator` 的小写字母、数字与连字符规则派生 `run_id`，在 `${WORKSPACE_PATH:-./workspace}/workflow-runs/` 查找 `{run_id}.workflow.md` 和同主题已有运行。
 4. 已有运行先核对 YAML 的 `workflow_id`、主题、当前阶段和前置状态，报告路径并从该阶段恢复。若标识冲突或存在多个候选，先澄清。不得覆盖运行或重写已完成的意图文件。

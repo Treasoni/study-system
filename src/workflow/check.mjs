@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync, realpathSync, lstatSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -76,13 +77,15 @@ async function check(state, phase, action) {
     const issues = (await validate(content, dirname(join(root,file)))).filter(f=>f.level==='error')
     requireValue(!issues.length, file+' '+issues.map(f=>'L'+f.line+' '+f.reason).join(', '))
   }
+  const consolidating = flow==='legacy-note-import-flow' && meta.mode==='consolidate'
+  if (flow==='legacy-note-import-flow') requireValue(['standard','normalize','consolidate'].includes(meta.mode), '无效的导入模式')
   const learning = flow === 'learning-note-flow'
   const free = learning && meta.mode === 'freeform'
   if (learning) requireValue(free || meta.mode === 'outline', '无效的写作模式')
   const statuses = [...text.matchAll(/^> \[(P\d+)\] (.+)$/gm)]
   requireValue(statuses.length === spec.length && statuses.every((m, i) => m[1] === 'P' + i),
     '阶段标记缺失、重复或顺序错误')
-  let titles, approvedSample
+  let titles, approvalHash
   for (let i = 0; i <= end; i++) {
     const status = statuses[i][2]
     const skipped = status.startsWith('⏭')
@@ -97,8 +100,38 @@ async function check(state, phase, action) {
     requireValue(!(free && [3, 4].includes(i)), '随性模式请显式 skip P' + i)
     const [file] = spec[i]
     const [content] = spec[i].map(read)
-    if (learning && i === 5) await quality(file, content)
+    if (learning && i === 5) {
+      await quality(file, content)
+      if (meta.learning_review === true) {
+        const report = 'output/learning_review.md'
+        requireSections(read(report), ['核心问题回顾','知识缺口'], report)
+      }
+    }
     if (!learning) {
+      if (consolidating && i===2) {
+        const manifest = read('consolidation/groups.json')
+        const evidence = read('consolidation/groups.md')
+        const groups = JSON.parse(manifest).groups
+        requireValue(Array.isArray(groups) && groups.length && groups.every(g=>
+          /^[a-f0-9]{16}$/.test(g.id) && evidence.includes(g.id) && content.includes(g.id)),
+          '迁移计划或证据未覆盖所有分组编号')
+        const planHash = createHash('sha256').update(JSON.stringify([content,manifest,evidence])).digest('hex')
+        if (i<end) requireValue(meta.approved_plan===planHash, '整合计划已改变，请重新规划')
+        if (i===end && action==='confirm') approvalHash = planHash
+      }
+      if (consolidating && i===3) {
+        const result = spawnSync('python3',['-B', join(import.meta.dirname,'../knowledge/consolidate.py'),
+          'check','--workspace',workspace,'--project',slug,'--final'], { encoding:'utf8',maxBuffer:16*1024*1024 })
+        requireValue(result.status===0, result.stderr || result.stdout || '知识整合检查失败')
+        for (const group of JSON.parse(result.stdout).groups) {
+          const prefix = 'consolidation/'+group.id+'/'
+          requireValue(content.includes(group.id), '批次日志遗漏 '+group.id)
+          for (const name of ['sources.json','changes.diff','approval.json']) read(prefix+name)
+          const draft = prefix+'merge_draft.md'
+          await quality(draft,read(draft))
+        }
+        continue
+      }
       const batch = flow === 'batch-note-update-flow'
       if ((!batch && i === 3) || (batch && i === 4)) {
         const drafts = [...content.matchAll(/^- 草稿[：:] *(.+\.md)\s*$/gm)].map(m => m[1].trim())
@@ -122,7 +155,7 @@ async function check(state, phase, action) {
       requireValue(size >= 300 && size <= 500, 'writing_sample.md 需 300–500 个非空白字符，当前 ' + size)
       const sampleHash = createHash('sha256').update(sample).digest('hex')
       if (i < end) requireValue(meta.approved_sample === sampleHash, '已确认样稿被修改，请恢复样稿或重新规划运行')
-      if (i === end && action === 'confirm') approvedSample = sampleHash
+      if (i === end && action === 'confirm') approvalHash = sampleHash
     }
     if (i === 3) titles = chapterTitles(content)
     if (i === 4) {
@@ -139,7 +172,7 @@ async function check(state, phase, action) {
   }
   const digest = snapshot.digest('hex')
   if (action === 'complete') requireValue(meta.confirmed_snapshot === digest, '产物或模式在确认后有变动，请重新展示并 confirm')
-  return approvedSample ? approvedSample + ' ' + digest : digest
+  return approvalHash ? approvalHash + ' ' + digest : digest
 }
 
 const [state, phase, action] = process.argv.slice(2)

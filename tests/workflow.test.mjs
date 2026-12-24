@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, mkdirSync, rmSync, writeFileSync, unlinkSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { load } from 'js-yaml'
@@ -92,6 +92,8 @@ for (const free of [false,true]) test('v2 '+(free ? 'brief freeform' : 'detailed
   }
   start(5)
   save('output/final_note.md','# 最终内容\n实例')
+  run('confirm',5,'ok',/learning_review/)
+  save('output/learning_review.md',section(['核心问题回顾','知识缺口']))
   approve(5)
   start(6)
   unlinkSync(evidence)
@@ -131,4 +133,82 @@ for (const legacy of [true,false]) test('v2 inventory and optional phase '+(lega
   run('skip',legacy?4:3,'没有待更新内容')
   if (!legacy) drafts()
   step(5,legacy?'04_import_report.md':'04_batch_update_report.md')
+})
+
+test('consolidation checks the approved plan, per-group decisions and source changes',t=>{
+  const {save,run,start,approve,state,step} = runFixture(t,'legacy-note-import-flow')
+  const workspace = dirname(dirname(state))
+  const cmd = (...args) => JSON.parse(execFileSync('python3',['-B','src/knowledge/consolidate.py',
+    ...args,'--project','lesson','--workspace',workspace],{encoding:'utf8'}))
+  start(0)
+  run('mode',0,'consolidate')
+  save('00_import_intent.md','仅整合两个文件，保留全部原文')
+  approve(0)
+  step(1,'01_inventory.md','inventory.csv')
+  start(2)
+  const a=save('input/心跳.md','发送包'), b=save('input/保活.md','观察回复')
+  const id = cmd('group','--files',a,b).groups[0].id
+  const plan = save('02_migration_plan.md',id)
+  approve(2)
+  start(3)
+  const folder = cmd('group','--prepare',id).review
+  save('03_batch_log.md',id)
+  run('confirm',3,'ok',/尚未确认/)
+  const file = join(folder,'sources.json')
+  const data = JSON.parse(readFileSync(file,'utf8'))
+  data.conflicts='无冲突'
+  for(const source of data.sources) Object.assign(source,{action:'merge',unique:'保留在第一节'})
+  writeFileSync(file,JSON.stringify(data))
+  writeFileSync(join(folder,'merge_draft.md'),'# 心跳\n发送包并观察回复')
+  cmd('check','--group',id,'--diff')
+  cmd('check','--group',id,'--approve','--reason','测试确认')
+  writeFileSync(plan,id+' 变化')
+  run('confirm',3,'ok',/计划已改变/)
+  writeFileSync(plan,id)
+  approve(3)
+  start(4)
+  run('skip',4,'无需更新')
+  start(5)
+  save('04_import_report.md')
+  writeFileSync(a,'另一人改动')
+  run('confirm',5,'ok',/原文有变化/)
+  writeFileSync(a,'发送包')
+  approve(5)
+})
+
+for (const topic of ['concept','practice','brief']) test('learning acceptance example '+topic,t=>{
+  const {save,run,start,approve} = runFixture(t)
+  const file = name => readFileSync(join('examples/learning',topic,name+'.md'),'utf8')
+  const note = file('final_note'), review = file('learning_review')
+  const sample = note.split('\n## ')[0].split('\n').slice(1).join('\n').trim()
+  const question = note.split('\n')[0].slice(2)
+  const section = entries => Object.entries(entries).map(([k,v])=>'## '+k+'\n'+v).join('\n\n')
+  start(0)
+  save('00_intent.md',section({'核心问题':question,'已有基础':'Markdown 与日常检索','重点深度':topic,
+    '排除内容':'数据库实现原理','期望篇幅':topic==='brief'?'约 300 字':'约 500 字，代码另计','验收要求':review.split('## ')[1]}))
+  save('overlap_intent.md','仅使用示例')
+  approve(0)
+  start(1)
+  save('01_explore_result.md',section({'候选来源':'本地检索源码与实验','方向选择':question}))
+  approve(1)
+  start(2)
+  run('mode',2,'freeform')
+  save('02_deep_research.md',section({'来源清单':'src/knowledge/index.py','结论与来源':'search 使用命中词比例','覆盖与缺口':'未评价实际召回率'}))
+  save('overlap_outline.md','保留概念、实验和简明判断三个不同问题')
+  save('writing_sample.md',sample)
+  approve(2)
+  for (const i of [3,4]) {start(i);run('skip',i,'随性示例')}
+  start(5)
+  save('output/final_note.md',note)
+  save('output/learning_review.md',review)
+  assert.ok(!note.includes('## 核心问题回顾'))
+  if (topic==='practice') {
+    const code = note.split('```python\n')[1].split('```')[0]
+    const expected = note.split('```text\n')[1].split('```')[0]
+    assert.equal(execFileSync('python3',['-B','-c',code],{encoding:'utf8'}),expected)
+  }
+  run('confirm',5,'测试夹具确认')
+  save('output/learning_review.md',review+'记录更正')
+  run('complete',5,'',/重新展示/)
+  approve(5)
 })

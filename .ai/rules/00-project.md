@@ -6,7 +6,7 @@ description: Study System 项目协作及工作流入口
 
 # Study System
 
-本仓库用于学习笔记生产和 Obsidian 发布。入口由 Rulesync 从 `.ai/rules/00-project.md` 生成。修改公共源后依次执行 `npm run ai:preview`、`npm run ai:sync`、`npm run ai:check`。首次克隆执行 `npm run ai:setup`。所有配置仅限项目，保留客户端私有配置。
+本仓库用于学习笔记生产和 Obsidian 发布。入口由 Rulesync 从 `.ai/rules/00-project.md` 生成。修改公共源后依次执行 `npm run ai:preview`、`npm run ai:sync`、`npm run ai:check`。个人安装运行 `npm run study:init`，开发环境可用 `npm run ai:setup`。所有配置仅限项目，保留客户端私有配置。
 
 ## 任务开始前
 
@@ -16,16 +16,18 @@ description: Study System 项目协作及工作流入口
 
 ## 笔记工作流
 
+- 先从仓库根运行 `npm run --silent study:paths`，使用返回的 workspace 作为下文和各技能中 WORKSPACE_PATH 的实际值并传给角色。任务明确要求优先于个人偏好。vault 仅作位置建议，每次检索和发布都要核对用户授权范围。个人笔记任务的状态和反馈写入个人目录，无需在开发任务表登记。
+
 - 命中 Required 工作流时先读对应 `.ai/workflows/<workflow-id>/workflow.md`。由入口技能澄清意图，workflow-orchestrator 根据 state-template.md 创建或恢复 `workspace/workflow-runs/<run-id>.workflow.md`。使用 WORKSPACE_PATH 指定工作区时沿用该路径。不得重复创建。
 - 每个技能和角色先读当前状态文件，核实 YAML、阶段标记和前置条件。每阶段由主 Agent 使用 `.ai/scripts/todo-state.sh` 执行 start，用户确认后执行 confirm 再 complete。禁止手改阶段标记、代替用户确认或任意跳步。仅在工作流允许时用 mode、skip 或 block 并记录原因。
-- “开始写笔记”“启动写笔记”“创建学习笔记”由 research-planner 发起，先检查同主题已有运行。旧笔记导入用 legacy-note-importer，批量更新用 batch-note-updater，单篇局部更新用 note-updater。发布前确认 Obsidian 位置，未指定时只保存到项目 output/。每章和每个阶段都须按定义等待用户确认。
+- “开始写笔记”“启动写笔记”“创建学习笔记”由 research-planner 发起，先检查同主题已有运行。旧笔记导入或知识整合用 legacy-note-importer（normalize 或 consolidate），批量更新用 batch-note-updater，单篇局部更新用 note-updater。发布前确认 Obsidian 位置，未指定时只保存到项目 output/。每章和每个阶段都须按定义等待用户确认。
 - 按 `.ai/guides/common/agent-invocation.md` 调用写作角色，传入当前状态路径。大纲用 `outline-generator`，逐章写作用 `chapter-writer`，组装用 `note-assembler`。支持且获准委派时使用原生子 Agent，否则在当前线程读取 `.ai/subagents/<name>.md` 正文执行。主 Agent 统一维护状态和章节清单。
 - 新运行使用 workflow_version 2。读取 `.ai/guides/note-quality.md`，在目标澄清和写作前查重，结合样稿确认深度。用户确认前先运行 `npm run workflow:check -- <状态文件>`。所有发布和原文更新先检查工作区草稿，展示差异，单独确认覆盖。旧运行按原版本恢复。
 - 新增、修改、重命名或删除工作流须同步 routing.yaml，运行 `.ai/scripts/sync-workflow-routing.sh` 及其 `--check` 检查。
 
 ## 公共资源
 
-项目运行时资源统一维护在 `.ai/`。技能见 `.ai/skills/` 及 `.ai/guides/common/skill-invocation.md`。按任务读取 `.ai/guides/research-tools.md`、`.ai/guides/obsidian/note-system.md`、`.ai/guides/common/env.md` 和 `.ai/guides/common/sync-workflow.md`。高频提示遵循 `.ai/guides/common/prompt-cache.md`，固定规则在前，动态内容按需读取。复盘、审计和维护 `.learnings/` 使用 `digest`。
+项目运行时资源统一维护在 `.ai/`。技能见 `.ai/skills/` 及 `.ai/guides/common/skill-invocation.md`。按任务读取 `.ai/guides/research-tools.md`、`.ai/guides/obsidian/note-system.md`、`.ai/guides/common/env.md` 和 `.ai/guides/common/sync-workflow.md`。高频提示遵循 `.ai/guides/common/prompt-cache.md`，固定规则在前，动态内容按需读取。复盘、审计和维护个人经验目录 使用 `digest`。
 
 询问可用研究工具时按 `.ai/guides/research-tools.md` 盘点。更新技能列表使用 `npm run ai:sync`。提交前检查见 `.ai/guides/common/pre-commit.md`。为其他项目安装工作流、缓存规则、技能索引或 Manifest 时读取 `tools/agent-templates/README.md`。
 

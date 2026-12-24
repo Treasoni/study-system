@@ -36,7 +36,7 @@
 | 技能 | 触发场景 | 关键触发词 |
 |------|----------|-----------|
 | `batch-note-updater` | 多篇既有学习笔记的批量更新编排。用于用户想一次更新一个目录、文件列表、Obsidian vault 子目录或多篇旧笔记 | 批量更新这些笔记、多篇笔记过时了、把一组笔记更新到新版本、refresh multiple notes |
-| `legacy-note-importer` | 旧笔记批量导入、盘点和规范化。用于用户已经有一堆 Markdown/Obsidian/零散学习笔记 | 旧笔记导入、已有笔记、一堆笔记、批量整理、迁移到这个项目、按项目规范、import existing notes、normalize notes |
+| `legacy-note-importer` | 旧笔记批量导入、盘点、规范化和知识整合。整合笔记、笔记整合、合并笔记、整合旧笔记、consolidate notes 使用 consolidate。用于用… | 旧笔记导入、已有笔记、一堆笔记、批量整理、迁移到这个项目、按项目规范、import existing notes、normalize notes |
 | `moc-organizer` | 为 Obsidian 生成或更新 MOC（Map of Content）目录笔记。 | 生成 MOC、整理目录、把新笔记加入目录、每次加入笔记自动更新索引 |
 | `note-beautifier` | Obsidian 笔记智能美化与发布。用于将最终学习笔记处理成 Obsidian Markdown，补 frontmatter、标签、Callout、双链 | 美化、Obsidian、优化格式、笔记美化、发布到 vault、beautify |
 | `note-updater` | 更新过时的既有学习笔记。用于用户说“更新这篇笔记”“这篇笔记过时了”“根据新资料刷新旧笔记”“同步到 Obsidian 旧笔记”等场景。先定位旧笔记、判断… | 更新这篇笔记、这篇笔记过时了、根据新资料刷新旧笔记、同步到 Obsidian 旧笔记 |

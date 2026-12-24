@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 export PYTHONDONTWRITEBYTECODE=1
+unset WORKSPACE_PATH
 
 npm run ai:check
 bash tests/test_todo_state.sh

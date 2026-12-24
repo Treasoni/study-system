@@ -78,6 +78,7 @@
   - [ ] 标题层级已统一
   - [ ] 引用已检查
   - [ ] 完整笔记已保存：`./output/final_note.md`
+  - [ ] 新模板单独生成 `output/learning_review.md`。按目标选择自测、可执行实验或知识关联，核对重点和缺口后复用 P5 确认。
 - **输出文件**: `output/final_note.md`
 - **状态**: [P5] ⬜ 未开始
 

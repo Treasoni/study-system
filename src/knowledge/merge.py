@@ -1,18 +1,36 @@
 """Generate a review copy and a per-source diff. Never touch the source notes."""
 import argparse
 import difflib
-import os
 from pathlib import Path
 import re
 import sys
 from tempfile import mkdtemp
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from study_paths import settings
+
+
+def combined(originals):
+    parts = ["# 合并草稿\n\n> 以下片段按来源排列，待核对重复、冲突与链接。"]
+    seen = set()
+    for source, body in originals.items():
+        body = re.sub(r"\A---\n.*?\n---\n", "", body, flags=re.S).strip()
+        if body and body not in seen:
+            seen.add(body)
+            parts.append(f"## 来源 · {source.stem}\n\n{body}")
+    return "\n\n".join(parts)+"\n"
+
+
+def differences(originals, draft):
+    return "".join("".join(difflib.unified_diff(body.splitlines(True), draft.splitlines(True),
+                    fromfile=str(source), tofile="merge_draft.md")) for source, body in originals.items())
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("sources", type=Path, nargs="+")
     parser.add_argument("--project", required=True)
-    parser.add_argument("--workspace", type=Path, default=Path(os.getenv("WORKSPACE_PATH","workspace")))
+    parser.add_argument("--workspace", type=Path, default=settings()["workspace"])
     parser.add_argument("--draft", type=Path, help="use the Agent's revised draft to regenerate comparisons")
     args = parser.parse_args()
     if len({p.resolve() for p in args.sources}) < 2 or not re.fullmatch(r"[\w-]+",args.project):
@@ -30,16 +48,8 @@ def main():
     if args.draft:
         draft = args.draft.read_text(encoding="utf-8")
     else:
-        parts = ["# 合并草稿\n\n> 以下片段按来源排列，待核对重复、冲突与链接。"]
-        seen = set()
-        for source,body in originals.items():
-            body = re.sub(r"\A---\n.*?\n---\n","",body,flags=re.S).strip()
-            if body and body not in seen:
-                seen.add(body)
-                parts.append(f"## 来源 · {source.stem}\n\n{body}")
-        draft = "\n\n".join(parts)+"\n"
-    diff = "".join("".join(difflib.unified_diff(body.splitlines(True),draft.splitlines(True),
-                        fromfile=str(source),tofile="merge_draft.md")) for source,body in originals.items())
+        draft = combined(originals)
+    diff = differences(originals, draft)
     # Each invocation creates a new review directory; retain all previous revisions.
     review = Path(mkdtemp(prefix="merge-",dir=out))
     (review/"merge_draft.md").write_text(draft,encoding="utf-8")

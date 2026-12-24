@@ -1,10 +1,21 @@
 {
   "name": "study-system",
+  "version": "1.0.0",
   "private": true,
   "engines": {
     "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
   },
+  "study": {
+    "workflowVersions": [1, 2],
+    "dataVersion": 1
+  },
   "scripts": {
+    "study:init": "python3 -B src/study.py init",
+    "study:update": "python3 -B src/study.py update",
+    "study:paths": "python3 -B src/study_paths.py",
+    "study:release": "python3 -B src/study.py release",
+    "knowledge:group": "python3 -B src/knowledge/consolidate.py group",
+    "knowledge:check": "python3 -B src/knowledge/consolidate.py check",
     "ai:setup": "npm ci --ignore-scripts --no-audit --no-fund && npm run ai:sync && npm run ai:check",
     "ai:preview": "bash .ai/scripts/sync.sh preview",
     "ai:sync": "bash .ai/scripts/sync.sh sync",

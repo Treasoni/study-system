@@ -18,7 +18,10 @@ from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[2]
 CRAWLER = ROOT / ".ai/skills/research-collector/scripts/crawl.sh"
-CACHE = ROOT / ".cache/research"
+sys.path.insert(0, str(ROOT / "src"))
+from study_paths import settings
+
+CACHE = settings(ROOT)["cache"] / "research"
 
 
 class InvalidPage(ValueError):

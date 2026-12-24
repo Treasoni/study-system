@@ -223,11 +223,11 @@ validate_artifacts() {
   local result
   result="$(node "$script" "$TODO_FILE" "$PHASE" "$ACTION")" || exit 1
   SNAPSHOT="${result##* }"
-  if [ "$result" != "$SNAPSHOT" ]; then SAMPLE_HASH="${result%% *}"; fi
+  if [ "$result" != "$SNAPSHOT" ]; then ARTIFACT_HASH="${result%% *}"; fi
 }
 
 SNAPSHOT=""
-SAMPLE_HASH=""
+ARTIFACT_HASH=""
 append_confirmation() {
   local confirmed
   confirmed="$(frontmatter_value confirmed_phases)"
@@ -241,7 +241,13 @@ append_confirmation() {
     set_frontmatter_key "confirmed_phases" "$(yaml_quote "$confirmed")"
   fi
   if [ -n "$SNAPSHOT" ]; then set_frontmatter_key confirmed_snapshot "$(yaml_quote "$SNAPSHOT")"; fi
-  if [ -n "$SAMPLE_HASH" ]; then set_frontmatter_key approved_sample "$(yaml_quote "$SAMPLE_HASH")"; fi
+  if [ -n "$ARTIFACT_HASH" ]; then
+    if [ "$(frontmatter_value mode)" = consolidate ]; then
+      set_frontmatter_key approved_plan "$(yaml_quote "$ARTIFACT_HASH")"
+    else
+      set_frontmatter_key approved_sample "$(yaml_quote "$ARTIFACT_HASH")"
+    fi
+  fi
   append_table_row "## 用户确认记录" "| $PHASE | $REASON | $NOW |"
   set_frontmatter_key "last_updated" "$(yaml_quote "$TODAY")"
 }

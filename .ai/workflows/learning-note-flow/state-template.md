@@ -13,6 +13,7 @@ last_updated: "{date}"
 current_phase: P0
 current_status: not_started
 mode: outline
+learning_review: true
 confirmed_phases: ""
 skippable_phases: "P7"
 mode_dependent_skips: "P3,P4"
@@ -99,6 +100,8 @@ blocked_reason: ""
 - [ ] 标题层级已统一
 - [ ] 引用已检查
 - [ ] 完整笔记已保存：`./output/final_note.md`
+
+- [ ] 单独保存 `output/learning_review.md` 并请用户核对核心问题与知识缺口
 
 > [P5] ⬜ 未开始
 

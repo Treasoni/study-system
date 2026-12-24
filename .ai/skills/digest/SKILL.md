@@ -12,6 +12,8 @@ codexcli:
 
 记录真实发生的学习和错误。不要为了“显得有产出”编造条目；质量比数量重要。
 
+先从仓库根目录执行 `LEARNINGS_DIR="$(python3 -B src/study_paths.py learnings)"`，后续使用返回的个人目录。已初始化的用户禁止改写仓库中的经验模板。
+
 ## 选择处理方式
 
 - 复盘或记录学习时按以下步骤操作。超过 100 行且只是旧记录堆积时，可去重、压缩和归档。
@@ -20,20 +22,20 @@ codexcli:
 ## Step 1: 检查压缩阈值
 
 ```bash
-wc -l .learnings/LEARNINGS.md .learnings/ERRORS.md 2>/dev/null || true
+wc -l "$LEARNINGS_DIR/LEARNINGS.md" "$LEARNINGS_DIR/ERRORS.md" 2>/dev/null || true
 ```
 
 ## Step 2: 确保目录存在
 
 ```bash
-mkdir -p .learnings .learnings/archive
+mkdir -p "$LEARNINGS_DIR/archive"
 ```
 
 若文件不存在，创建最小头部：
 
-- `.learnings/LEARNINGS.md`
-- `.learnings/ERRORS.md`
-- `.learnings/RULES.md`
+- `$LEARNINGS_DIR/LEARNINGS.md`
+- `$LEARNINGS_DIR/ERRORS.md`
+- `$LEARNINGS_DIR/RULES.md`
 
 ## Step 3: 回顾本次任务
 
@@ -47,7 +49,7 @@ mkdir -p .learnings .learnings/archive
 
 ## Step 4: 写入条目
 
-学习条目追加到 `.learnings/LEARNINGS.md`：
+学习条目追加到 `$LEARNINGS_DIR/LEARNINGS.md`：
 
 ```markdown
 ## YYYY-MM-DD
@@ -69,7 +71,7 @@ mkdir -p .learnings .learnings/archive
 ---
 ```
 
-错误条目追加到 `.learnings/ERRORS.md`：
+错误条目追加到 `$LEARNINGS_DIR/ERRORS.md`：
 
 ```markdown
 ## YYYY-MM-DD
@@ -93,7 +95,7 @@ mkdir -p .learnings .learnings/archive
 
 ## Step 5: 更新 RULES.md
 
-只把高价值、可复用、可执行的规则提炼到 `.learnings/RULES.md`。格式保持短：
+只把高价值、可复用、可执行的规则提炼到 `$LEARNINGS_DIR/RULES.md`。格式保持短：
 
 ```markdown
 ## <area>

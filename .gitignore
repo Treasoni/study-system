@@ -26,6 +26,10 @@ logs/
 
 # Private note outputs, indexes and local collection dependencies
 /workspace/
+/study.local.json
+/study-data/
+/.workbuddy/
+/.learnings/archive/
 /.cache/
 /.venv-research/
 

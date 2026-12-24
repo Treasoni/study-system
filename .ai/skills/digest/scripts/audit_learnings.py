@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import sys
 import json
 import re
 from collections import Counter, defaultdict
@@ -11,6 +12,9 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "src"))
+from study_paths import settings
 
 ACTIVE_FILES = ("LEARNINGS.md", "ERRORS.md", "RULES.md")
 HEADING_RE = re.compile(r"^(#{2,4})\s+(.+?)\s*$", re.MULTILINE)
@@ -120,14 +124,14 @@ def split_records(path: Path, display_path: str, active: bool, skills: list[str]
 
 def collect_records(root: Path, skills_dir: str, include_archive: bool) -> list[Record]:
     skills = discover_skills(root, skills_dir)
-    learnings = root / ".learnings"
+    learnings = settings(root)["learnings"]
     records: list[Record] = []
     for name in ACTIVE_FILES:
-        records.extend(split_records(learnings / name, f".learnings/{name}", True, skills))
+        records.extend(split_records(learnings / name, str(settings(root)["learnings"] / name), True, skills))
     if include_archive:
         archive = learnings / "archive"
         for path in sorted(archive.glob("*.md")) if archive.exists() else []:
-            records.extend(split_records(path, f".learnings/archive/{path.name}", False, skills))
+            records.extend(split_records(path, str(path), False, skills))
     return records
 
 
@@ -149,8 +153,8 @@ def source_candidates(root: Path, cluster: str, skills_dir: str, rules_file: str
 def active_line_counts(root: Path) -> dict[str, int]:
     counts: dict[str, int] = {}
     for name in ACTIVE_FILES:
-        text = read_text(root / ".learnings" / name)
-        counts[f".learnings/{name}"] = len(text.splitlines()) if text else 0
+        text = read_text(settings(root)["learnings"] / name)
+        counts[str(settings(root)["learnings"] / name)] = len(text.splitlines()) if text else 0
     return counts
 
 

@@ -12,12 +12,12 @@ created_at: "{date}"
 last_updated: "{date}"
 current_phase: P0
 current_status: not_started
-mode: standard
+mode: normalize
 confirmed_phases: ""
 skippable_phases: "P4"
 mode_dependent_skips: ""
-allowed_modes: ""
-mode_change_phase: ""
+allowed_modes: "normalize,consolidate"
+mode_change_phase: "P0"
 blocked_reason: ""
 ---
 
@@ -34,6 +34,7 @@ blocked_reason: ""
 ---
 
 ## 阶段 0：导入意图确认
+- [ ] 已选 normalize 或 consolidate。整合模式执行 `.ai/guides/consolidation.md` 对应检查项
 - [ ] source_path 已确认
 - [ ] source_scope/source_glob 已确认
 - [ ] 输出策略已确认（项目 output / Obsidian vault / 原地 patch）
@@ -57,6 +58,7 @@ blocked_reason: ""
 ---
 
 ## 阶段 2：迁移计划确认
+- [ ] 整合模式需核对 consolidation/groups.json 和 groups.md 中每个候选分组及证据
 - [ ] 已按主题/目录/状态分组
 - [ ] 每篇笔记已标注动作：normalize/update/merge/split/skip
 - [ ] 第一批处理列表已生成
@@ -68,7 +70,8 @@ blocked_reason: ""
 
 ---
 
-## 阶段 3：批量规范化
+## 阶段 3：批量规范化或逐组整合
+- [ ] consolidate 逐组确认主笔记、来源映射、差异及冲突，执行 knowledge:check --final，替代以下规范化步骤
 - [ ] 已按 batch_size 分批读取源文件
 - [ ] frontmatter、标签、Callout、双链已按 Obsidian 规则处理
 - [ ] 原始文件未被覆盖，除非用户确认

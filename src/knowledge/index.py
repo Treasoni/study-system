@@ -10,6 +10,9 @@ import sqlite3
 import sys
 import unicodedata
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from study_paths import settings
+
 CJK = r"\u3400-\u9fff"
 SKIP = {".obsidian", "templates", "assets", "attachments", "模板", "附件", "node_modules"}
 
@@ -28,7 +31,7 @@ def tokens(text: str, query=False):
 
 
 def sources(workspace, vaults):
-    for file in workspace.glob("*/output/final_note.md"):
+    for file in workspace.glob("*/output/final_note.md") if workspace else ():
         if not any(p.is_symlink() for p in (file, file.parent, file.parent.parent)) and file.is_file():
             yield file
     for root in vaults:
@@ -150,7 +153,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["index","search"])
     parser.add_argument("query", nargs="?")
-    parser.add_argument("--workspace", type=Path, default=Path(os.getenv("WORKSPACE_PATH","workspace")))
+    parser.add_argument("--workspace", type=Path, default=settings()["workspace"])
     parser.add_argument("--vault", action="append", type=Path, default=[])
     parser.add_argument("--project", help="当前项目 slug，排除本篇并保存分阶段报告")
     parser.add_argument("--stage", choices=["intent","outline"])
@@ -166,7 +169,7 @@ def main():
         parser.error("--stage 需要 search 和 --project")
     if args.action == "search" and not args.query:
         parser.error("请指定检索问题，结合本阶段的关键概念")
-    cache = Path(".cache/knowledge")
+    cache = settings()["cache"] / "knowledge"
     cache.mkdir(parents=True,exist_ok=True,mode=0o700)
     with sqlite3.connect(cache/"notes.sqlite") as db:
         db.execute("PRAGMA secure_delete=ON")
