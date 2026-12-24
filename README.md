@@ -28,7 +28,7 @@ npm run study:init
 ```text
 Learning/
 ├── study-system/       # 工具，含被 Git 忽略的 study.local.json
-├── study-data/         # workspace、learnings、preferences、backups、cache
+├── study-data/         # workspace、learnings、preferences、migrations、backups、cache
 └── ObsidianVault/      # 正式笔记，按需指定
 ```
 
@@ -112,6 +112,20 @@ legacy-note-importer
 ```
 
 流程会先盘点旧笔记，生成迁移计划，经你确认后再分批规范化。默认不会覆盖原始文件，除非你明确要求原地 patch。
+
+#### 带附件的批量规范化和旧项目迁移
+
+可以说“帮我迁移旧版 Study System，先列成稿、工作区、附件和风险，等我确认后每批处理 5 个文件，保留原件”。仍使用 `legacy-note-importer`，选择 `migrate` 模式。
+
+```bash
+npm run study:migrate -- scan --source "../旧笔记"
+npm run study:migrate -- plan --source "../旧笔记"
+npm run study:migrate -- apply --run "编号" --confirm "计划审阅码" --batch-size 5
+npm run study:migrate -- resume --run "编号"
+npm run study:migrate -- verify --run "编号"
+```
+
+迁移旧版本时用 `--source "../旧项目" --type legacy-project` 生成计划。打开返回的计划文件，核对逐文件去向和排除项后，再使用对应的编号和审阅码。生成的副本与原件隔离。`status` 查看进度，`rollback --run "编号"` 先预览回滚范围。详见[迁移、目录映射和回滚](.ai/guides/migration.md)。
 
 #### 用同一条导入流程整合已有笔记
 

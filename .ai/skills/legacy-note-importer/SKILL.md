@@ -1,6 +1,6 @@
 ---
 name: legacy-note-importer
-description: 旧笔记批量导入、盘点、规范化和知识整合。整合笔记、笔记整合、合并笔记、整合旧笔记、consolidate notes 使用 consolidate。用于用户已经有一堆 Markdown/Obsidian/零散学习笔记，想接入本项目工作区、按项目 Obsidian 规范补 frontmatter、标签、双链、Callout、MOC，并保留原始文件时使用。触发词：旧笔记导入、已有笔记、一堆笔记、批量整理、迁移到这个项目、按项目规范、import existing notes、normalize notes。
+description: 旧笔记批量导入、盘点、规范化和知识整合。迁移旧项目、旧版本项目迁移、迁移笔记库、批量规范化笔记、migrate notes 使用 migrate。整合笔记、笔记整合、合并笔记、整合旧笔记、consolidate notes 使用 consolidate。用于用户已经有一堆 Markdown/Obsidian/零散学习笔记，想接入本项目工作区、按项目 Obsidian 规范补 frontmatter、标签、双链、Callout、MOC，并保留原始文件时使用。触发词：迁移旧项目、旧版本项目迁移、迁移笔记库、批量规范化笔记、migrate notes、旧笔记导入、已有笔记、一堆笔记、批量整理、迁移到这个项目、按项目规范、import existing notes、normalize notes。
 codexcli:
   interface:
     display_name: "Legacy Note Importer"
@@ -10,7 +10,9 @@ codexcli:
 
 # Legacy Note Importer
 
-先核实模式。旧运行 standard 和新运行默认 normalize 沿用下文。用户要整合多个来源时，在 P0 选择 consolidate，按 `.ai/guides/consolidation.md` 替代规范化步骤，保留原始文件，按问题组织主笔记和独立案例双链。仅需更新时使用 note-updater 或 batch-note-updater。
+先核实模式。迁移旧项目、批量整理带附件的笔记库、要求断点恢复或回滚时，选择 `migrate`。使用同一个 `legacy-note-import-flow`，启动 P0 后按 `.ai/guides/migration.md` 运行 `npm run study:migrate`。按该指南替代下文的规范化专用步骤。先展示来源范围、排除项和风险，获得真实用户确认后才按编号执行。禁止覆盖原件、自动激活旧配置、代为批准迁移或回滚。
+
+旧运行 standard 和新运行默认 normalize 沿用下文。用户要整合多个来源时，在 P0 选择 consolidate，按 `.ai/guides/consolidation.md` 替代规范化步骤，保留原始文件，按问题组织主笔记和独立案例双链。仅需更新时使用 note-updater 或 batch-note-updater。
 
 草稿和发布遵循 `.ai/guides/obsidian/note-system.md`。所有写入先在工作区准备副本，逐份执行 `npm run note:check -- <草稿>`，先展示结果和差异并获得用户确认，再用 `npm run note:publish` 发布。即使选择 patch 或覆盖模式，也要单独确认修改原文。在 `03_batch_log.md` 逐行写 `- 草稿：normalized/文件名.md`。全部跳过时记录“无待处理笔记”及原因。
 

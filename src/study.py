@@ -77,7 +77,7 @@ def init(args):
     require(not vault or not (vault.is_relative_to(data) or data.is_relative_to(vault)), "数据与笔记库不可嵌套")
     first = not CONFIG.exists()
     require(first or "dataDir" in raw, "请在已有 study.local.json 指定 dataDir")
-    for name in ("workspace","learnings","preferences","backups","cache"):
+    for name in ("workspace","learnings","preferences","backups","cache","migrations"):
         require(not (data/name).is_symlink(), "数据子目录不能是链接："+name)
     # Check existing managed resources before regenerating, so hand edits are never silently reset.
     if any((ROOT/name).exists() for name in RUNTIME):
@@ -86,7 +86,7 @@ def init(args):
         npm("ai:check")
     npm("ai:setup")
     data.mkdir(mode=0o700, parents=True, exist_ok=True)
-    for name in ("workspace","learnings","preferences","backups","cache"):
+    for name in ("workspace","learnings","preferences","backups","cache","migrations"):
         (data/name).mkdir(mode=0o700, exist_ok=True)
     writing = data/"preferences"/"writing.json"
     if not writing.exists():

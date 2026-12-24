@@ -78,6 +78,8 @@ class DistributionTests(unittest.TestCase):
         self.assertIn("个人复盘",python(".ai/hooks/read_learnings.py","--project-root",self.local))
         paths = json.loads(python("src/study_paths.py"))
         self.assertEqual(paths["workspace"],str(self.data/"workspace"))
+        self.assertEqual(paths["migrations"],str(self.data/"migrations"))
+        self.assertTrue((self.data/"migrations").is_dir())
         self.assertEqual(paths["preferences"],{"depth":"简明","style":"先给结论"})
         self.assertIn("旧成稿",python("src/knowledge/index.py","search","成稿"))
         self.assertTrue((self.data/"cache/knowledge/notes.sqlite").is_file())

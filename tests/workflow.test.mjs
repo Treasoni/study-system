@@ -212,3 +212,61 @@ for (const topic of ['concept','practice','brief']) test('learning acceptance ex
   run('complete',5,'',/重新展示/)
   approve(5)
 })
+
+test('migration binds inventory and P2 approval to one run, rechecks the live copy before advancing',t=>{
+  const {save,run,start,approve,state} = runFixture(t,'legacy-note-import-flow')
+  const workspace = dirname(dirname(state))
+  const source = join(workspace,'input')
+  mkdirSync(source)
+  writeFileSync(join(source,'a.md'),'# 案例\n实际内容')
+  writeFileSync(join(source,'b.md'),'# 细节\n补充说明')
+  function migrate(...args) {
+    const failure = args[0] instanceof RegExp && args.shift()
+    const res = spawnSync(process.execPath,['src/migration/cli.mjs',...args,'--runs-dir',join(workspace,'records')],
+      {encoding:'utf8'})
+    if (failure) {
+      assert.notEqual(res.status,0)
+      assert.match(res.stderr,failure)
+    } else {
+      assert.equal(res.status,0,res.stderr)
+      return JSON.parse(res.stdout)
+    }
+  }
+  start(0)
+  run('mode',0,'migrate')
+  save('00_import_intent.md','迁移指定目录并保护原件')
+  approve(0)
+  start(1)
+  const scope = ['--source',source,'--state',state]
+  migrate('scan',...scope)
+  approve(1)
+  start(2)
+  const p = migrate('plan',...scope)
+  const apply = ['apply','--run',p.run,'--confirm',p.confirm,'--batch-size','1']
+  migrate(/P3/,...apply)
+  approve(2)
+  start(3)
+  const plan = join(workspace,'lesson/02_migration_plan.md')
+  const approved = readFileSync(plan,'utf8')
+  save('02_migration_plan.md',approved+'\n改目录')
+  migrate(/已改变/,...apply)
+  save('02_migration_plan.md',approved)
+  migrate(...apply)
+  run('confirm',3,'用户确认',/尚未验证/)
+  migrate('resume','--run',p.run)
+  run('confirm',3,'用户确认')
+  const draft = join(p.target,'vault/02-Practice/案例.md')
+  const content = readFileSync(draft,'utf8')
+  writeFileSync(draft,'未批准')
+  run('complete',3,'',/被修改/)
+  writeFileSync(draft,content)
+  run('complete',3)
+  start(4)
+  run('skip',4,'无需更新')
+  start(5)
+  save('04_import_report.md','工作区交付，不发布')
+  run('confirm',5,'用户确认')
+  const rollback = ['rollback','--run',p.run]
+  migrate(...rollback,'--confirm',migrate(...rollback).rollbackConfirm)
+  run('complete',5,'',/已回滚/)
+})

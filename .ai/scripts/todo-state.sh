@@ -242,7 +242,7 @@ append_confirmation() {
   fi
   if [ -n "$SNAPSHOT" ]; then set_frontmatter_key confirmed_snapshot "$(yaml_quote "$SNAPSHOT")"; fi
   if [ -n "$ARTIFACT_HASH" ]; then
-    if [ "$(frontmatter_value mode)" = consolidate ]; then
+    if csv_contains "consolidate,migrate" "$(frontmatter_value mode)"; then
       set_frontmatter_key approved_plan "$(yaml_quote "$ARTIFACT_HASH")"
     else
       set_frontmatter_key approved_sample "$(yaml_quote "$ARTIFACT_HASH")"

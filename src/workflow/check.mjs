@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync, realpathSync, lstatSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { load } from 'js-yaml'
+import { gate as migrationGate } from '../migration/workflow.mjs'
 import { validate } from '../quality/markdown.mjs'
 
 const files = {
@@ -78,7 +79,8 @@ async function check(state, phase, action) {
     requireValue(!issues.length, file+' '+issues.map(f=>'L'+f.line+' '+f.reason).join(', '))
   }
   const consolidating = flow==='legacy-note-import-flow' && meta.mode==='consolidate'
-  if (flow==='legacy-note-import-flow') requireValue(['standard','normalize','consolidate'].includes(meta.mode), '无效的导入模式')
+  const migrating = flow==='legacy-note-import-flow' && meta.mode==='migrate'
+  if (flow==='legacy-note-import-flow') requireValue(['standard','normalize','consolidate','migrate'].includes(meta.mode), '无效的导入模式')
   const learning = flow === 'learning-note-flow'
   const free = learning && meta.mode === 'freeform'
   if (learning) requireValue(free || meta.mode === 'outline', '无效的写作模式')
@@ -108,6 +110,12 @@ async function check(state, phase, action) {
       }
     }
     if (!learning) {
+      if (migrating && i===2) {
+        const hash = await migrationGate(state, read, end>=3)
+        if (end>2) requireValue(meta.approved_plan===hash, '迁移计划已改变，请重新规划')
+        if (end===2 && action==='confirm') approvalHash = hash
+      }
+      if (migrating && i===3) continue
       if (consolidating && i===2) {
         const manifest = read('consolidation/groups.json')
         const evidence = read('consolidation/groups.md')

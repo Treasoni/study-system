@@ -16,7 +16,7 @@ mode: normalize
 confirmed_phases: ""
 skippable_phases: "P4"
 mode_dependent_skips: ""
-allowed_modes: "normalize,consolidate"
+allowed_modes: "normalize,consolidate,migrate"
 mode_change_phase: "P0"
 blocked_reason: ""
 ---
@@ -34,7 +34,7 @@ blocked_reason: ""
 ---
 
 ## 阶段 0：导入意图确认
-- [ ] 已选 normalize 或 consolidate。整合模式执行 `.ai/guides/consolidation.md` 对应检查项
+- [ ] 已选 normalize、migrate 或 consolidate。迁移模式执行 `.ai/guides/migration.md` 的 P0–P5 检查项。整合模式执行 `.ai/guides/consolidation.md` 对应检查项
 - [ ] source_path 已确认
 - [ ] source_scope/source_glob 已确认
 - [ ] 输出策略已确认（项目 output / Obsidian vault / 原地 patch）

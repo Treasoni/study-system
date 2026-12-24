@@ -23,6 +23,14 @@ npm run study:init
 npm run study:init
 workspace="$(python3 -B src/study_paths.py workspace)"
 test "$workspace" = "$scratch/study-data/workspace"
+test "$(python3 -B src/study_paths.py migrations)" = "$scratch/study-data/migrations"
+mkdir "$scratch/notes"
+printf '# 保留待恢复的迁移\n![](picture.png)\n' > "$scratch/notes/a.md"
+printf 'binary\0attachment' > "$scratch/notes/picture.png"
+npm run --silent study:migrate -- plan --source "$scratch/notes" > "$scratch/plan.json"
+migration="$(node -p "require(process.argv[1]).run" "$scratch/plan.json")"
+code="$(node -p "require(process.argv[1]).confirm" "$scratch/plan.json")"
+npm run --silent study:migrate -- apply --run "$migration" --confirm "$code" --batch-size 1
 state="$(node src/workflow/create.mjs learning-note-flow '保留未完成运行' old-run old-run)"
 cp "$state" "$scratch/before.md"
 echo '用户数据' > "$scratch/study-data/learnings/LEARNINGS.md"
@@ -49,6 +57,9 @@ npm run study:update -- --preview
 npm run study:update
 test "$(git rev-parse HEAD)" = "$(git -C "$origin" rev-parse HEAD)"
 cmp "$state" "$scratch/before.md"
+npm run --silent study:migrate -- resume --run "$migration"
+npm run --silent study:migrate -- verify --run "$migration"
+cmp "$scratch/notes/picture.png" "$scratch/study-data/migrations/$migration/output/vault/90-Assets/picture.png"
 bash .ai/scripts/todo-state.sh "$state" start P0
 grep -q 'current_status: in_progress' "$state"
 grep -qx '用户数据' "$scratch/study-data/learnings/LEARNINGS.md"

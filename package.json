@@ -12,6 +12,7 @@
   "scripts": {
     "study:init": "python3 -B src/study.py init",
     "study:update": "python3 -B src/study.py update",
+    "study:migrate": "node src/migration/cli.mjs",
     "study:paths": "python3 -B src/study_paths.py",
     "study:release": "python3 -B src/study.py release",
     "knowledge:group": "python3 -B src/knowledge/consolidate.py group",

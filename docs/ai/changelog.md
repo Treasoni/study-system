@@ -2,6 +2,8 @@
 
 ## 2026-12-24
 
+- AI-07 为 legacy-note-importer 增加 migrate 模式，提供 `study:migrate`，支持旧库批量规范化、附件、旧项目工作区、早期 todo 状态、批次恢复和预览回滚。
+
 - 将 Codex 与 Claude Code 迁移至 Rulesync，新增 `ai:setup`、`ai:preview`、`ai:sync`、`ai:check`。已有工作副本切换后执行一次 `npm run ai:setup`。
 - 技能、原生子 Agent、Hook 和 MCP 使用项目公共源。笔记工作流与脚本改用共享路径，保留旧运行记录的恢复能力。
 - 新增七份项目记忆文档，交接由两个客户端共同维护。

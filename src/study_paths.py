@@ -36,6 +36,7 @@ def settings(root=None):
     workspace = os.getenv("WORKSPACE_PATH") or raw.get("workspace") or (data or root) / "workspace"
     return dict(workspace=path(workspace), dataDir=data,
                 learnings=data/"learnings" if data else root/".learnings",
+                migrations=data/"migrations" if data else path(workspace)/".migrations",
                 cache=data/"cache" if data else root/".cache",
                 vault=path(raw["vault"]) if raw.get("vault") else None,
                 preferences=preferences)
