@@ -18,6 +18,8 @@ description: 业务工作流实例化器。由 planner 技能调用，接收 wor
 
 本技能不要重新定义状态机格式，不要手写阶段状态流转规则，不要把所有运行文件统一命名为 `todo.md`。
 
+恢复时保留运行原有的版本和协议标记。大纲模式 P5 或 P6 阻塞时若已确认章节有改动，按 `.ai/guides/note-quality.md` 逐章取得用户确认，执行 `reconfirm` 后仍须 `resume`。
+
 ## 输入
 
 planner 传入结构化参数：

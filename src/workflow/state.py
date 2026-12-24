@@ -48,7 +48,7 @@ def change(path,text,args):
             "previous phase is not complete or skipped")
     blocked = get("current_status")=="blocked"
     if blocked and version=="2":
-        require(action=="resume","blocked，请用 resume 恢复阻塞阶段")
+        require(action in ("resume","reconfirm"),"blocked，请用 resume 恢复阻塞阶段")
     if action=="resume":
         require(blocked and get("current_phase")==phase,"resume requires the current blocked phase")
     if version=="2":
@@ -129,7 +129,10 @@ def change(path,text,args):
                 put("published_draft",draft)
                 reason+=" ("+decision+")"
             else:
-                put("approved_sample",approval)
+                sample, _, outline = approval.partition(":")
+                put("approved_sample",sample)
+                if outline:
+                    put("approved_outline",outline)
         row("用户确认记录",phase,reason,stamp)
     elif action=="reconfirm":
         put("approved_chapters",approval)

@@ -1,5 +1,5 @@
 import fs from 'node:fs'
-import { basename, extname, join, posix } from 'node:path'
+import { basename, dirname, extname, join, posix } from 'node:path'
 import { rewriteReferences } from '../markdown/references.mjs'
 import { stateInfo, upgradeTodo } from './legacy.mjs'
 import { validate } from '../quality/markdown.mjs'
@@ -10,6 +10,77 @@ const legacyRoots = /^(?:workspace|\.learnings|learnings|notes|vault|output|asse
 const excluded = /^(?:node_modules|__pycache__|study\.local\.json|credentials\.json|secrets?\.json|.*\.(?:key|pem|pfx|p12|env))$/i
 const deliverable = /^(?:workspace\/(?:[^/]+\/)?)?output\/final_note\.md$/i
 const media = /\.(?:png|jpe?g|webp|gif|svg|pdf|avif|bmp|mp[34]|m4a|webm|mov|wav|zip|docx?|xlsx?|pptx?|ogg|flac|heic|tiff?)$/i
+
+// A partial backup can contain just one intermediate file. Do not infer
+// publishable notes from an unrecognized subset of the study workspace.
+const projectFiles = new Set([
+  '.workflow-owner.json','todo.md','00_intent.md','00_import_intent.md','00_batch_update_intent.md',
+  '01_explore_result.md','01_inventory.md','01_update_inventory.md','02_deep_research.md',
+  '02_migration_plan.md','02_batch_update_plan.md','03_outline.md','03_batch_log.md','03_batch_update_log.md',
+  '04_import_report.md','04_batch_update_report.md','overlap_intent.md','overlap_outline.md',
+  'writing_sample.md','inventory.csv','update_inventory.csv','batch_plan.json','delivery_plan.json',
+  'migration.json','chapters','research','output','consolidation','normalized','updates','shared_research'
+])
+const receipt = /^publication-[a-f0-9]{64}\.json$/i
+function projectArtifact(name) {
+  return projectFiles.has(name.toLowerCase()) || receipt.test(name)
+}
+
+function workspaceArtifacts(folder) {
+  for (const entry of fs.readdirSync(folder,{withFileTypes:true})) {
+    if (entry.isFile() && projectArtifact(entry.name)) return true
+    if (!entry.isDirectory()) continue
+    if (['workflow-runs','.migrations','output'].includes(entry.name.toLowerCase())) return true
+    const topic = join(folder,entry.name)
+    if (fs.readdirSync(topic,{withFileTypes:true}).some(f=>
+      (f.isFile() || f.isDirectory()) && projectArtifact(f.name))) return true
+  }
+  return false
+}
+
+const privateLearning = /^(?:learnings|errors|rules)\.md$/i
+const outputArtifact = /^(?:final_note|learning_review|moc_draft)\.md$|^moc-publication\.json$/i
+function containsFile(folder,pattern) {
+  return stat(folder)?.isDirectory() && fs.readdirSync(folder,{withFileTypes:true})
+    .some(f=>f.isFile() && pattern.test(f.name))
+}
+
+function detectSource(source) {
+  const names = new Map(fs.readdirSync(source).map(name=>[name.toLowerCase(),name]))
+  const has = name=>names.has(name)
+  const ws = names.get('workspace')
+  const privateData = ['learnings','preferences','migrations','backups','cache'].filter(has)
+  const tooling = ['.codex','.agent-sync','.learnings','.ai','agents.md','study.local.json'].some(has)
+  const contains = (name,pattern)=>has(name) && containsFile(join(source,names.get(name)),pattern)
+  const base = basename(source).toLowerCase()
+  const insideWorkspace = basename(dirname(source)).toLowerCase()==='workspace'
+  if (contains('learnings',privateLearning) || contains('preferences',/^writing\.json$/i) ||
+      (base!=='workspace' && !insideWorkspace && contains('output',outputArtifact)) ||
+      has('.agent-sync') || (has('agents.md') && (has('.ai') || has('codebuddy.md'))) ||
+      (privateData.length>=2 && (has('learnings') || has('preferences')))) return 'legacy-project'
+  if (ws) {
+    const folder = join(source,ws)
+    if (stat(folder)?.isDirectory() && (tooling || privateData.length || workspaceArtifacts(folder)))
+      return 'legacy-project'
+  }
+  if (has('workflow-runs') || has('.workflow-owner.json') || has('.migrations') ||
+      (base==='output' && containsFile(source,outputArtifact)) ||
+      (base==='learnings' && containsFile(source,privateLearning)) ||
+      (insideWorkspace && [...names.keys()].some(projectArtifact)) ||
+      [...names.keys()].some(name=>receipt.test(name) || (projectArtifact(name) && /^(?:\d\d_|writing_sample|delivery_plan|batch_plan|overlap_)/.test(name))) ||
+      (base==='workspace' && workspaceArtifacts(source)))
+    throw Error('疑似工作区或单个学习项目，请指定包含 workspace 的上级目录。普通笔记库请明确指定 --type vault')
+  return 'vault'
+}
+
+// Use the original candidate set to detect attachments accidentally omitted
+// from the destination inventory. Each promoted file also has an archive copy.
+export function sourceCandidates(plan) {
+  if (plan.type!=='legacy-project') return plan.items
+  const published = new Set(plan.items.filter(i=>i.kind==='asset').map(i=>i.from))
+  return plan.items.map(item=>item.kind==='archive' && media.test(item.from) &&
+    !/^\.?learnings\//i.test(item.from) && !published.has(item.from) ? {...item,kind:'asset'} : item)
+}
 
 // Keep every private candidate in the archive. Promote only files addressed
 // by a deliverable, resolving short Obsidian names within the same project.
@@ -31,25 +102,7 @@ export function inventory(source, type='auto', includeNotes=[]) {
   ensure(source && stat(source)?.isDirectory(), '请用 --source 指定原始目录，不能是符号链接')
   source = absolute(source)
   ensure(['auto','vault','legacy-project'].includes(type),'未知来源类型')
-  const names = fs.readdirSync(source)
-  if (type==='auto') {
-    const ws = join(source,'workspace')
-    const old = names.includes('.agent-sync') || (names.includes('AGENTS.md') &&
-      (names.includes('.ai') || names.includes('CODEBUDDY.md'))) ||
-      stat(ws)?.isDirectory() && (names.some(n=>['.codex','.agent-sync','.learnings','.ai','AGENTS.md','study.local.json'].includes(n))
-      || stat(join(ws,'workflow-runs'))?.isDirectory() || fs.readdirSync(ws).some(name=>{
-        const topic = join(ws,name)
-        if (!stat(topic)?.isDirectory()) return false
-        // Partially copied projects may have neither configuration nor a final note.
-        return ['todo.md','00_intent.md','00_import_intent.md','00_batch_update_intent.md',
-          '02_deep_research.md','03_outline.md','inventory.csv','01_inventory.md',
-          'chapters','research','consolidation','normalized','output'].some(entry=>{
-            const info = stat(join(topic,entry))
-            return info?.isFile() || info?.isDirectory()
-          })
-      }))
-    type = old ? 'legacy-project' : 'vault'
-  }
+  if (type==='auto') type = detectSource(source)
   const legacy = type==='legacy-project'
   const extra = new Set(includeNotes)
   ensure(!extra.size || legacy,'--include-note 仅用于旧项目的额外成稿')

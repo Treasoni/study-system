@@ -1,9 +1,15 @@
+import asyncio
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
 from pathlib import Path
+import runpy
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 from urllib.error import HTTPError
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -15,6 +21,72 @@ PAGE = """<html><head><title>心跳机制</title></head><body><nav>navigation</n
 <pre><code>print("heartbeat")</code></pre><table><tr><th>interval</th></tr><tr><td>60</td></tr></table></article></body></html>"""
 URL = "https://docs.example.org/guide"
 BODY = "# 心跳机制\n" + "客户端的心跳间隔和超时检测策略需要结合网络条件考虑。" * 3
+
+
+class CrawlOutputTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.out = Path(directory.name)/"本地 采集"
+        crawler = AsyncMock()
+        crawler.__aenter__.return_value = crawler
+        crawler.arun_many.side_effect = lambda urls,config: [
+            SimpleNamespace(url=url,success=True,markdown=BODY,metadata={"title":"测试文章"}) for url in urls]
+        dependency = SimpleNamespace(AsyncWebCrawler=lambda config: crawler,
+                                     BrowserConfig=dict, CrawlerRunConfig=dict,
+                                     CacheMode=SimpleNamespace(ENABLED=1,WRITE_ONLY=2))
+        with patch.dict(sys.modules,{"crawl4ai":dependency}):
+            self.script = runpy.run_path(str(ROOT/".ai/skills/research-collector/scripts/crawl.py"))
+
+    def invoke(self, *params, status=0):
+        args = self.script["build_parser"]().parse_args(params)
+        stdout, stderr = StringIO(), StringIO()
+        with redirect_stdout(stdout), redirect_stderr(stderr):
+            code = asyncio.run(self.script["amain"](args))
+        self.assertEqual(code,status,stderr.getvalue())
+        return stdout.getvalue(),stderr.getvalue()
+
+    def test_legacy_crawl_keeps_stdout_and_existing_files(self):
+        plain,_ = self.invoke("--url",URL,"--raw")
+        self.assertEqual(plain,BODY+"\n\n<!-- 来源: "+URL+" -->\n")
+        self.assertFalse(self.out.exists())
+        self.out.mkdir()
+        old = self.out/"01_docs_example_org.md"
+        old.write_bytes(b"old note")
+        output = ["--output-dir",str(self.out),"--fresh"]
+        first,_ = self.invoke("--url",URL,*output)
+        path = self.out/self.script["out_name"](URL,1)
+        self.assertIn(str(path),first)
+        self.assertIn('url: "'+URL+'"',path.read_text(encoding="utf-8"))
+        path.write_bytes(b"manual edit")
+        repeated,_ = self.invoke("--url",URL,*output)
+        self.assertNotIn(str(path),repeated)
+        other = URL+"?v=2#table"
+        self.assertNotEqual(self.script["out_name"](URL,1),self.script["out_name"](other,1))
+        self.invoke("--url",other,*output)
+        self.assertEqual(len(list(self.out.glob("*.md"))),4)
+        self.assertEqual(old.read_bytes(),b"old note")
+        self.assertEqual(path.read_bytes(),b"manual edit")
+
+    def test_concurrent_creates_and_output_errors(self):
+        self.out.mkdir()
+        write = self.script["write_result"]
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            paths = list(pool.map(lambda i: write(self.out,URL,1,str(i)),range(12)))
+        self.assertEqual(len(set(paths)),12)
+        self.assertEqual([p.read_text() for p in paths],list(map(str,range(12))))
+        self.invoke("--url",URL,"--output-dir",str(paths[0]),status=2)
+        original = Path.open
+        def busy(path,mode,*args,**kwargs):
+            if path.name.startswith("01_"):
+                raise PermissionError("busy")
+            return original(path,mode,*args,**kwargs)
+        with patch.object(Path,"open",busy):
+            success,error = self.invoke("--url",URL,"--url",URL+"/other",
+                                        "--output-dir",str(self.out),status=1)
+        self.assertIn("busy",error)
+        self.assertIn(URL+"/other",success)
+        self.assertEqual(len(list(self.out.glob("*.md"))),13)
 
 
 class ResearchTests(unittest.TestCase):

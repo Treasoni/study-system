@@ -16,7 +16,7 @@
 - 每个技能和角色先读当前状态文件，核实 YAML、阶段标记和前置条件。每阶段由主 Agent 使用 `npm run workflow:state -- "<状态文件>"` 执行 start，用户确认后执行 confirm 再 complete。禁止手改阶段标记、代替用户确认或任意跳步。仅在工作流允许时用 mode、skip 或 block 并记录原因。新版运行遇到 blocked，排除阻塞后执行 `resume PN "恢复依据"`，复核通过再继续当前阶段。
 - “开始写笔记”“启动写笔记”“创建学习笔记”由 research-planner 发起，先检查同主题已有运行。旧笔记导入、旧项目迁移或知识整合用 legacy-note-importer（normalize、migrate 或 consolidate），批量更新用 batch-note-updater，单篇局部更新用 note-updater。发布前确认 Obsidian 位置，未指定时只保存到项目 output/。每章和每个阶段都须按定义等待用户确认。
 - 按 `.ai/guides/common/agent-invocation.md` 调用写作角色，传入当前状态路径。大纲用 `outline-generator`，逐章写作用 `chapter-writer`，组装用 `note-assembler`。支持且获准委派时使用原生子 Agent，否则在当前线程读取 `.ai/subagents/<name>.md` 正文执行。主 Agent 统一维护状态和章节清单。
-- 新运行使用 workflow_version 2。读取 `.ai/guides/note-quality.md`，在目标澄清和写作前查重，结合样稿确认深度。用户确认前先运行 `npm run workflow:check -- <状态文件>`。含 `review_contract: 1` 的学习运行在 P6 确认前追加 `P6 --draft`，完成前必须复核实际交付。所有发布和原文更新先检查工作区草稿，展示差异，单独确认覆盖。旧运行按原版本恢复。
+- 新运行使用 workflow_version 2。读取 `.ai/guides/note-quality.md`，在目标澄清和写作前查重，结合样稿确认深度。用户确认前先运行 `npm run workflow:check -- <状态文件>`。含 `review_contract: 1` 的学习运行在 P6 确认前追加 `P6 --draft`，完成前必须复核实际交付。所有发布和原文更新先检查工作区草稿，展示差异，单独确认覆盖。含 `delivery_contract: 1` 的运行在 P3 锁定学习大纲，批量 P2 逐稿确认交付计划。批量外发 P5 和学习 MOC 更新 P7 均遵循 `.ai/guides/obsidian/note-system.md`，按实际写入回执验收。旧运行按原版本恢复。
 - 新增、修改、重命名或删除工作流须同步 routing.yaml，运行 `npm run workflow:routing --` 及其 `--check` 检查。
 
 ## 公共资源

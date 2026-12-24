@@ -2,6 +2,8 @@
 
 ## 已完成
 
+[AI-12](tasks.md) 修复 4 个 P0 和 6 个 P1。新运行按[交付约定](../../.ai/guides/note-quality.md)复核大纲、整合范围、批量交付和 MOC 回执。初始化保留绑定路径，迁移独立核验附件，采集保留重名文件，检索支持无正文的标题和可选代码标识符。
+
 [AI-11](tasks.md) 已修复 3 个 P0 和 5 个 P1。新运行核对发布回执、已确认章节和批量任务覆盖。迁移与发布共用引用解析并保留原文件，显式处理同名异文。初始化保留原迁移记录和个人技能，迁移前检查目录名称冲突。旧运行兼容边界见[验收约定](../../.ai/guides/note-quality.md)。
 
 [AI-09](tasks.md) 已落地 MIT、独立快照、环境诊断、跨平台启动器和工作流状态机、增强采集环境、独立渲染测试库和三平台 CI 配置。仍保留 9 个技能、3 个写作角色、3 条工作流和 Rulesync 53.1.0。依赖升级与上游修复的处理方式见[分发指南](../distribution.md)。
@@ -25,6 +27,9 @@ AI-03 为仍调用旧 Stop 路径的 Codex 会话保留了兼容入口。新旧�
 AI-10 的客户端实测等待独立测试库注册。Windows 和 Linux 的实际结果待各自运行器给出。接手前请核实当前分支、暂存区和未跟踪文件。
 
 ## 验证记录
+
+- AI-12 在 macOS 工作区和干净副本通过 `npm test`。每套包含 61 项 Node.js、35 项 Python 测试及维护脚本。分别使用 Node.js 26.15.1 搭配 Python 3.12.13、Node.js 24.24.0 搭配 Python 3.9.6。
+- 双端配置、17 个 Manifest、7 份共享记忆、路由及版本检查通过。隔离副本通过 `npm run test:distribution` 和 `bash tests/distribution.sh`，本机 `npm run research:test` 静态及动态网页通过。`npm run obsidian:test` 六份合成样本静态通过，独立测试库未注册，真实渲染和截图仍待 AI-10 验证。
 
 - AI-11 在 macOS 的 Node.js 26.15.1、Python 3.12.13 工作区及 Node.js 24.24.0、Python 3.9.6 干净副本均通过 `npm test`，每套包含 54 项 Node.js 和 27 项 Python 测试以及维护脚本。通过双端生成一致性、工作流路由、17 个 Manifest、七份共享文档和版本检查。
 - 隔离快照通过 `npm run test:distribution` 和 `bash tests/distribution.sh`，覆盖个人技能预存、重复初始化、升级与恢复。`npm run research:test` 本地静态和动态网页通过。`npm run obsidian:test` 六份合成样本静态通过，测试库未注册，客户端实测尚未完成。Windows 和 Linux 原生结果仍归 AI-10。

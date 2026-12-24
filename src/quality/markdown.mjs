@@ -86,7 +86,7 @@ export async function validate(text, directory) {
   for (let i=start;i<lines.length;i++) {
     if (ignore.has(i)) continue
     const line = visible[i].replace(/(`+).*?\1/g,'').replace(/\\([$\[\]])/g,' ')
-    if (/^(\s*>\s*)*\s*\[!/.test(line) && !/^(?:\s*>\s*)+\[![\w-]+\][+-]?(?:\s|$)/.test(line))
+    if (/^(\s*>\s*)*\s*\[!(?!\[)/.test(line) && !/^(?:\s*>\s*)+\[![\w-]+\][+-]?(?:\s|$)/.test(line))
       flag(i,'callout','Callout 头部格式异常','使用 > [!note] 标题')
     if (/\|/.test(line) && /^(?:\s*\|)?\s*:?-+:?\s*\|[\s|:-]+$/.test(line) && i > start) {
       if (line.split('|').some(c => c.trim() && !/^:?-{2,}:?$/.test(c.trim())))
@@ -113,8 +113,8 @@ export async function validate(text, directory) {
       }
       return ''
     })
-    // Nested Markdown labels such as [list [x]](url) have two legitimate closing brackets.
-    if (/\[\[|\]\](?!\()/.test(rest)) flag(i,'wikilink','双链括号不配对','使用 [[笔记名]]')
+    // Inline and reference-style Markdown labels can both end in two brackets.
+    if (/\[\[|\]\](?![(\[])/.test(rest)) flag(i,'wikilink','双链括号不配对','使用 [[笔记名]]')
     if (/\[[^\]]+\]\([^)]*$/.test(rest)) flag(i,'link','Markdown 链接疑似未闭合','检查链接括号','warning')
     let singles = 0
     for (const m of line.matchAll(/\$\$|\$/g)) {

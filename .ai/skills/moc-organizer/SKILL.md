@@ -55,4 +55,4 @@ updated: {date}
 
 ## Automation Boundary
 
-“自动执行”在本项目中指：每次阶段 6 发布或更新笔记后，工作流必须调用本 skill 同步 MOC。不要依赖全局 Codex 配置。
+学习工作流仅在 P6 外部发布成功且用户同意同步后进入 P7 写入。新版 `delivery_contract: 1` 使用 `output/moc_draft.md`，按发布规范在预览与写入时同时指定 `--state`、`--moc` 和 P6 的库根目录。必须实际链接已交付笔记，核对独立回执及报告。仅保留工作区或用户不需要时记录原因并跳过。

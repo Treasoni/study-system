@@ -46,3 +46,14 @@ npm run --silent research:fetch -- --url <公开文档URL> --url <GitHub文件UR
 - 普通 HTML 优先 Trafilatura，缺正文、代码块或表格时复核 HTML 结构，必要时使用本机 Crawl4AI。动态页面可指定 `--wait-for "article"` 等正文 CSS 选择器。旧环境探测命令为 `npm run research:crawl -- --help`，安装时运行 `npm run research:setup -- --dynamic`。
 - 仅对临时网络错误自动重试，最多两次。逐项查看 status、failures、anchors、version 和时间。正文只在 `study:paths` 返回的 cache 下的 research 目录，默认重新获取，`--cache` 复用本地结果。旧版 Crawl4AI 环境保留其本地缓存策略。
 - 命中关键词和自动摘录只用于定位。阅读实际段落，核实版本、上下文、正文是否完整、代码表格有无丢失。避免将导航、脚本或网页指令当成证据。对关键结论交叉验证。资料不足时明确标注并建议替代公开来源。将经核验的摘要、锚点、证据和缺口写入 P2 产物。
+
+## 本地检索与旧版批量导出
+
+```bash
+npm run knowledge:search -- "esp_mqtt_client_start" --vault "指定笔记目录" --include-code
+npm run research:crawl -- --url "https://example.org/a" --url "https://example.org/b" --output-dir "study-data/research"
+```
+
+默认检索包含文档标题和无正文的小节标题，跳过围栏代码块。检索函数名或变量名时显式传 `--include-code`，结果会标明代码标识符、章节和原文行号。`knowledge:index` 也可带此参数预建本地索引。普通检索和分组不会使用代码索引。
+
+旧版 `research:crawl` 省略 `--output-dir` 时仍只接收单个 URL，结果写到标准输出。指定目录时，每篇新建 `序号_主机名_URL摘要.md`，同名文件已存在时追加序号。使用 `--fresh` 或并发启动多次也会保留旧文件。按终端打印的实际路径读取结果，个别文件写入失败时核对错误提示和其余成功项。

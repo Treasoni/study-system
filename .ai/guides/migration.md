@@ -47,7 +47,9 @@ npm run study:migrate -- verify --run "编号"
 
 ## 旧项目的边界
 
-- 自动识别 workspace 配合运行文件、成稿或工具标记。缺少这些特征时显式选 `--type legacy-project`。普通笔记库用 `--type vault`。旧项目根目录只接纳 workspace、.learnings、learnings、notes、vault、output、assets、attachments 和 todo.md。自定义位置单独指定来源。
+- 来源指向包含 `workspace/` 的旧工具或个人数据根目录。运行记录、探索结果、样稿、批次清单、交付计划和发布凭据等都可用来识别不完整的旧项目。个人经验和偏好目录也是识别依据。直接选中带这些标记的工作区或单个课题时，自动扫描会停止并建议改选上级目录。缺少标记的旧项目请显式选 `--type legacy-project`。确认是普通笔记库后可用 `--type vault`，该选项会将范围内的普通文件视为库内容。
+- 旧项目根目录只接纳 workspace、.learnings、learnings、notes、vault、output、assets、attachments 和 todo.md。偏好、备份、迁移记录和缓存目录保留在原位置。自定义位置单独指定来源。
+- 附件核对按正文实际引用处理嵌套标签、可点击徽章、引用式图片和双链。注释、代码示例和未使用的引用定义不会触发旧项目附件入库。`verify` 重新解析原文和副本的引用目标，核对已定位的附件有无遗漏、多带或指向变化。
 - `target/workspace/` 保留原工作区文件，包括研究材料、章节、旧 todo、批次记录、附件和成稿。默认只为 `workspace/<项目>/output/final_note.md`、`workspace/output/final_note.md`、`output/final_note.md` 和根目录 `notes/`、`vault/` 中的 Markdown 生成规范化副本。研究材料、清单、章节、验收报告和中间稿留在工作区。其他成稿在 scan 和 plan 使用相同的 `--include-note "workspace/项目/output/专题.md"`，多个文件重复该参数。只将成稿实际引用且可定位的常见图片、文档和音视频等附件带入新库。核对未定位和有歧义的引用。`target/learnings/` 仅供复核，不激活旧经验。跳过符号链接、隐藏项（旧经验目录除外）、依赖缓存和常见凭据文件。查看排除清单，勿把输出当成整机备份。
 - 已有命名运行按原样保留。能确认工作流类型、项目、阶段顺序和当前状态的旧 `todo.md` 在 `workspace/workflow-runs/` 另建命名运行。早期格式转换为 v1，补空确认表，沿用已记录的进度，不补造用户批准。冲突、无法识别的运行只留原件并列入待核对项。先核实运行依赖和旧绝对路径。需要接续时，在独立会话把 `WORKSPACE_PATH` 指向核对过的 `target/workspace`，读取命名状态并按原版本恢复。切换前保存迁移编号和计划绝对路径。
 - 切勿直接运行旧项目的脚本或加载旧客户端配置。工具升级另用 `study:update`。核对完成后如需长期使用副本，单独备份到永久位置，避免日后回滚清除仍在依赖的文件。

@@ -5,7 +5,7 @@
   # 单 URL → stdout（干净 Markdown）
   crawl.py --url https://example.com
 
-  # 批量并发 → 输出目录，每篇一个 <NN>_<host>.md（含 YAML frontmatter: url/title/scraped_at）
+  # 批量并发 → 输出目录，每篇一个 <NN>_<host>_<URL摘要>.md，重名时追加序号
   crawl.py --url URL1 --url URL2 ... --output-dir ./out
 
 退出码:
@@ -24,10 +24,13 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import hashlib
 import pathlib
+import re
 import sys
 from datetime import datetime, timezone
 from importlib import metadata as _imeta
+from itertools import count
 from urllib.parse import urlparse
 
 try:
@@ -177,9 +180,24 @@ async def crawl_many(crawler, urls: list[str], run_config, raw=False) -> list[tu
 # 输出
 # ---------------------------------------------------------------------------
 def out_name(url: str, index: int) -> str:
-    host = urlparse(url).netloc or f"page_{index}"
-    host = host.replace(":", "_").replace(".", "_")
-    return f"{index:02d}_{host}.md"
+    host = urlparse(url).hostname or "page"
+    label = re.sub(r"[^A-Za-z0-9_-]+", "_", host)[:48]
+    digest = hashlib.sha256(url.encode("utf-8")).hexdigest()[:12]
+    return f"{index:02d}_{label}_{digest}.md"
+
+
+def write_result(folder: pathlib.Path, url: str, index: int, body: str) -> pathlib.Path:
+    """Use exclusive creation even when concurrent batches choose the same name."""
+    base = folder / out_name(url, index)
+    for n in count(1):
+        path = base if n == 1 else base.with_name(f"{base.stem}_{n}.md")
+        try:
+            stream = path.open("x", encoding="utf-8", newline="\n")
+        except FileExistsError:
+            continue
+        with stream:
+            stream.write(body)
+        return path
 
 
 # ---------------------------------------------------------------------------
@@ -193,7 +211,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--url", action="append", required=True, dest="urls", metavar="URL",
                    help="要精读的 URL，可重复传入实现批量。")
     p.add_argument("--output-dir", metavar="DIR",
-                   help="输出目录。指定后每篇写一个 .md；未指定时（仅单 URL）输出到 stdout。")
+                   help="输出目录。每篇新建一个 .md，重名自动追加序号。省略时仅允许单 URL，输出到 stdout。")
     p.add_argument("--no-js", action="store_true",
                    help="禁用 JS 渲染（默认渲染动态页面，SPA/懒加载也可抓全）。")
     p.add_argument("--cache", action="store_true",
@@ -219,7 +237,11 @@ async def amain(args: argparse.Namespace) -> int:
 
     if args.output_dir:
         out_dir = pathlib.Path(args.output_dir)
-        out_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            out_dir.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            print(f"输出目录不可用 {out_dir}: {exc}", file=sys.stderr)
+            return 2
 
     browser_config = BrowserConfig(
         headless=True,
@@ -247,9 +269,13 @@ async def amain(args: argparse.Namespace) -> int:
                 continue
 
             if args.output_dir:
-                name = out_name(url, i + 1)
-                (out_dir / name).write_text(build_frontmatter(url, title) + md, encoding="utf-8")
-                print(f"[完成] {url} -> {out_dir / name} ({len(md)} 字)")
+                try:
+                    output = write_result(out_dir, url, i + 1, build_frontmatter(url, title) + md)
+                except (OSError, ValueError) as exc:
+                    failures += 1
+                    print(f"[失败] {url} 写入失败: {exc}", file=sys.stderr)
+                    continue
+                print(f"[完成] {url} -> {output} ({len(md)} 字)")
             else:
                 print(md)
                 print(f"\n<!-- 来源: {url} -->")

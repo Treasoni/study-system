@@ -28,7 +28,7 @@ npm run study:init
 
 运行 `npm run --silent study:doctor -- --json` 可查看各项检查。首次安装前缺少 Rulesync 由初始化补齐。Obsidian、Crawl4AI 和增强采集用的 OpenSSL 可选。多套 Python 并存时优先探测 3.12，也可用 `STUDY_PYTHON` 指定可执行文件路径。请为工作区、迁移和发布选择支持文件锁和硬链接的可写本地磁盘。
 
-`study:init` 检查运行环境和 SQLite FTS5，调用 `ai:setup` 安装锁定依赖并生成、校验客户端资源，数据默认放在仓库同级的 `study-data/`。另选目录可用 `npm run study:init -- --data-dir "../my-data"`。同一台机器的不同使用者应选择各自的目录。可重复运行，已有个人数据不覆盖。
+`study:init` 检查运行环境和 SQLite FTS5，调用 `ai:setup` 安装锁定依赖并生成、校验客户端资源，数据默认放在仓库同级的 `study-data/`。另选目录可用 `npm run study:init -- --data-dir "../my-data"`。同一台机器的不同使用者应选择各自的目录。可重复运行。首次初始化发现已有运行或绑定绝对路径的交付计划时，保留原工作区位置。源、目标工作区均有内容时停止，请另选空的数据目录。
 
 ```text
 Learning/
@@ -199,9 +199,9 @@ batch-note-updater
 | --- | --- |
 | `npm run workflow:check -- workspace/workflow-runs/demo.workflow.md P3` | 只读复查阶段与前置产物，省略阶段时检查当前阶段 |
 | `npm run note:check -- draft.md --report quality_report.md` | 静态检查并写报告。错误阻止发布，警告留给用户判断。可用 `--json` |
-| `npm run note:publish -- draft.md --to Notes/demo.md` | 预览正文差异和附件去向。用 `--source-root`、`--vault` 指定来源和目标根目录。确认后使用审阅码，覆盖需要额外的原文码。新版学习 P6 预览和写入均带 `--state`，见[交付与回执](.ai/guides/obsidian/note-system.md) |
+| `npm run note:publish -- draft.md --to Notes/demo.md` | 预览正文差异和附件去向。用 `--source-root`、`--vault` 指定来源和目标根目录。确认后使用审阅码，覆盖需要额外的原文码。新版学习 P6、P7 与批量 P5 外发均带 `--state`，学习 P7 另加 `--moc`，见[交付与回执](.ai/guides/obsidian/note-system.md) |
 | `npm run knowledge:index -- --vault Notes/Network` | 增量更新指定目录和项目成稿的本地索引 |
-| `npm run knowledge:search -- "MQTT 心跳 重连" --vault Notes/Network` | 显示匹配词、章节、行号和段落。每次查询按本次授权范围刷新 |
+| `npm run knowledge:search -- "MQTT 心跳 重连" --vault Notes/Network` | 显示匹配词、章节、行号和段落。包括正文为空的标题和小节。追加 `--include-code` 可检索围栏代码中的英文标识符。每次查询按本次授权范围刷新 |
 | `npm run knowledge:group -- --vault Notes/Network --topic MQTT` | 生成候选分组和段落证据，项目默认为 mqtt，可显式传 --project |
 | `npm run knowledge:check -- --project mqtt` | 查看下一组、来源变化、冲突记录及链接风险，--final 检查全组确认 |
 | `npm run knowledge:merge -- --project demo a.md b.md` | 将原文集中到独立草稿，并生成逐篇差异。编辑去重后加 `--draft 修订稿.md` 重新比较 |
@@ -214,7 +214,7 @@ batch-note-updater
 - 新版状态文件在 confirm 和 complete 时自动运行产物检查。确认后内容改变需要重新审阅。旧运行保持原版本。程序不判定用户是否真的同意。
 - Obsidian 真实预览需已注册的独立测试库和可用的 Obsidian CLI。为 `note:check` 追加 `--preview-vault 测试库路径 --screenshot 预览.png`。命令打开临时文件并截图，结束时清理未被编辑的临时文件。请人工核对截图，静态检查不涵盖所有插件、公式语义和主题差异。
 - 索引需 Python 的 SQLite FTS5，默认搜 `workspace/*/output/final_note.md`。外部目录需每次显式指定。个人安装后索引和采集缓存位于外部数据目录的 cache 下，开发模式沿用被 Git 忽略的 `.cache/`。默认工作区同样不进 Git，使用自定义目录时请自行排除私人内容。
-- 增强采集优先用 Python 3.12 和 OpenSSL 1.1.1+。`npm run research:setup` 安装到 `.venv-research-openssl`，旧环境保留。动态网页先运行 `npm run research:setup -- --dynamic`，可通过 `STUDY_CRAWL_PYTHON` 指定解释器。命令会复用现有 Crawl4AI 环境（含 Conda），找不到时在 `.venv-crawl` 安装并下载 Chromium。用 `npm run research:crawl -- --url "https://example.com"` 调用。正文延迟出现时给抓取命令追加 `--wait-for "article"`。缓存、版本、证据核验及失败处理见[采集指南](.ai/guides/research-tools.md)。
+- 增强采集优先用 Python 3.12 和 OpenSSL 1.1.1+。`npm run research:setup` 安装到 `.venv-research-openssl`，旧环境保留。动态网页先运行 `npm run research:setup -- --dynamic`，可通过 `STUDY_CRAWL_PYTHON` 指定解释器。命令会复用现有 Crawl4AI 环境（含 Conda），找不到时在 `.venv-crawl` 安装并下载 Chromium。用 `npm run research:crawl -- --url "https://example.com"` 调用。指定 `--output-dir` 时分开保存同站页面，重复采集保留原有文件。正文延迟出现时给抓取命令追加 `--wait-for "article"`。缓存、版本、证据核验及失败处理见[采集指南](.ai/guides/research-tools.md)。
 
 ### 从旧版升级
 
@@ -262,7 +262,9 @@ npm run workflow:state -- workspace/workflow-runs/demo.workflow.md confirm P0 "�
 npm run workflow:state -- workspace/workflow-runs/demo.workflow.md complete P0
 ```
 
-带 `review_contract: 1` 的新运行会核对章节内容、批次覆盖和实际交付。章节变更需逐章重新确认，批量任务在 P2 给出 `batch_plan.json`。P6 选择外部发布或明确保留工作区成稿，详见[验收约定](.ai/guides/note-quality.md)。
+带 `review_contract: 1` 的新运行会核对章节内容、批次覆盖和实际交付。章节变更需逐章重新确认，批量任务在 P2 给出 `batch_plan.json`。P6 选择外部发布或明确保留工作区成稿。
+
+含 `delivery_contract: 1` 的新运行会固定学习大纲，阻塞时可先逐章复核再恢复。整合时逐项核对分组或排除原因。规范化、整合和批量更新在 P2 一起确认 `delivery_plan.json`，P5 外发逐篇校验回执。学习 P7 同步目录另有独立回执。详见[验收约定](.ai/guides/note-quality.md)。
 
 客户端会按工作流规则调用这些命令。你只需要在阶段检查点确认方向、质量和输出位置。
 

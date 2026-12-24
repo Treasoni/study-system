@@ -3,6 +3,7 @@ workflow_id: learning-note-flow
 workflow_name: 学习笔记工作流
 workflow_version: 2
 review_contract: 1
+delivery_contract: 1
 state_file_type: workflow-run
 run_id: "{run_id}"
 task: "{topic}"
@@ -119,7 +120,7 @@ blocked_reason: ""
 ---
 
 ## 阶段 7：MOC 同步
-- [ ] 已定位或创建 MOC 文件
+- [ ] 已定位 MOC 并在工作区准备 `output/moc_draft.md`，新交付协议按发布规范带 `--state` 和 `--moc` 确认写入，核验独立回执
 - [ ] 新笔记双链已加入 MOC
 - [ ] 已去重并更新摘要/标签
 - [ ] MOC 只保留索引，不复制正文，核对结果写入 `output/moc-report.md`

@@ -1,5 +1,5 @@
 import { withProject } from '../migration/workflow.mjs'
-import { publicationContext, recordPublication, reviewCode, reviewPlan } from './receipt.mjs'
+import { checkMoc, publicationContext, recordPublication, reviewCode, reviewPlan } from './receipt.mjs'
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import { basename, dirname, join } from 'node:path'
@@ -68,16 +68,18 @@ function publish(plan,draft,text,target,original) {
 
 try {
   const {values,positionals} = parseArgs({allowPositionals:true,options:{
-    state:{type:'string'},'use-target':{type:'string',multiple:true},
+    state:{type:'string'},moc:{type:'boolean'},'use-target':{type:'string',multiple:true},
     to:{type:'string'}, confirm:{type:'string'}, replace:{type:'string'},
     vault:{type:'string'},'source-root':{type:'string'},'allow-missing':{type:'boolean'}
   }})
   ensure(positionals.length===1 && values.to?.endsWith('.md'),
-    '用法：npm run note:publish -- <草稿.md> --to <目标.md> [--source-root <来源目录>] [--vault <库根目录>] [--state 运行文件] [--use-target 关联笔记] [--confirm 审阅码] [--replace 原文码]')
+    '用法：npm run note:publish -- <草稿.md> --to <目标.md> [--source-root <来源目录>] [--vault <库根目录>] [--state 运行文件 [--moc]] [--use-target 关联笔记] [--confirm 审阅码] [--replace 原文码]')
   const draft=absolute(positionals[0]), target=absolute(values.to)
   ensure(draft!==target && stat(draft)?.isFile() && stat(dirname(target))?.isDirectory(),'草稿与目标须不同，目标父目录须存在')
   ensure(portableName(basename(target)),'目标文件名不兼容，请调整名称')
-  const context = values.state ? publicationContext(values.state,draft) : null
+  ensure(!values.moc || values.state,'--moc 需要指定 --state')
+  const getContext = path => publicationContext(path,draft,target,values.moc)
+  const context = values.state ? getContext(values.state) : null
   const original = stat(target) ? digest(target) : undefined
   const text=fs.readFileSync(draft,'utf8')
   const plan=planReferences(text,draft,target,values)
@@ -86,6 +88,7 @@ try {
   ensure(!issues.some(issue=>issue.level==='error'),'草稿检查失败，禁止发布')
   for (const warning of plan.warnings) console.error('引用警告 '+warning)
   const reviewed=reviewPlan(context?.run,draft,text,target,original,plan)
+  if (context?.note) checkMoc(context.note,reviewed)
   const review=reviewCode(reviewed)
   if (!values.confirm) {
     for (const {from,to,copy,hash} of plan.assets)
@@ -96,17 +99,19 @@ try {
     if (original) console.log('另行确认覆盖原文后追加 --replace '+original)
   } else {
     ensure(values.confirm===review && values.replace===original,'缺少覆盖确认，或草稿、附件、目标有变化，请重新审阅')
-    await withProject(values.state,'P6',()=>{
+    await withProject(values.state,context?.phase,()=>{
       if (context) {
-        const current=publicationContext(values.state,draft)
-        ensure(current.approval===review && current.run===context.run,'请先用本次审阅码 confirm P6')
+        const current=getContext(values.state)
+        ensure(current.run===context.run && current.file===context.file,'运行已变化，请重新预览')
+        if (current.phase==='P6') ensure(current.approval===review,'请先用本次审阅码 confirm P6')
+        if (current.note) checkMoc(current.note,reviewed)
         const gate=spawnSync(process.execPath,[join(import.meta.dirname,'../workflow/check.mjs'),
-          values.state,'P6','prepublish'],{encoding:'utf8'})
+          values.state,current.phase,'prepublish'],{encoding:'utf8'})
         ensure(gate.status===0,gate.stderr || '工作流尚未确认')
       }
       publish(plan,draft,text,target,original)
       if (context) recordPublication(context,reviewed)
-    },path=>publicationContext(path,draft))
+    },getContext)
     console.log('已发布 '+target)
   }
 } catch (e) { console.error(e.message);process.exitCode=1 }

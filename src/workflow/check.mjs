@@ -7,8 +7,9 @@ import { load } from 'js-yaml'
 import { gate as migrationGate } from '../migration/workflow.mjs'
 import { checkDraft } from '../quality/markdown.mjs'
 import { sha } from '../migration/storage.mjs'
-import { verifyPublication } from '../publishing/receipt.mjs'
-import { batchPlan, checkLog, inventoryIds } from './batch.mjs'
+import { deliveries } from '../publishing/delivery.mjs'
+import { mocReceipt, verifyDeliveries, verifyPublication } from '../publishing/receipt.mjs'
+import { batchPlan, checkCoverage, checkLog, consolidationScope, inventoryRows } from './batch.mjs'
 
 const files = {
   'learning-note-flow': [
@@ -58,6 +59,8 @@ async function check(state, phase, action, choice) {
   requireValue(Number(meta.workflow_version) === 2, '未知工作流版本')
   const strict = meta.review_contract===1
   requireValue(strict || meta.review_contract==null,'未知审阅协议')
+  const modern = strict && meta.delivery_contract===1
+  requireValue(modern || meta.delivery_contract==null,'未知交付协议')
   const flow = meta.workflow_id
   const spec = files[flow]
   requireValue(Array.isArray(spec), '未知工作流 ' + flow)
@@ -97,14 +100,21 @@ async function check(state, phase, action, choice) {
     '阶段标记缺失、重复或顺序错误')
   const batch = flow==='batch-note-update-flow'
   const planned = strict && !learning && !consolidating && !migrating
-  let titles, approvalHash, ids, entries
+  let titles, approvalHash, ids, entries, scope, outputs
+  const planDelivery = drafts => {
+    const raw = read('delivery_plan.json')
+    outputs = deliveries(root,JSON.parse(raw),drafts)
+    // Bind resolved targets too, in case a parent path changes after P2.
+    return [raw,outputs]
+  }
   const reconfirm = action==='reconfirm'
   if (reconfirm) requireValue(strict && learning && !free && [5,6].includes(end),
     '只能在新版大纲模式 P5 或 P6 复核章节')
   const resuming = action==='resume'
   if (resuming) requireValue(meta.current_status==='blocked' && statuses[end][2].startsWith('🔲'), '只能恢复当前阻塞阶段')
   // Incomplete current artifacts are expected on resume. Recheck every prerequisite.
-  const prerequisites = resuming || action==='skip' || reconfirm
+  const preparing = action==='prepublish' && modern && (learning ? end===7 : end===5 && !migrating)
+  const prerequisites = resuming || action==='skip' || reconfirm || preparing
   for (let i = 0; i <= (prerequisites ? end-1 : end); i++) {
     const status = statuses[i][2]
     const skipped = status.startsWith('⏭')
@@ -124,7 +134,18 @@ async function check(state, phase, action, choice) {
         requireValue(choice==='workspace-only' || /^[a-f0-9]{64}$/.test(choice??''),
           '请在确认说明后指定发布审阅码或 workspace-only')
         approvalHash = choice+':'+sha(content)
-      } else if (!['prepublish','--draft'].includes(action)) verifyPublication(root,meta,content)
+      } else if (i<end || !['prepublish','--draft'].includes(action)) {
+        let moc
+        if (modern && end===7 && !statuses[7][2].startsWith('⏭')) {
+          const hasReceipt = lstatSync(join(root,mocReceipt),{throwIfNoEntry:false})
+          if (action==='skip') requireValue(!hasReceipt,'已执行 MOC 发布，不能跳过 P7')
+          if (!prerequisites || (resuming && hasReceipt)) {
+            requireValue(hasReceipt,'缺少 MOC 发布回执，请使用 note:publish --state 指定运行并加 --moc，或按用户决定跳过 P7')
+            moc = read(mocReceipt)
+          }
+        }
+        verifyPublication(root,meta,content,moc)
+      }
       snapshot.update(JSON.stringify(['publication',approvalHash?.split(':')[0]??meta.approved_publication]))
     }
     if (learning && i === 5) {
@@ -135,16 +156,21 @@ async function check(state, phase, action, choice) {
       }
     }
     if (!learning) {
-      if (planned && i===1) {
-        ids = inventoryIds(csv)
-        const hash = sha(csv)
+      if ((planned || (modern && consolidating)) && i===1) {
+        const rows = inventoryRows(csv)
+        ids = new Set(rows.map(row=>row.id))
+        if (consolidating) scope = consolidationScope(rows)
+        else requireValue(new Set(rows.map(row=>row.path)).size===rows.length,'清单路径重复')
+        const hash = scope ? sha(JSON.stringify([csv,[...scope]])) : sha(csv)
         if (i<end) requireValue(hash===meta.approved_inventory,'已确认的清单已改变')
         if (i===end && action==='confirm') approvalHash=hash
       }
       if (planned && i===2) {
         const manifest = read('batch_plan.json')
         entries = batchPlan(manifest,ids,batch)
-        const hash = sha(JSON.stringify([meta.approved_inventory,content,manifest]))
+        const parts = [meta.approved_inventory,content,manifest]
+        if (modern) parts.push(planDelivery(entries.flatMap(item=>item.drafts)))
+        const hash = sha(JSON.stringify(parts))
         if (i<end) requireValue(meta.approved_plan===hash,'批量计划已改变，请重新规划')
         if (i===end && action==='confirm') approvalHash=hash
         if (!batch && entries.some(e=>e.action==='update')) {
@@ -161,11 +187,21 @@ async function check(state, phase, action, choice) {
       if (consolidating && i===2) {
         const manifest = read('consolidation/groups.json')
         const evidence = read('consolidation/groups.md')
-        const groups = JSON.parse(manifest).groups
+        const proposal = JSON.parse(manifest)
+        const groups = proposal.groups
         requireValue(Array.isArray(groups) && groups.length && groups.every(g=>
           /^[a-f0-9]{16}$/.test(g.id) && evidence.includes(g.id) && content.includes(g.id)),
           '迁移计划或证据未覆盖所有分组编号')
-        const planHash = createHash('sha256').update(JSON.stringify([content,manifest,evidence])).digest('hex')
+        const parts = [content,manifest,evidence]
+        if (modern) {
+          const file = 'consolidation/exclusions.json'
+          const exclusions = lstatSync(join(root,file),{throwIfNoEntry:false}) ? read(file) : null
+          checkCoverage(scope,proposal,exclusions)
+          const delivery = planDelivery(groups.map(g=>'consolidation/'+g.id+'/merge_draft.md'))
+          requireValue(outputs.every(item=>!scope.has(item.target)),'整合须保留原文，请使用独立目标')
+          parts.push(meta.approved_inventory,exclusions,delivery)
+        }
+        const planHash = sha(JSON.stringify(parts))
         if (i<end) requireValue(meta.approved_plan===planHash, '整合计划已改变，请重新规划')
         if (i===end && action==='confirm') approvalHash = planHash
       }
@@ -182,6 +218,7 @@ async function check(state, phase, action, choice) {
         }
         continue
       }
+      if (modern && i===5 && !migrating) verifyDeliveries(root,meta,outputs,read)
       const updates = planned && !batch && i===4 && entries.some(e=>e.action==='update')
       if ((!batch && i === 3) || (batch && i === 4) || updates) {
         const drafts = [...content.matchAll(/^- 草稿[：:] *(.+\.md)\s*$/gm)].map(m => m[1].trim())
@@ -213,7 +250,8 @@ async function check(state, phase, action, choice) {
       requireValue(size >= 300 && size <= 500, 'writing_sample.md 需 300–500 个非空白字符，当前 ' + size)
       const sampleHash = createHash('sha256').update(sample).digest('hex')
       if (i < end) requireValue(meta.approved_sample === sampleHash, '已确认样稿被修改，请恢复样稿或重新规划运行')
-      if (i === end && action === 'confirm') approvalHash = sampleHash
+      if (modern && !free && i < end) requireValue(meta.approved_outline===sha(content),'已确认大纲被修改，请恢复大纲或重新规划运行')
+      if (i === end && action === 'confirm') approvalHash = modern && !free ? sampleHash+':'+sha(content) : sampleHash
     }
     if (i === 3) titles = chapterTitles(content)
     if (i === 4) {
@@ -241,7 +279,7 @@ async function check(state, phase, action, choice) {
     }
   }
   const digest = snapshot.digest('hex')
-  if (action === 'complete' || action==='prepublish') requireValue(meta.confirmed_snapshot === digest, '产物或模式在确认后有变动，请重新展示并 confirm')
+  if (action === 'complete' || (action==='prepublish' && !preparing)) requireValue(meta.confirmed_snapshot === digest, '产物或模式在确认后有变动，请重新展示并 confirm')
   return approvalHash ? approvalHash + ' ' + digest : digest
 }
 

@@ -117,12 +117,58 @@ def preserve_runs(previous, raw):
         raw["migrationRoots"] = [str(records)]
         if plan.is_file() and json.loads(plan.read_text(encoding="utf-8")).get("workflow"):
             bound = True
-    if "migrationRoots" in raw:
-        print("保留原迁移记录和副本，请勿移除",records)
-    if bound:
-        raw["workspace"] = str(previous["workspace"])
-        print("存在绑定原工作区的迁移，继续使用",raw["workspace"])
     return bound
+
+
+def workspace_files(folder, exclude=()):
+    """Check directory entries without descending into links or migration archives."""
+    require(not linked(folder), "工作区包含链接："+str(folder))
+    if not folder.exists():
+        return
+    for entry in folder.iterdir():
+        if entry.name in exclude:
+            continue
+        require(not linked(entry), "工作区包含链接："+str(entry))
+        if entry.is_dir():
+            yield from workspace_files(entry)
+        else:
+            require(entry.is_file(), "工作区包含非常规文件："+str(entry))
+            yield entry
+
+
+def initial_workspace(previous, data):
+    """Decide where runs will live before writing configuration or copying files."""
+    raw = dict(dataVersion=1, dataDir=str(data), preferences={})
+    original = previous["workspace"]
+    destination = data/"workspace"
+    require(not linked(destination), "数据子目录不能是链接：workspace")
+    explicit = bool(os.getenv("WORKSPACE_PATH"))
+    if not explicit:
+        require(not linked(ROOT/"workspace"), "原工作区不能是链接")
+    bound = preserve_runs(previous,raw)
+    files = []
+    if not explicit:
+        files = list(workspace_files(original,exclude=(".migrations",".DS_Store")))
+        if files or bound:
+            # Different run IDs can own the same project even if no files collide.
+            # Older runs may not have a .workflow-owner.json to signal that conflict.
+            require(not any(workspace_files(destination,exclude=(".DS_Store",))),
+                    "原工作区和目标工作区均有内容，不能自动合并。请用 --data-dir 另选空目录")
+        # Rewriting an absolute path in an approved plan would invalidate its review code.
+        bound = bound or any(
+            entry.name.endswith(".workflow.md") or
+            entry.name in {".workflow-owner.json","migration.json","delivery_plan.json",
+                           "publication.json","moc-publication.json"} or
+            re.fullmatch(r"publication-[a-f0-9]{64}\.json",entry.name) or
+            (entry.name=="groups.json" and entry.parent.name=="consolidation")
+            for entry in files)
+    if bound:
+        raw["workspace"] = str(original)
+    elif destination.exists():
+        for entry in files:
+            target = destination/entry.relative_to(original)
+            require(not target.is_dir(), "目标目录与原文件同名，请用 --data-dir 另选空目录："+str(target))
+    return raw, bool(files) and not bound
 
 
 def init(args):
@@ -138,12 +184,18 @@ def init(args):
     require(first or "dataDir" in raw, "请在已有 study.local.json 指定 dataDir")
     for name in ("workspace","learnings","preferences","backups","cache","migrations"):
         require(not linked(data/name), "数据子目录不能是链接："+name)
+    if first:
+        raw, copy_workspace = initial_workspace(previous,data)
     # Check existing managed resources before regenerating, so hand edits are never silently reset.
     if managed_runtime():
         if not (ROOT/"node_modules/rulesync/package.json").exists():
             subprocess.run(npm_command("ci","--ignore-scripts","--no-audit","--no-fund"),check=True)
         npm("ai:check")
     npm("ai:setup")
+    if first:
+        require(not CONFIG.exists() and not linked(CONFIG) and
+                initial_workspace(previous,data)==(raw,copy_workspace),
+                "初始化期间工作区或配置发生变化，请重新检查后重试")
     data.mkdir(mode=0o700, parents=True, exist_ok=True)
     for name in ("workspace","learnings","preferences","backups","cache","migrations"):
         (data/name).mkdir(mode=0o700, exist_ok=True)
@@ -152,14 +204,16 @@ def init(args):
         with writing.open("x",encoding="utf-8") as stream:
             stream.write("{}\n")
     if first:
-        raw = dict(dataVersion=1, dataDir=str(data), preferences={})
-        bound = preserve_runs(previous,raw)
-        if not bound and not os.getenv("WORKSPACE_PATH"):
-            snapshot_copy(ROOT/"workspace", data/"workspace",exclude=(".migrations",))
+        if copy_workspace:
+            snapshot_copy(previous["workspace"], data/"workspace",exclude=(".migrations",".DS_Store"))
         if not any((data/"learnings").iterdir()):
             snapshot_copy(ROOT/".learnings", data/"learnings")
         with CONFIG.open("x",encoding="utf-8") as file:
             file.write(json.dumps(raw,ensure_ascii=False,indent=2)+"\n")
+        if "migrationRoots" in raw:
+            print("保留原迁移记录和副本，请勿移除",previous["migrations"])
+        if "workspace" in raw:
+            print("运行或计划绑定原路径，继续使用原工作区，请勿搬动",raw["workspace"])
     print("初始化完成，当前工作区", settings()["workspace"])
     print("个人经验目录", settings()["learnings"])
 

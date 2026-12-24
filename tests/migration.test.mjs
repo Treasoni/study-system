@@ -5,6 +5,8 @@ import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { spawnSync } from 'node:child_process'
 import { load } from 'js-yaml'
+import { openRun, verify } from '../src/migration/run.mjs'
+import { digest, identity, stat } from '../src/migration/storage.mjs'
 
 const read = name=>fs.readFileSync(name,'utf8')
 const json = name=>JSON.parse(read(name))
@@ -391,4 +393,93 @@ test('migration stops before writing for conflicting parent spelling on any plat
     cli(/父目录/,'plan','--source',source,'--map',map)
     assert.equal(fs.existsSync(runs),false)
   }
+})
+
+test('partial project markers and personal data roots never promote work in progress',t=>{
+  const {put,source,cli,plan,apply}=fixture(t)
+  const scan=()=>cli('scan','--source',source)
+  const folder='workspace/mqtt/'
+  const partial=put('learnings/ERRORS.md','私人复盘')
+  assert.equal(scan().type,'legacy-project')
+  cli(/工作区/,'scan','--source',dirname(partial))
+  fs.unlinkSync(partial)
+  fs.rmdirSync(dirname(partial))
+  put(folder+'普通笔记.md','# 课程')
+  assert.equal(scan().type,'vault')
+  for (const name of ['01_explore_result.md','writing_sample.md','overlap_intent.md',
+    '03_batch_update_log.md','batch_plan.json','delivery_plan.json','publication-'+'f'.repeat(64)+'.json']) {
+    const path=put(folder+name,'临时审阅资料')
+    assert.equal(scan().type,'legacy-project',name)
+    fs.unlinkSync(path)
+  }
+  put('learnings/ERRORS.md','# 个人复盘')
+  put('preferences/writing.json','{}')
+  assert.equal(scan().type,'legacy-project')
+  put(folder+'01_explore_result.md','# 探索结果')
+  put(folder+'writing_sample.md','# 待确认')
+  put(folder+'output/moc_draft.md','# 目录草稿')
+  put(folder+'output/moc-publication.json','{}')
+  put(folder+'consolidation/exclusions.json','{}')
+  const p=plan()
+  assert.equal(p.type,'legacy-project')
+  assert.equal(apply(p).phase,'verified')
+  assert.equal(fs.existsSync(join(p.target,'vault')),false)
+  assert.equal(read(join(p.target,'learnings/ERRORS.md')),'# 个人复盘')
+  assert.equal(read(join(p.target,folder,'writing_sample.md')),'# 待确认')
+  assert.equal(read(join(source,'preferences/writing.json')),'{}')
+  assert.ok(json(p.plan).skipped.includes('preferences'))
+  cli(/工作区/,'scan','--source',join(source,'workspace'))
+  cli(/工作区/,'scan','--source',join(source,folder))
+  assert.equal(cli('scan','--source',source,'--type','vault').type,'vault')
+})
+
+test('migration resolves nested and multiline image destinations while keeping code and private originals',t=>{
+  const {put,plan,apply,cli,undo}=fixture(t)
+  const dir='workspace/课/output/'
+  const literal='代码 `示例\r\n![](private.png) ![[private.png]]\r\n`'
+  const note=['# 示例','![图片 [示例]](public.png)',literal,'',
+    '[![下载](badge.png)](https://example.org)','> ![图](','>   public.png','> )',
+    '','例子 | 图','--- | ---','`![](private.png)` | ![[badge.png\\|100]]'].join('\r\n')
+  const original=put(dir+'final_note.md',note)
+  for (const name of ['public','private','badge']) put(dir+name+'.png',name)
+  const p=plan()
+  assert.equal(p.counts.asset,2)
+  assert.equal(apply(p,'--batch-size','1').phase,'running')
+  assert.equal(cli('resume','--run',p.run).phase,'verified')
+  assert.equal(cli('verify','--run',p.run).verified,p.total)
+  const target=join(p.target,'vault')
+  assert.deepEqual(fs.readdirSync(join(target,'90-Assets')).sort(),['badge.png','public.png'])
+  const body=read(join(target,'01-Knowledge/示例.md'))
+  assert.ok(body.includes('![图片 [示例]](../90-Assets/public.png)'))
+  assert.ok(body.includes('[![下载](../90-Assets/badge.png)](https://example.org)'))
+  assert.ok(body.includes('>   ../90-Assets/public.png'))
+  assert.ok(body.includes('![[90-Assets/badge.png\\|100]]'))
+  assert.ok(body.includes(literal))
+  assert.equal(read(join(p.target,dir,'private.png')),'private')
+  assert.deepEqual(undo(p).kept,[])
+  assert.equal(read(original),note)
+})
+
+test('verification rejects missing and extra attachments even with matching file checksums',async t=>{
+  const {put,plan,apply}=fixture(t)
+  const dir='workspace/课/output/'
+  put(dir+'final_note.md','# 课堂\n![图 [示例]](public.png)\n\n`示例\n![](secret.png)\n`')
+  put(dir+'public.png','公开图')
+  put(dir+'secret.png','仅示例')
+  const p=plan()
+  apply(p)
+  // Recreate a stale planner's omissions in memory without changing the
+  // approved run, the private originals or their stored hashes.
+  const missing=openRun(dirname(p.plan))
+  const index=missing.plan.items.findIndex(i=>i.kind==='asset')
+  assert.ok(index>=0)
+  missing.plan.items.splice(index,1)
+  missing.state.files.splice(index,1)
+  await assert.rejects(verify(missing),/未交付成稿引用的附件/)
+  const extra=openRun(dirname(p.plan))
+  const to='vault/90-Assets/secret.png'
+  const path=write(join(p.target,to),'仅示例')
+  extra.plan.items.push({kind:'asset',from:dir+'secret.png',to,outputHash:digest(path)})
+  extra.state.files.push(identity(stat(path)))
+  await assert.rejects(verify(extra),/旧项目附件未被成稿实际引用/)
 })

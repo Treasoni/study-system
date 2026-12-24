@@ -2,8 +2,8 @@ import fs from 'node:fs'
 import { basename, dirname, join, posix } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { absolute, child, digest, ensure, identity, read, requireLinks, save, sha, stat, within } from './storage.mjs'
-import { checkDestinations, contentFor, inventory } from './plan.mjs'
-import { rewriteReferences } from '../markdown/references.mjs'
+import { checkDestinations, contentFor, inventory, sourceCandidates } from './plan.mjs'
+import { renderedReferences } from '../markdown/references.mjs'
 import { indexLinks } from './notes.mjs'
 import { validate } from '../quality/markdown.mjs'
 
@@ -129,7 +129,12 @@ export async function verify(run) {
   const delivered = plan.items.filter(i=>['note','asset'].includes(i.kind))
     .map(i=>({...i,from:i.to.slice('vault/'.length)}))
   const expected = [], actual = []
-  const before = indexLinks(plan.items,plan.type,(_,dest)=>{ expected[expected.length-1]=dest.to })
+  const usedAssets = new Set()
+  const before = indexLinks(sourceCandidates(plan),plan.type,(_,dest)=>{
+    ensure(dest.to.startsWith('vault/'),'未交付成稿引用的附件 '+dest.from)
+    expected[expected.length-1] = dest.to
+    if (dest.kind==='asset') usedAssets.add(dest.to)
+  })
   const after = indexLinks(delivered,'vault',(_,dest)=>{ actual[actual.length-1]=dest.to })
   for (const item of plan.items) {
     if (!['note','moc'].includes(item.kind)) continue
@@ -140,19 +145,23 @@ export async function verify(run) {
       const source = fs.readFileSync(child(plan.source,item.from),'utf8')
       const dest = {from:item.to.slice('vault/'.length)}
       const known = new Set(), missing = new Set()
-      rewriteReferences(source,(raw,{wiki})=>{
+      for (const {url,wiki} of renderedReferences(source)) {
         expected.push(null)
-        return before(item,raw,wiki,known)
-      })
-      rewriteReferences(body,(raw,{wiki})=>{
+        before(item,url,wiki,known)
+      }
+      for (const {url,wiki} of renderedReferences(body)) {
         actual.push(null)
-        return after(dest,raw,wiki,missing)
-      })
+        after(dest,url,wiki,missing)
+      }
       ensure(expected.length===actual.length && expected.every((to,i)=>!to || actual[i]===to) &&
         [...missing].every(r=>known.has(r)),
         '迁移后引用缺失或目标改变 '+item.to)
     }
     for (const issue of issues) findings.push({file:item.to,...issue})
+  }
+  if (plan.type==='legacy-project') {
+    for (const item of delivered) if (item.kind==='asset')
+      ensure(usedAssets.has(item.to),'旧项目附件未被成稿实际引用 '+item.to)
   }
   ensure(!findings.some(f=>f.level==='error'),'规范化结果有阻断错误，请核对计划')
   return {planHash:state.planHash,verified:state.files.length,findings,

@@ -202,7 +202,7 @@ npm run workflow:state -- "<状态文件>" start P6
 
 #### 3.2 保存工作区草稿
 
-新笔记在 `output/final_note.md` 美化。导入和更新在各自运行目录内的副本操作，遵循调用方阶段，不启动学习流程 P6。未确认时禁止写入 vault，禁止提前同步 MOC。
+新笔记在 `output/final_note.md` 美化。导入和更新在各自运行目录内的副本操作，遵循调用方阶段。新交付协议的批量外发在 P5 按 `delivery_plan.json` 逐份授权，用 `--state` 记录回执。未确认时禁止写入 vault，禁止提前同步 MOC。
 
 ### Step 4: 验证美化效果
 

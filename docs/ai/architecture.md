@@ -37,7 +37,9 @@ Rulesync 仅加载 [9 个项目技能](../../.ai/guides/common/skill-invocation.
 
 新 v2 状态用 `review_contract: 1` 启用章节摘要、批次清单和交付复查。`src/workflow/batch.mjs` 将 CSV、计划动作和分阶段结果按 ID 对齐。`src/publishing/receipt.mjs` 将实际文件与获批审阅码关联，明确保留工作区时只核对成稿。历史运行沿用原产物要求。
 
-`src/knowledge` 使用 Python SQLite FTS5，按段落建立标题、标签、正文和中文单字与双字索引。`src/research` 优先使用原始文档和 GitHub 内容接口，HTML 走 Trafilatura 与结构提取，动态页面复用 Crawl4AI。数据仅写入项目本地缓存和用户工作区。参见[产物约定](../../.ai/guides/note-quality.md)。
+`delivery_contract: 1` 同时固定大纲和样稿。`src/publishing/delivery.mjs` 将批次输出关联到唯一交付决策，批量 P5 和学习 P7 在工作流锁内重查前置产物，成功写入后分别保留回执。大纲模式的 P5、P6 允许在阻塞状态逐章复核，只有 resume 才能解除阻塞。迁移通过解析后的渲染引用复查文件去向，旧项目仅提升成稿实际引用的附件。
+
+`src/knowledge` 使用 Python SQLite FTS5，按段落建立标题、标签、正文和中文单字与双字索引。无正文的标题也可检索，围栏代码标识符用独立 FTS 表并按需启用。`src/research` 优先使用原始文档和 GitHub 内容接口，HTML 走 Trafilatura 与结构提取，动态页面复用 Crawl4AI。数据仅写入项目本地缓存和用户工作区。参见[产物约定](../../.ai/guides/note-quality.md)。
 
 ## 整合与个人安装
 

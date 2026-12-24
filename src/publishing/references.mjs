@@ -99,7 +99,7 @@ export function planReferences(text,draft,target,options) {
   ensure(inside(source,draft) && inside(vault,target),'草稿或目标在指定目录之外')
   const findSource = resolver(source,dirname(draft),Boolean(options['source-root']))
   const findTarget = resolver(vault,folder,Boolean(options.vault))
-  const assets = new Map(), dependencies = new Map(), warnings = []
+  const assets = new Map(), dependencies = new Map(), warnings = [], mocLinks = new Set()
   const missing = (raw,line,reason)=>{
     const detail = 'L'+line+' '+reason+' '+raw
     ensure(options['allow-missing'],detail+'。请修复引用或明确接受风险后用 --allow-missing 重新预览')
@@ -124,7 +124,7 @@ export function planReferences(text,draft,target,options) {
     }
     throw Error('附件目标同名冲突 '+name)
   }
-  const body = rewriteReferences(text,(raw,{wiki,line})=>{
+  const body = rewriteReferences(text,(raw,{wiki,line,embed})=>{
     const ref = local(raw)
     if (!ref) return raw
     const {path,suffix} = ref
@@ -155,8 +155,10 @@ export function planReferences(text,draft,target,options) {
     }
     if (!final) return missing(raw,line,from?'关联笔记需单独发布或指定目标库':'未找到本地引用')
     if (final!==target && stat(final)) dependencies.set(final,digest(final))
+    if (options.moc && !embed && /\.md$/i.test(final)) mocLinks.add(final)
     if (final===dest) return raw
     return urlFor(final,folder,vault,wiki)+suffix
   })
-  return {body,assets:[...assets.values()],dependencies:[...dependencies],warnings,vault,source}
+  return {body,assets:[...assets.values()],dependencies:[...dependencies],warnings,vault,source,
+    ...(options.moc ? {mocLinks:[...mocLinks]} : {})}
 }
