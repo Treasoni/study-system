@@ -3,7 +3,7 @@ kind: Subagent
 metadata:
   name: outline-generator
   version: 2.1.0
-  description: "Generate a confirmed learning-note outline from prepared research material."
+  description: "Generate a learning-note outline from prepared research material."
 spec:
   entrypoint: ../outline-generator.md
   capabilities:

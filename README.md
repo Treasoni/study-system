@@ -2,6 +2,40 @@
 
 Study System 面向学习笔记生产。你可以在 Codex 中收集资料，在 Claude Code 中继续写作，再将确认过的内容发布到 Obsidian。两个客户端读取同一套规则、工作流和项目记忆。
 
+## 日常使用入口
+
+在 Codex 或 Claude Code 的对话框里选一行发送。用 `｜` 分隔入口、主题或路径、要求和可选模式。路径请换成自己的，也可以继续用自然语言。
+
+| 固定入口 | 怎么用 | 对应技能 |
+| --- | --- | --- |
+| `写笔记` | 从一个新主题开始学习 | `research-planner` |
+| `整理笔记` | 重编一篇已有笔记，改善学习顺序和讲解 | `note-updater` |
+| `更新笔记` | 把新理解、案例或纠错融入相关章节 | `note-updater` |
+| `批量更新笔记` | 按同一目标更新多篇笔记或一个目录 | `batch-note-updater` |
+| `整合笔记` | 按问题合并多篇笔记，保留原件 | `legacy-note-importer` |
+| `导入笔记` | 接入和规范化旧笔记 | `legacy-note-importer` |
+| `美化笔记` | 改善排版和 Obsidian 阅读体验 | `note-beautifier` |
+| `整理目录` | 创建或更新 MOC 目录笔记 | `moc-organizer` |
+| `继续笔记` | 按主题或运行编号恢复未完成的任务 | `workflow-orchestrator` |
+
+```text
+写笔记｜MQTT 协议｜有一定基础｜重点学习断线重连｜自动模式
+整理笔记｜网络协议/MQTT.md｜按照更适合学习和复习的方式重新组织
+更新笔记｜网络协议/MQTT.md｜加入以下阅读过程中产生的新理解
+批量更新笔记｜网络协议/｜为每篇补充一个排查案例
+整合笔记｜心跳.md、保活.md｜围绕如何判断断线来组织
+导入笔记｜旧笔记/｜规范化成独立副本
+美化笔记｜网络协议/MQTT.md｜统一标题和代码块
+整理目录｜网络协议/｜更新网络协议/目录.md
+继续笔记｜mqtt
+```
+
+**整理**允许增删、重排和重写全文，保留个人心得、独特例子、推导、来源和不同观点。**更新**保留整体框架，按知识依赖调整相关段落。比如补充 Keep Alive 超时判断时，把判断依据放在心跳原理之后，在参数选择前讲一个超时案例，再回看开头和小结。新的变更说明写入独立报告。参看[原稿](examples/learning/editing/original.md)、[融合稿](examples/learning/editing/updated_note.md)和[复核记录](examples/learning/editing/update_report.md)。
+
+**自动模式**默认从目标澄清一直做到工作区成稿。开头集中确定基础、重点、范围、篇幅、写法和交付位置，普通细节由助手判断。只在关键信息缺失、核心结论冲突、需要扩大授权、无法修复检查错误或正式写入前暂停。未指定发布位置就只交付工作区文件。写回时集中展示各项目标、差异、附件和覆盖清单，一次明确授权所列操作。变化项需重新审阅。
+
+**逐步模式**在消息末尾加 `｜逐步模式`，每阶段和每章等你确认，覆盖另行授权。可在[个人偏好](docs/distribution.md)设置默认模式。旧运行沿用原流程，实际迁移保留专门的计划确认。
+
 ## 适合做什么
 
 - 从零研究一个主题，并产出完整学习笔记。
@@ -59,15 +93,15 @@ Learning/
 批量更新 vault/AI 目录下关于 OpenAI API 的旧笔记
 ```
 
-客户端会先判断是否命中强制工作流。命中后会创建或恢复 `workspace/workflow-runs/*.workflow.md` 状态文件，并在每个阶段结束时让你确认后再继续。一个项目目录只对应一个运行。交接时沿用原状态，独立修订需另取项目和运行编号。
+客户端会先判断是否命中强制工作流。命中后会创建或恢复 `workspace/workflow-runs/*.workflow.md` 状态文件，按本次审阅模式推进。一个项目目录只对应一个运行。交接时沿用原状态，独立修订需另取项目和运行编号。
 
 ## 如何让笔记符合本次需求
 
 可以直接给出问题、已有基础和不想重复的内容。例如“我已经会 MQTT 发布订阅。重点写心跳与断线重连，省略环境安装，给一个排查案例，约 2000 字。查重范围仅限我指定的网络笔记目录。”
 
-1. 在 P0 核对核心问题、基础、重点深度、排除项、篇幅与验收要求。系统检索已有成稿并展示相关段落。由你选择新建、引用、补旧文或合并。
+1. 在 P0 核对核心问题、基础、重点深度、排除项、篇幅与验收要求。系统检索已有成稿并展示相关段落。按目标确定新建、引用、补旧文或合并，超出原范围时征询你。
 2. 确认研究方向和资料后，写作前再次查重。大纲模式在 P3 同时展示大纲和 300–500 字样稿。随性模式在 P2 同时确认资料和样稿。可以直接提出“这段讲得太快，请补一个推导”并核对修订稿。
-3. 逐章确认后再组装。发布前先检查工作区草稿，修改原文需单独确认。详见[阶段产物与验收](.ai/guides/note-quality.md)和[发布规范](.ai/guides/obsidian/note-system.md)。
+3. 逐章审阅后组装。发布前先检查工作区草稿，写回需要明确授权。详见[阶段产物与验收](.ai/guides/note-quality.md)和[发布规范](.ai/guides/obsidian/note-system.md)。
 
 P5 验收报告与正文分离。新运行对照问题、样稿和篇幅，记录未覆盖的知识。按需附上自测、可运行的实验或知识关联。试读[概念笔记](examples/learning/concept/final_note.md)、[实战笔记](examples/learning/practice/final_note.md)和[简明笔记](examples/learning/brief/final_note.md)，各目录下都有独立的 learning_review.md。
 
@@ -116,7 +150,7 @@ legacy-note-importer
 -> moc-organizer
 ```
 
-流程会先盘点旧笔记，生成迁移计划，经你确认后再分批规范化。默认不会覆盖原始文件，除非你明确要求原地 patch。
+流程会先盘点旧笔记，生成迁移计划，按审阅模式检查计划后分批规范化。默认不会覆盖原始文件，除非你明确要求原地 patch。
 
 #### 带附件的批量规范化和旧项目迁移
 
@@ -136,7 +170,7 @@ npm run study:migrate -- verify --run "编号"
 
 需要聚合知识时可以说“整合 Notes/Network 中的 MQTT 笔记。按问题列出分组、重合段落和冲突，我确认后再逐组写主笔记，实践案例用双链关联，原文保留”。
 
-- 2–5 篇可点名文件。几十篇先提案，较大目录按范围分批复用索引。`consolidate` 模式记录每组的来源映射、原文指纹、差异和用户审阅结果。`normalize` 模式保留旧的规范化流程。
+- 2–5 篇可点名文件。几十篇先提案，较大目录按范围分批复用索引。`consolidate` 模式记录每组的来源映射、原文指纹、差异和审阅方式及结果。`normalize` 模式保留旧的规范化流程。
 - 程序提供候选和结构校验。Agent 需回读原文，解决重复和版本分歧。主笔记按问题组织，原文移动、归档和覆盖分别确认。
 - 命令例子见[分组、调整与断点恢复](.ai/guides/consolidation.md)。单独运行分组命令只生成提案，不会自动写入原笔记或替用户批准。
 
@@ -150,7 +184,7 @@ batch-note-updater
 -> moc-organizer（可选）
 ```
 
-流程会先生成更新清单和批量计划，再逐篇做局部更新。它的重点是小范围 patch，而不是重写整篇笔记。
+流程会先生成更新清单和批量计划，再逐篇融合新内容，复核上下文、总结和案例。
 
 ## 跨 Agent 开发
 
@@ -199,11 +233,11 @@ batch-note-updater
 | --- | --- |
 | `npm run workflow:check -- workspace/workflow-runs/demo.workflow.md P3` | 只读复查阶段与前置产物，省略阶段时检查当前阶段 |
 | `npm run note:check -- draft.md --report quality_report.md` | 静态检查并写报告。错误阻止发布，警告留给用户判断。可用 `--json` |
-| `npm run note:publish -- draft.md --to Notes/demo.md` | 预览正文差异和附件去向。用 `--source-root`、`--vault` 指定来源和目标根目录。确认后使用审阅码，覆盖需要额外的原文码。新版学习 P6、P7 与批量 P5 外发均带 `--state`，学习 P7 另加 `--moc`，见[交付与回执](.ai/guides/obsidian/note-system.md) |
+| `npm run note:publish -- draft.md --to Notes/demo.md` | 预览正文差异和附件去向。用 `--source-root`、`--vault` 指定来源和目标根目录。原地更新带 `--baseline original.md` 核对编辑前副本。确认后使用审阅码，覆盖需要额外的原文码。新版学习 P6、P7 与批量 P5 外发均带 `--state`，学习 P7 另加 `--moc`，见[交付与回执](.ai/guides/obsidian/note-system.md) |
 | `npm run knowledge:index -- --vault Notes/Network` | 增量更新指定目录和项目成稿的本地索引 |
 | `npm run knowledge:search -- "MQTT 心跳 重连" --vault Notes/Network` | 显示匹配词、章节、行号和段落。包括正文为空的标题和小节。追加 `--include-code` 可检索围栏代码中的英文标识符。每次查询按本次授权范围刷新 |
 | `npm run knowledge:group -- --vault Notes/Network --topic MQTT` | 生成候选分组和段落证据，项目默认为 mqtt，可显式传 --project |
-| `npm run knowledge:check -- --project mqtt` | 查看下一组、来源变化、冲突记录及链接风险，--final 检查全组确认 |
+| `npm run knowledge:check -- --project mqtt` | 查看下一组、来源变化、冲突记录及链接风险。自动整合追加 `--state <状态文件>`，用 `--final` 检查全组审阅 |
 | `npm run knowledge:merge -- --project demo a.md b.md` | 将原文集中到独立草稿，并生成逐篇差异。编辑去重后加 `--draft 修订稿.md` 重新比较 |
 | `npm run research:setup` | 在项目虚拟环境安装 Trafilatura。需 Python venv、pip 和网络 |
 | `npm run research:fetch -- --url https://github.com/dyoshikawa/rulesync --focus skills` | 采集公开资料并输出 JSON。URL 与关键词可重复指定 |
@@ -211,7 +245,7 @@ batch-note-updater
 
 **使用条件**
 
-- 新版状态文件在 confirm 和 complete 时自动运行产物检查。确认后内容改变需要重新审阅。旧运行保持原版本。程序不判定用户是否真的同意。
+- 新版状态文件在 review、confirm 和 complete 时自动运行产物检查。确认后内容改变需要重新审阅。旧运行保持原版本。程序不判定用户是否真的同意。
 - Obsidian 真实预览需已注册的独立测试库和可用的 Obsidian CLI。为 `note:check` 追加 `--preview-vault 测试库路径 --screenshot 预览.png`。命令打开临时文件并截图，结束时清理未被编辑的临时文件。请人工核对截图，静态检查不涵盖所有插件、公式语义和主题差异。
 - 索引需 Python 的 SQLite FTS5，默认搜 `workspace/*/output/final_note.md`。外部目录需每次显式指定。个人安装后索引和采集缓存位于外部数据目录的 cache 下，开发模式沿用被 Git 忽略的 `.cache/`。默认工作区同样不进 Git，使用自定义目录时请自行排除私人内容。
 - 增强采集优先用 Python 3.12 和 OpenSSL 1.1.1+。`npm run research:setup` 安装到 `.venv-research-openssl`，旧环境保留。动态网页先运行 `npm run research:setup -- --dynamic`，可通过 `STUDY_CRAWL_PYTHON` 指定解释器。命令会复用现有 Crawl4AI 环境（含 Conda），找不到时在 `.venv-crawl` 安装并下载 Chromium。用 `npm run research:crawl -- --url "https://example.com"` 调用。指定 `--output-dir` 时分开保存同站页面，重复采集保留原有文件。正文延迟出现时给抓取命令追加 `--wait-for "article"`。缓存、版本、证据核验及失败处理见[采集指南](.ai/guides/research-tools.md)。
@@ -254,7 +288,7 @@ workspace/workflow-runs/import-old-notes.workflow.md
 workspace/workflow-runs/update-ai-notes.workflow.md
 ```
 
-主 Agent 通过状态脚本推进阶段。以已创建的示例文件为例，第一步只启动 P0。后两步在用户实际确认意图后执行。
+主 Agent 通过状态脚本推进阶段。以已创建的示例文件为例，第一步只启动 P0。以下展示逐步模式，后两步在用户实际确认意图后执行。自动模式将 confirm 那行换成 `npm run workflow:state -- workspace/workflow-runs/demo.workflow.md review P0 "已核对学习目标与查重结果"`。
 
 ```bash
 npm run workflow:state -- workspace/workflow-runs/demo.workflow.md start P0
@@ -262,11 +296,11 @@ npm run workflow:state -- workspace/workflow-runs/demo.workflow.md confirm P0 "�
 npm run workflow:state -- workspace/workflow-runs/demo.workflow.md complete P0
 ```
 
-带 `review_contract: 1` 的新运行会核对章节内容、批次覆盖和实际交付。章节变更需逐章重新确认，批量任务在 P2 给出 `batch_plan.json`。P6 选择外部发布或明确保留工作区成稿。
+带 `review_contract: 1` 的新运行会核对章节内容、批次覆盖和实际交付。章节变更需逐章重新核对，批量任务在 P2 给出 `batch_plan.json`。P6 选择外部发布或明确保留工作区成稿。
 
-含 `delivery_contract: 1` 的新运行会固定学习大纲，阻塞时可先逐章复核再恢复。整合时逐项核对分组或排除原因。规范化、整合和批量更新在 P2 一起确认 `delivery_plan.json`，P5 外发逐篇校验回执。学习 P7 同步目录另有独立回执。详见[验收约定](.ai/guides/note-quality.md)。
+含 `delivery_contract: 1` 的新运行会固定学习大纲，阻塞时可先逐章复核再恢复。整合时逐项核对分组或排除原因。规范化、整合和批量更新在 P2 一起确认 `delivery_plan.json`，P5 外发在授权后逐篇校验回执。学习 P7 同步目录另有独立回执。详见[验收约定](.ai/guides/note-quality.md)。
 
-客户端会按工作流规则调用这些命令。你只需要在阶段检查点确认方向、质量和输出位置。
+客户端会按工作流规则调用这些命令。自动模式将中间检查留在工作区，逐步模式逐项展示。
 
 ## 使用 prompt cache 模板（维护者，Bash）
 
@@ -374,11 +408,11 @@ Env template check passed.
 
 ## 给使用者的推荐流程
 
-1. 先用自然语言告诉当前 Agent 你的目标、已有材料、期望深度和输出位置。
-2. 等当前 Agent 生成阶段计划或状态文件后，确认第一阶段是否符合你的意图。
-3. 每个检查点只反馈方向、删改要求和质量标准，不需要手动维护中间文件。
-4. 最终发布前确认保存到项目 `output/` 还是 Obsidian vault。
-5. 发布后如需要索引，提供 MOC 文件路径，让当前 Agent 只追加索引，不复制正文。
+1. 在[日常使用入口](#日常使用入口)复制一行，或用自然语言说明任务。
+2. 开头给出目标、范围和执行模式，缺失的关键条件一次补齐。
+3. 自动模式直接阅读成稿，逐步模式可在每个检查点提出调整。
+4. 未指定位置时保留工作区稿，外发前审阅目标和差异。
+5. 需要同步索引时，开头就给出 MOC 路径，便于集中审阅。
 
 ## 排错
 

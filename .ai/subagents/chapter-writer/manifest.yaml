@@ -3,7 +3,7 @@ kind: Subagent
 metadata:
   name: chapter-writer
   version: 2.1.0
-  description: "Write one confirmed learning-note chapter at a time."
+  description: "Write one learning-note chapter at a time."
 spec:
   entrypoint: ../chapter-writer.md
   capabilities:

@@ -2,6 +2,8 @@
 
 ## 已完成
 
+[AI-13](tasks.md) 增加九个[日常使用入口](../../README.md#日常使用入口)，新任务默认自动完成工作区草稿，实际写入集中审阅。逐步模式和旧运行保留原确认流程。单篇整理可重编全文，更新融合上下文，写回前比对原件、保留备份。见[模拟案例复核](../../examples/learning/editing/update_report.md)。
+
 [AI-12](tasks.md) 修复 4 个 P0 和 6 个 P1。新运行按[交付约定](../../.ai/guides/note-quality.md)复核大纲、整合范围、批量交付和 MOC 回执。初始化保留绑定路径，迁移独立核验附件，采集保留重名文件，检索支持无正文的标题和可选代码标识符。
 
 [AI-11](tasks.md) 已修复 3 个 P0 和 5 个 P1。新运行核对发布回执、已确认章节和批量任务覆盖。迁移与发布共用引用解析并保留原文件，显式处理同名异文。初始化保留原迁移记录和个人技能，迁移前检查目录名称冲突。旧运行兼容边界见[验收约定](../../.ai/guides/note-quality.md)。
@@ -27,6 +29,8 @@ AI-03 为仍调用旧 Stop 路径的 Codex 会话保留了兼容入口。新旧�
 AI-10 的客户端实测等待独立测试库注册。Windows 和 Linux 的实际结果待各自运行器给出。接手前请核实当前分支、暂存区和未跟踪文件。
 
 ## 验证记录
+
+- AI-13 在 macOS 通过 `npm run workflow:routing --` 及 `--check`、`npm run ai:preview`、`npm run ai:sync`、`npm run ai:check`、`npm test`（68 项 Node.js、35 项 Python 和维护脚本）及 `git diff --check`。核对双端入口、偏好优先级、自动与人工记录、阻塞恢复、发布授权失效、备份和整合分组。运行 `npm run note:check -- examples/learning/editing/updated_note.md` 无错误或警告。无开发阻塞。使用模拟稿做前后对读，未使用私人笔记、真实模型会话或正式库。后续可在 AI-10 独立库验收阅读视图并抽查自然语言路由。
 
 - AI-12 在 macOS 工作区和干净副本通过 `npm test`。每套包含 61 项 Node.js、35 项 Python 测试及维护脚本。分别使用 Node.js 26.15.1 搭配 Python 3.12.13、Node.js 24.24.0 搭配 Python 3.9.6。
 - 双端配置、17 个 Manifest、7 份共享记忆、路由及版本检查通过。隔离副本通过 `npm run test:distribution` 和 `bash tests/distribution.sh`，本机 `npm run research:test` 静态及动态网页通过。`npm run obsidian:test` 六份合成样本静态通过，独立测试库未注册，真实渲染和截图仍待 AI-10 验证。
