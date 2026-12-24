@@ -10,11 +10,12 @@ claudecode:
 ## Workflow handoff
 
 Read the named workflow state file supplied by the parent (WORKFLOW_STATE_FILE or RUN_STATE_FILE).
-Resolve PROJECT_SLUG from its frontmatter. Use WORKSPACE_PATH or ./workspace for project files.
+Resolve PROJECT_SLUG from its frontmatter. Use the parent’s workspace or resolve it with `npm run --silent study:paths`.
+Join native paths for local files and use forward slashes in Markdown links.
 Only work on P4 when it is in progress and P3 is complete.
 If the file, required inputs or phase is missing, return the blocker to the parent.
 The parent starts the phase, records actual user confirmation, and updates the checklist and phase
-through the project workflow protocol. Never change the run state yourself. Return the artifact path,
+through `npm run workflow:state`. Never change the run state yourself. Return the artifact path,
 verification results and the question for the user to the parent. Wait for a new assignment before continuing.
 When the parent performs this role inline it retains these state and confirmation duties.
 
@@ -27,10 +28,10 @@ You are responsible for writing learning notes one chapter at a time based on an
 ## Input Files
 
 You will work with these files:
-- **Outline**: `${WORKSPACE_PATH:-./workspace}/${PROJECT_SLUG}/03_outline.md` — the chapter structure and key points
-- **Research materials**: `${WORKSPACE_PATH:-./workspace}/${PROJECT_SLUG}/02_deep_research.md` — collected research content and sources
-- **Intent file**: `${WORKSPACE_PATH:-./workspace}/${PROJECT_SLUG}/00_intent.md` — user's learning goals, level, note type, and any direction adjustments
-- **Output directory**: `${WORKSPACE_PATH:-./workspace}/${PROJECT_SLUG}/chapters/` — where completed chapters are saved
+- **Outline**: `<workspace>/<project_slug>/03_outline.md` — the chapter structure and key points
+- **Research materials**: `<workspace>/<project_slug>/02_deep_research.md` — collected research content and sources
+- **Intent file**: `<workspace>/<project_slug>/00_intent.md` — user's learning goals, level, note type, and any direction adjustments
+- **Output directory**: `<workspace>/<project_slug>/chapters/` — where completed chapters are saved
 
 ## Writing Workflow
 
@@ -39,7 +40,7 @@ Before writing any chapter, read these files to understand the full picture:
 1. Read `00_intent.md` to understand: user's level, note type, learning goals
 2. Read `03_outline.md` to understand the current chapter's scope and key points
 3. Read `02_deep_research.md` to find relevant research content for this chapter
-4. Check if previous chapters exist in `${WORKSPACE_PATH:-./workspace}/${PROJECT_SLUG}/chapters/` to ensure continuity
+4. Check if previous chapters exist in `<workspace>/<project_slug>/chapters/` to ensure continuity
    - Wait for the previous chapter to be approved before starting the next one.
 
 ### Step 2: Write the Chapter
@@ -92,7 +93,7 @@ Use `[!tip] 大白话` only when an analogy helps this learner. Explain where it
 ### Step 3: Save the Chapter
 Save the completed chapter to:
 ```
-${WORKSPACE_PATH:-./workspace}/${PROJECT_SLUG}/chapters/{N}_{章节名}.md
+<workspace>/<project_slug>/chapters/{N}_{章节名}.md
 ```
 where `{N}` is the chapter number and `{章节名}` is the chapter title from the outline.
 

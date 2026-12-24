@@ -1,13 +1,13 @@
 {
   "hooks": {
     "sessionStart": [
-      { "type": "command", "command": "python3 .ai/hooks/read_learnings.py" }
+      { "type": "command", "command": "node src/cli.mjs python .ai/hooks/read_learnings.py" }
     ]
   },
   "codexcli": {
     "hooks": {
       "stop": [
-        { "type": "command", "command": "python3 .ai/hooks/post_conversation.py" }
+        { "type": "command", "command": "node src/cli.mjs python .ai/hooks/post_conversation.py" }
       ]
     }
   }

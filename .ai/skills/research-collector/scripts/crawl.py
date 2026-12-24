@@ -14,7 +14,7 @@
   2  参数错误 / 环境问题
 
 注意:
-  - 依赖 crawl4ai conda env（见同目录 setup.sh 一键安装）
+  - 依赖 Crawl4AI 环境（npm run research:setup -- --dynamic）
   - 默认总是重抓并刷新本地缓存（WRITE_ONLY，产出干净 fit_markdown）；
     加 --cache 才复用本地缓存。crawl4ai 0.9.x 缓存只保存 raw_markdown
     （fit_markdown 不落缓存），缓存命中的输出可能含少量导航噪声。
@@ -35,7 +35,7 @@ try:
 except ImportError:
     # 环境未就绪时给出明确指引并以 exit 2 退出（对应 docstring「环境问题」）
     print(
-        "错误: 未安装 crawl4ai。请先运行同目录 setup.sh 安装环境，再重试。",
+        "错误: 未安装 crawl4ai。请先运行 npm run research:setup -- --dynamic 安装环境，再重试。",
         file=sys.stderr,
     )
     sys.exit(2)
@@ -265,7 +265,7 @@ def _check_crawl4ai_version() -> None:
         if major != "0":
             print(
                 f"警告: crawl4ai {version} 主版本与兼容层(0.x)不符，API 可能不兼容。"
-                "setup.sh 已范围锁定 crawl4ai>=0.9,<1，请重跑安装。",
+                "请核对采集环境中的 Crawl4AI 0.9.x。",
                 file=sys.stderr,
             )
     except Exception:  # noqa: BLE001 - 元数据缺失时静默跳过

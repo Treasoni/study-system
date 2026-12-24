@@ -4,6 +4,7 @@ import { mkdirSync, readdirSync, mkdtempSync, writeFileSync, readFileSync, rmSyn
 import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
+import { preview as render } from '../src/quality/preview.mjs'
 import { validate } from '../src/quality/markdown.mjs'
 
 test('valid Obsidian Markdown respects escaped pipes, inline code and diagrams',async()=>{
@@ -53,7 +54,7 @@ test('publication is preview-only until confirmed and refuses changed drafts or 
   assert.equal(readFileSync(target,'utf8'),'# three')
 })
 
-test('preview with a simulated CLI cleans the scratch file even when opening fails',t=>{
+test('preview with a simulated CLI cleans the scratch file even when opening fails',async t=>{
   const root = mkdtempSync(join(tmpdir(),'test vault '))
   t.after(()=>rmSync(root,{recursive:true,force:true}))
   const vault = join(root,'scratch')
@@ -61,26 +62,40 @@ test('preview with a simulated CLI cleans the scratch file even when opening fai
   const draft=join(root,'draft.md')
   const shot=join(root,'view.png')
   writeFileSync(draft,'# Demo')
-  const invoke=()=>spawnSync(process.execPath,['src/quality/check.mjs',draft,'--json',
-    '--preview-vault',vault,'--screenshot',shot],{encoding:'utf8',env:{...process.env,PATH:root+':'+process.env.PATH}})
-  const fake=join(root,'obsidian')
-  writeFileSync(fake,`#!/bin/sh
-cd "$(dirname "$0")/scratch" || exit 1
-case "$2" in
-  vault) pwd ;;
-  open) test ! -f ../fail || exit 1 ;;
-  file) printf 'path %s\\n' study-preview-*.md ;;
-  dev:dom) echo 1 ;;
-  dev:screenshot) printf '\\211PNG\\r\\n\\032\\n' > "\${3#path=}" ;;
-esac
-`,{mode:0o755})
-  writeFileSync(join(root,'fail'),'test')
-  assert.match(JSON.parse(invoke().stdout).rendering,/未完成真实渲染验证/)
+  let fail=true
+  const invoke=()=>render('# Demo',vault,shot,(selected,command,param)=>{
+    assert.equal(selected,'vault=scratch')
+    if(command==='vault') return vault
+    if(command==='open' && fail) throw Error('打开失败')
+    if(command==='file') return 'path '+readdirSync(vault).find(f=>f.startsWith('study-preview-'))
+    if(command==='dev:dom') return '1'
+    if(command==='dev:screenshot') writeFileSync(param.slice(5),Buffer.from('89504e470d0a1a0a','hex'))
+    return ''
+  })
+  assert.match(await invoke(),/未完成真实渲染验证/)
   assert.deepEqual(readdirSync(vault),['.obsidian'])
-  rmSync(join(root,'fail'))
-  assert.match(JSON.parse(invoke().stdout).rendering,/已打开阅读视图/)
+  fail=false
+  assert.match(await invoke(),/已打开阅读视图/)
   assert.deepEqual(readdirSync(vault),['.obsidian'])
   assert.ok(existsSync(shot))
+})
+
+test('a user edit during simulated preview survives temporary-file cleanup',async t=>{
+  const vault=mkdtempSync(join(tmpdir(),'独立测试库 '))
+  t.after(()=>rmSync(vault,{recursive:true,force:true}))
+  mkdirSync(join(vault,'.obsidian'))
+  let note
+  const report=await render('# 样本',vault,join(vault,'shot.png'),(_,command,param)=>{
+    if(command==='vault') return vault
+    if(command==='open'){
+      note=join(vault,param.slice(5))
+      writeFileSync(note,'手动修改')
+      throw Error('中断')
+    }
+    throw Error('意外的命令')
+  })
+  assert.match(report,/未完成真实渲染验证/)
+  assert.equal(readFileSync(note,'utf8'),'手动修改')
 })
 
 test('cross-directory publication plans local files and never silently publishes another note',t=>{
@@ -160,7 +175,7 @@ test('an interrupted publication only cleans up its own newly created attachment
   const args=[draft,'--to',target,'--source-root',root,'--vault',vault]
   const preview=spawnSync(process.execPath,['src/publishing/publish.mjs',...args],{encoding:'utf8'})
   assert.equal(preview.status,0,preview.stderr)
-  assert.match(preview.stdout,/分类\/assets\/one\.png/)
+  assert.match(preview.stdout.replaceAll('\\','/'),/分类\/assets\/one\.png/)
   assert.match(preview.stdout,/复用附件/)
   args.push('--confirm',preview.stdout.match(/--confirm (\w+)/)[1],'--replace',preview.stdout.match(/--replace (\w+)/)[1])
   const injection = "import fs from 'node:fs';fs.renameSync=()=>{throw Error('模拟写入失败')}"

@@ -1,3 +1,4 @@
+import { python } from '../runtime.mjs'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync, realpathSync, lstatSync } from 'node:fs'
@@ -84,7 +85,7 @@ async function check(state, phase, action) {
   const learning = flow === 'learning-note-flow'
   const free = learning && meta.mode === 'freeform'
   if (learning) requireValue(free || meta.mode === 'outline', '无效的写作模式')
-  const statuses = [...text.matchAll(/^> \[(P\d+)\] (.+)$/gm)]
+  const statuses = [...text.replace(/\r\n/g,'\n').matchAll(/^> \[(P\d+)\] (.+)$/gm)]
   requireValue(statuses.length === spec.length && statuses.every((m, i) => m[1] === 'P' + i),
     '阶段标记缺失、重复或顺序错误')
   let titles, approvalHash
@@ -131,7 +132,7 @@ async function check(state, phase, action) {
         if (i===end && action==='confirm') approvalHash = planHash
       }
       if (consolidating && i===3) {
-        const result = spawnSync('python3',['-B', join(import.meta.dirname,'../knowledge/consolidate.py'),
+        const result = spawnSync(python(),['-B', join(import.meta.dirname,'../knowledge/consolidate.py'),
           'check','--workspace',workspace,'--project',slug,'--final'], { encoding:'utf8',maxBuffer:16*1024*1024 })
         requireValue(result.status===0, result.stderr || result.stdout || '知识整合检查失败')
         for (const group of JSON.parse(result.stdout).groups) {
@@ -148,7 +149,7 @@ async function check(state, phase, action) {
         const drafts = [...content.matchAll(/^- 草稿[：:] *(.+\.md)\s*$/gm)].map(m => m[1].trim())
         requireValue(drafts.length || content.includes('无待处理笔记'), file+' 需列出草稿路径或说明无待处理笔记')
         for (const path of drafts) {
-          requireValue(!path.split('/').includes('..') && (batch ? /^updates\/[^/]+\/updated_note\.md$/ : /^normalized\/.+\.md$/).test(path), '草稿目录不匹配')
+          requireValue(!path.includes('\\') && !path.split('/').includes('..') && (batch ? /^updates\/[^/]+\/updated_note\.md$/ : /^normalized\/.+\.md$/).test(path), '草稿目录不匹配')
           await quality(path, read(path))
           if (batch) read(dirname(path)+'/update_report.md')
         }

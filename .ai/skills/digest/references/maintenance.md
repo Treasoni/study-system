@@ -1,6 +1,6 @@
 # 经验库维护
 
-先从仓库根目录执行 `LEARNINGS_DIR="$(python3 -B src/study_paths.py learnings)"`，后续使用返回的个人目录。已初始化的用户禁止改写仓库中的经验模板。
+先从仓库根目录执行 `npm run --silent study:paths -- learnings`，后续使用返回的个人目录。已初始化的用户禁止改写仓库中的经验模板。
 
 ## Step 1: 审计经验库
 
@@ -13,7 +13,7 @@
 从仓库根目录运行只读审计，默认检查 `.ai/skills`、`.ai/rules/00-project.md` 和 `.ai/hooks`。可通过 `--skills-dir`、`--rules-file` 和 `--hooks-path` 指定其他位置。`--active-only` 排除归档，`--json` 输出机器可读报告。
 
 ```bash
-python3 .ai/skills/digest/scripts/audit_learnings.py --root .
+node src/cli.mjs python .ai/skills/digest/scripts/audit_learnings.py --root .
 ```
 
 ## Step 2: 选择修复目标
@@ -53,7 +53,7 @@ python3 .ai/skills/digest/scripts/audit_learnings.py --root .
 1. skill 元数据存在：
 
 ```bash
-python3 -c 'from pathlib import Path; p=Path(".ai/skills/<skill>/SKILL.md"); t=p.read_text(encoding="utf-8"); assert t.startswith("---\n") and "\n---" in t[4:]; assert "name:" in t and "description:" in t; print("skill metadata ok")'
+npm run ai:check
 ```
 
 2. 每条待归档记录都能对应到新的步骤、模板或校验逻辑。

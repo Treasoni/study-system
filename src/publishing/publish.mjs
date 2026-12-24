@@ -1,9 +1,9 @@
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { validate } from '../quality/markdown.mjs'
-import { absolute, child, digest, ensure, identity, sha, stat } from '../migration/storage.mjs'
+import { absolute, child, digest, ensure, identity, portableName, requireLinks, sha, stat } from '../migration/storage.mjs'
 import { planReferences } from './references.mjs'
 
 function previewDiff(file,body) {
@@ -21,6 +21,7 @@ function verifyInputs(plan,draft,text,target,original) {
 
 function publish(plan,draft,text,target,original) {
   const folder=dirname(target)
+  if (!original || plan.assets.some(a=>a.copy)) requireLinks(folder)
   const temp=fs.mkdtempSync(join(folder,'.study-publish-'))
   const created=[]
   let newDir
@@ -72,6 +73,7 @@ try {
     '用法：npm run note:publish -- <草稿.md> --to <目标.md> [--source-root <来源目录>] [--vault <库根目录>] [--confirm 审阅码] [--replace 原文码]')
   const draft=absolute(positionals[0]), target=absolute(values.to)
   ensure(draft!==target && stat(draft)?.isFile() && stat(dirname(target))?.isDirectory(),'草稿与目标须不同，目标父目录须存在')
+  ensure(portableName(basename(target)),'目标文件名不兼容，请调整名称')
   const original = stat(target) ? digest(target) : undefined
   const text=fs.readFileSync(draft,'utf8')
   const plan=planReferences(text,draft,target,values)

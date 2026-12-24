@@ -77,6 +77,21 @@ class ConsolidationTests(unittest.TestCase):
         self.assertEqual(self.call(*scan,"--refresh")["stats"]["changed"],1)
         self.assertTrue(draft.is_file())
 
+    def test_crlf_draft_and_diff_keep_the_original_bytes(self):
+        self.notes()
+        note = self.vault/"0心跳.md"
+        original = b"---\r\ntitle: MQTT\r\n---\r\n" + note.read_text().replace("\n","\r\n").encode()
+        note.write_bytes(original)
+        result = self.call("group","--vault",self.vault,"--topic","MQTT")
+        key = result["groups"][0]["id"]
+        self.call("group","--project","mqtt","--prepare",key)
+        review = self.folder/key
+        self.assertNotIn(b"\r",(review/"merge_draft.md").read_bytes())
+        self.assertNotIn(b"title: MQTT",(review/"merge_draft.md").read_bytes())
+        message = self.call("check","--project","mqtt","--group",key,fail=True)
+        self.assertNotIn("差异已过期",message)
+        self.assertEqual(note.read_bytes(),original)
+
     def test_scoped_and_incremental_collections(self):
         for n in (30,300,510):
             with self.subTest(n=n):

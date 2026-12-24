@@ -3,7 +3,7 @@ import { basename, extname, join, posix } from 'node:path'
 import { rewriteReferences } from '../markdown/references.mjs'
 import { stateInfo, upgradeTodo } from './legacy.mjs'
 import { validate } from '../quality/markdown.mjs'
-import { absolute, child, digest, ensure, key, sha, stat } from './storage.mjs'
+import { absolute, child, digest, ensure, key, portableName, sha, stat } from './storage.mjs'
 import { indexLinks, moc, normalize, properties } from './notes.mjs'
 
 const legacyRoots = /^(?:workspace|\.learnings|learnings|notes|vault|output|assets|attachments|todo\.md)$/i
@@ -127,7 +127,8 @@ export function inventory(source, type='auto', includeNotes=[]) {
 
 function safe(name) {
   const s = name.replace(/[\\/:*?"<>|#^[\]]/g,'-').replace(/\s+/g,' ').replace(/^[. ]+|[. ]+$/g,'')
-  return Array.from(s).slice(0,60).join('') || '未命名'
+  const candidate=Array.from(s).slice(0,60).join('').replace(/[. ]+$/g,'') || '未命名'
+  return portableName(candidate) ? candidate : '_'+candidate
 }
 function destination(item,layout) {
   const {from,kind} = item
@@ -166,6 +167,7 @@ export async function buildPlan(scan, options) {
       to = base+' ('+n+')'+ext
       if (n===2) item.risks.push('自动消歧同名文件')
     }
+    ensure(to.split('/').every(portableName),'目标含跨平台不可用的名称，请改用标准布局或调整映射 '+to)
     used.add(key(to))
     items.push({...item,to,outputHash:item.hash})
   }
@@ -207,7 +209,7 @@ export async function buildPlan(scan, options) {
     if (custom) {
       const dest = mapping[file.from]
       ensure(['asset','note'].includes(item.kind) && typeof dest==='string' &&
-        dest.split('/').every(p=>p && !p.startsWith('.') && !/[\\\x00-\x1f:*?"<>|#^[\]]/.test(p)) &&
+        dest.split('/').every(p=>portableName(p) && !p.startsWith('.') && !/[\\\x00-\x1f:*?"<>|#^[\]]/.test(p)) &&
         key(extname(dest))===key(extname(file.from)), '映射路径或扩展名无效 '+file.from)
       to = 'vault/'+dest
     }

@@ -2,7 +2,7 @@
 
 ## 个人安装
 
-从可信的稳定仓库克隆，保留 main 跟踪 origin/main。在仓库根目录运行 `npm run study:init`。安装要求见 [README](../README.md)，可选采集环境另行安装。初始化不会打开任何 Obsidian 库。
+从可信的稳定仓库克隆，保留 main 跟踪 origin/main。在仓库根目录运行 `npm run study:doctor`，解决 FAIL 项后执行 `npm run study:init`。Windows 使用 PowerShell，macOS 和 Linux 使用终端。安装要求见 [README](../README.md)，可选采集环境另行安装。初始化不会打开任何 Obsidian 库。
 
 无配置时会在工具目录旁新建 study-data，并创建 Git 忽略的 study.local.json。首次初始化复制原有默认 workspace 中的文件，原件保留。指定过 WORKSPACE_PATH 时继续用该路径，不自动复制。若新目录已有不同版本，检查两份内容后另选空目录。个人经验目录为空时用仓库 .learnings 的内容初始化。不要在共享电脑上复用别人的数据目录。
 
@@ -42,11 +42,32 @@ npm run study:update
 
 若工作区有改动，先保存自己的开发工作，检查手改的生成文件和个人扩展。若预检安装失败，原检出不切换。快进后的本机安装失败，可检查环境后重试 `npm run ai:setup`。需要恢复时，在另一目录克隆可信仓库并检出备份 upgrade.json 的 previous 提交，保留当前数据和备份，先用独立副本核对运行。禁止强制重置或用旧备份覆盖新笔记。重新打开客户端后按运行文件恢复。
 
+## 维护者如何升级 Rulesync
+
+`package.json` 固定 Rulesync 的精确版本，`package-lock.json` 固定依赖树。安装使用 `npm ci`，启动器从本地包声明的 `bin.rulesync` 读取入口，版本不符时拒绝生成。`rulesync.jsonc` 的 `latest` 仅用于编辑器配置提示，遵循上游严格诊断要求。普通使用者按上面的 `study:update` 获取已验证的组合，无需单独更新全局工具。
+
+1. 查看 [Rulesync 发布说明](https://github.com/dyoshikawa/rulesync/releases)，检查 Node.js 版本、CLI 参数、目标名称、生成目录和清理策略。用干净的独立开发分支试升级。用确切版本号代替下方的 X.Y.Z。
+2. 安装候选依赖并先预览。`ai:setup` 会立即生成，首次比较前请先用以下命令。
+
+```sh
+npm install --save-dev --save-exact --ignore-scripts rulesync@X.Y.Z
+npm run ai:preview
+```
+
+3. 确认差异后运行 `npm run ai:sync`、`npm run ai:check`、`npm test`。再生成一次，核对 Git 差异和 `tests/rulesync.test.mjs` 的结果。重点复核两个入口、九个技能、三个原生角色、Hook 触发次数、MCP 和私人扩展保留。提交候选后在隔离副本验证 `test:distribution`，等待三平台 CI。
+4. 若不兼容，保持原发布版，用旧版依赖清单和锁文件在干净副本执行 `npm run ai:setup`，保留原副本差异供排查。不要手改 node_modules 或生成目录来修复上游行为。
+
+学习流程放在 `.ai/` 和 `src/`。客户端差异优先用 Rulesync 已支持的配置字段，额外的校验和适配放在项目命令入口。遇到通用缺陷，先用不含任何真实笔记的最小样例编写失败测试，再按[上游贡献说明](https://github.com/dyoshikawa/rulesync#contributing)反馈。确有阻塞时再维护最小补丁或 Fork，记录基线版本、固定提交、许可声明、测试和移除条件。待上游发布修复后切回官方包并重跑相同测试。
+
 ## 维护者发布清单
 
-1. 在开发分支更新 package.json、锁文件和 CHANGELOG.md。修复提升修订号，兼容新能力提升次版本，不兼容变更提升主版本并写明迁移方法。仓库保持 private npm 包设置，使用 Git 分发。
-2. 在干净副本运行 `npm run ai:setup`、`npm test`、`bash tests/distribution.sh`。最后一项针对当前提交的归档在隔离仓库模拟安装和升级，不使用私人数据。
-3. 运行 `npm run study:release -- --tag v1.0.0` 核对待发布版本。公开前追加 `--public`，并执行 `.ai/scripts/audit-secrets.sh --history`，人工审阅所有分支、标签、个人目录和第三方材料。检查命令不会上传内容。
-4. 旧仓库已跟踪 .workbuddy/memory。现在的导出规则排除该目录，但 Git 克隆仍包含历史记录。首次公开建议从审查过的归档建立独立干净的发布仓库，后续版本沿用发布仓库历史。不要直接公开含个人记忆的旧仓库。
-5. 确认授权后再选择许可证。[MIT](https://opensource.org/license/mit) 的文本简短，要求保留许可和版权声明。[Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) 有明确的专利许可、修改标记和通知条款。项目未替维护者选择许可证。
-6. 由维护者决定合入 main 的时机。仅在验证通过后为目标提交创建稳定标签，按[版本记录](../CHANGELOG.md)发布 GitHub Release。更新器按标签取版本，推送标签前应完成检查。CI 只验证，不合并、不发版。
+1. 本项目采用 [MIT](../LICENSE)，仓库保持 `private: true`。更新 package.json、锁文件和 [CHANGELOG](../CHANGELOG.md)，校对[第三方条款](../THIRD_PARTY.md)。在干净开发副本执行 `npm run ai:setup`、`npm test`、`npm run study:release`、`npm run test:distribution`。最后一项在本地隔离仓库试装、重复初始化、模拟带标签升级及恢复运行。
+2. 选择通过审查的已提交版本并导出到仓库外空目录。默认引用为 HEAD，允许指定标签或提交号。命令只读取相应 Git 对象，工作区和暂存区改动不会进入快照。`--silent` 可让标准输出仅含 JSON。
+
+```sh
+npm run --silent study:export -- --ref HEAD --output "../study-system-release"
+```
+
+3. 检查输出的路径清单、逐文件 SHA-256、执行权限、总摘要和检查结果。导出限于允许的源码、文档、示例和测试目录。个人工作区、客户端生成副本、缓存、历史方案与 Git 目录排除，经验及交接记录用公开模板替换。检查清单不能识别源码中所有私人文字，仍需人工核对公开内容、链接、授权和提交署名。
+4. 私人开发历史曾包含 WorkBuddy 记录和作者邮箱。删除文件不会改变历史，开发仓库的 `--public` 检查会继续阻止公开。首次发布仅用核对过的快照建立独立 main 历史，采用适合公开的作者身份及 noreply 邮箱。后续先导出到新空目录，对比并同步到公开仓库的工作树，保留其 .git 及原有历史，审查删除项。切勿将开发仓库分支或标签复制到公开仓库。
+5. 在独立发布仓库提交候选后重新执行安装、回归及本地升级验证。在 Linux 上另跑 `bash tests/distribution.sh` 和 `.ai/scripts/audit-secrets.sh --history`。用 `npm run study:release -- --public --tag v1.0.0` 核对拟发布的实际版本号。检查全部分支、标签和三平台 CI，按 README 单独验证 Obsidian 截图。只有维护者明确批准后才创建标签和 GitHub Release。CI 只做校验。

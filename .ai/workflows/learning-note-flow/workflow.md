@@ -126,7 +126,7 @@ ${WORKSPACE_PATH:-./workspace}/${PROJECT_SLUG}/
 
 ## 状态流转
 
-状态通过 `[PN]` 阶段标记和 YAML frontmatter 共同记录。每次阶段切换都调用 `.ai/scripts/todo-state.sh`，避免各 skill 手写 `sed` 导致状态漂移：
+状态通过 `[PN]` 阶段标记和 YAML frontmatter 共同记录。每次阶段切换都调用 `npm run workflow:state --`，避免各 skill 手写 `sed` 导致状态漂移：
 
 ```
 [PN] ⬜ 未开始  →  [PN] 🔲 进行中  →  [PN] ✅ 已完成
@@ -135,12 +135,12 @@ ${WORKSPACE_PATH:-./workspace}/${PROJECT_SLUG}/
 
 每个阶段的状态行由唯一的 `[P0]`～`[P7]` 前缀标识。状态脚本会同时更新阶段行、`current_phase`、`current_status`、`last_updated`、`blocked_reason` 和确认记录。阶段只有在用户确认后才能完成；跳过阶段必须先启动并记录原因：
 ```bash
-.ai/scripts/todo-state.sh "$RUN_STATE_FILE" start P2
-.ai/scripts/todo-state.sh "$RUN_STATE_FILE" mode P2 freeform "用户选择随性模式"
-.ai/scripts/todo-state.sh "$RUN_STATE_FILE" confirm P2 "用户确认资料、查重、样稿与随性模式"
-.ai/scripts/todo-state.sh "$RUN_STATE_FILE" complete P2
-.ai/scripts/todo-state.sh "$RUN_STATE_FILE" start P3
-.ai/scripts/todo-state.sh "$RUN_STATE_FILE" skip P3 "随性模式不生成大纲"
+npm run workflow:state -- "<状态文件>" start P2
+npm run workflow:state -- "<状态文件>" mode P2 freeform "用户选择随性模式"
+npm run workflow:state -- "<状态文件>" confirm P2 "用户确认资料、查重、样稿与随性模式"
+npm run workflow:state -- "<状态文件>" complete P2
+npm run workflow:state -- "<状态文件>" start P3
+npm run workflow:state -- "<状态文件>" skip P3 "随性模式不生成大纲"
 ```
 
 ## 执行模式
@@ -163,16 +163,16 @@ ${WORKSPACE_PATH:-./workspace}/${PROJECT_SLUG}/
 1. 用户在阶段 2 进行中选择"跳过，直接出笔记"。
 2. 调用状态脚本将运行模式持久化为 `freeform`，再确认并完成阶段 2：
    ```bash
-   .ai/scripts/todo-state.sh "$RUN_STATE_FILE" mode P2 freeform "用户选择随性模式"
-   .ai/scripts/todo-state.sh "$RUN_STATE_FILE" confirm P2 "用户确认资料、查重、样稿与直接组装"
-   .ai/scripts/todo-state.sh "$RUN_STATE_FILE" complete P2
+   npm run workflow:state -- "<状态文件>" mode P2 freeform "用户选择随性模式"
+   npm run workflow:state -- "<状态文件>" confirm P2 "用户确认资料、查重、样稿与直接组装"
+   npm run workflow:state -- "<状态文件>" complete P2
    ```
 3. 依次启动并跳过阶段 3 和阶段 4；脚本会把选择写入方向调整记录和跳过记录：
    ```bash
-   .ai/scripts/todo-state.sh "$RUN_STATE_FILE" start P3
-   .ai/scripts/todo-state.sh "$RUN_STATE_FILE" skip P3 "随性模式不生成大纲"
-   .ai/scripts/todo-state.sh "$RUN_STATE_FILE" start P4
-   .ai/scripts/todo-state.sh "$RUN_STATE_FILE" skip P4 "随性模式不逐章写作"
+   npm run workflow:state -- "<状态文件>" start P3
+   npm run workflow:state -- "<状态文件>" skip P3 "随性模式不生成大纲"
+   npm run workflow:state -- "<状态文件>" start P4
+   npm run workflow:state -- "<状态文件>" skip P4 "随性模式不逐章写作"
    ```
 4. 直接跳入阶段 5（使用自由组装模式 C：保持零散片段）。
 

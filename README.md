@@ -15,15 +15,20 @@ Study System 面向学习笔记生产。你可以在 Codex 中收集资料，在
 
 ### 1. 安装项目配置
 
-使用 Node.js 22.22.2+（22.x）、24.15.0+（24.x）或 26+，以及 npm、Python 3.9+、Git、Bash、Perl 和 ripgrep。CI 使用 Node.js 24.15.0 和 Python 3.11。
+Windows PowerShell、macOS 和 Linux 终端使用相同的命令。安装 Git、带 npm 的 Node.js 和含 SQLite FTS5 的 Python 3.9+。推荐 Node.js 24.15+（24.x）和 Python 3.12。也支持 Node.js 22.22.2+（22.x）或 26+。日常使用无需 WSL、Bash、Perl 或 ripgrep。若 PowerShell 限制执行 npm.ps1，可将 `npm` 换成 `npm.cmd`。
+
+先将下方仓库地址替换为可信发布仓库的实际地址。
 
 ```bash
 git clone <your-repo-url> study-system
 cd study-system
+npm run study:doctor
 npm run study:init
 ```
 
-个人使用请选择可信来源的独立 Git 克隆。`study:init` 检查运行环境和 SQLite FTS5，调用 `ai:setup` 安装锁定依赖并生成、校验客户端资源，数据默认放在仓库同级的 `study-data/`。另选目录可用 `npm run study:init -- --data-dir "../my-data"`。同一台机器的不同使用者应选择各自的目录。可重复运行，已有个人数据不覆盖。
+运行 `npm run --silent study:doctor -- --json` 可查看各项检查。首次安装前缺少 Rulesync 由初始化补齐。Obsidian、Crawl4AI 和增强采集用的 OpenSSL 可选。多套 Python 并存时优先探测 3.12，也可用 `STUDY_PYTHON` 指定可执行文件路径。请为工作区、迁移和发布选择支持文件锁和硬链接的可写本地磁盘。
+
+`study:init` 检查运行环境和 SQLite FTS5，调用 `ai:setup` 安装锁定依赖并生成、校验客户端资源，数据默认放在仓库同级的 `study-data/`。另选目录可用 `npm run study:init -- --data-dir "../my-data"`。同一台机器的不同使用者应选择各自的目录。可重复运行，已有个人数据不覆盖。
 
 ```text
 Learning/
@@ -34,7 +39,7 @@ Learning/
 
 `npm run --silent study:paths` 显示实际路径与偏好。个人配置和例子见[安装与升级](docs/distribution.md)。使用稳定版的用户可先 `npm run study:update -- --preview` 查看变更，随后 `npm run study:update` 升级。重新加载 Codex 或 Claude Code。
 
-开发与 CI 可只运行 `npm run ai:setup`。未初始化个人配置时默认工作区是 `./workspace`。本文中的 `workspace/` 指实际工作区。需要更改时，在启动客户端前设置 WORKSPACE_PATH。可用 `cp .env.example .env` 保存本地设置，按需参考 `.env.optional.example`。这些文件不会自动加载，请通过实际启动环境传入变量。不要提交 .env。
+开发与 CI 可只运行 `npm run ai:setup`。未初始化个人配置时默认工作区是 `./workspace`。本文中的 `workspace/` 指实际工作区。需要更改时，在启动客户端前设置 WORKSPACE_PATH。可将 `.env.example` 复制为 `.env` 保存本地设置，按需参考 `.env.optional.example`。这些文件不会自动加载，请通过实际启动环境传入变量。不要提交 .env。
 
 ### 2. 使用 Codex 或 Claude Code
 
@@ -171,7 +176,7 @@ batch-note-updater
 | 导入旧笔记、批量或单篇更新 | `legacy-note-importer`、`batch-note-updater`、`note-updater` |
 | 美化发布、维护目录、经验复盘及修复 | `note-beautifier`、`moc-organizer`、`digest` |
 
-首次从 17 个技能的版本升级时，旧的 `note-starter` 和 `maintain-learnings` 分别改用 `research-planner` 和 `digest`。工具盘点按[研究工具指南](.ai/guides/research-tools.md)执行。复盘时可运行 `python3 .ai/skills/digest/scripts/audit_learnings.py --json` 查看问题聚类。
+首次从 17 个技能的版本升级时，旧的 `note-starter` 和 `maintain-learnings` 分别改用 `research-planner` 和 `digest`。工具盘点按[研究工具指南](.ai/guides/research-tools.md)执行。复盘时可运行 `node src/cli.mjs python .ai/skills/digest/scripts/audit_learnings.py --json` 查看问题聚类。
 
 技能索引由 `ai:sync` 更新。提交前检查见[审计说明](.ai/guides/common/pre-commit.md)。其余可分发工具见[模板目录](tools/agent-templates/README.md)。
 
@@ -182,7 +187,7 @@ batch-note-updater
 | `npm run ai:preview` | 只读预览技能索引和客户端差异 |
 | `npm run ai:sync` | 更新技能索引、工作流路由及 Rulesync 生成物 |
 | `npm run ai:check` | 验证生成物、索引、工作流、Manifest 和共享记忆 |
-| `npm test` | 完整回归、环境变量模板和提交前检查 |
+| `npm test` | 平台回归。Unix 额外运行维护者检查 |
 
 遵循[同步规范](.ai/guides/common/sync-workflow.md)。两个入口由 `.ai/rules/00-project.md` 生成并提交。技能副本、原生角色、客户端设置、Hook 锁和 MCP 输出在每个工作副本生成。空 MCP 清单可能不会创建 Codex 的 config.toml。生成目录内的修改可能被覆盖。卸载或重命名资源时，先确认旧副本归属再清理。详见[架构与扩展方式](docs/ai/architecture.md)。
 
@@ -209,7 +214,7 @@ batch-note-updater
 - 新版状态文件在 confirm 和 complete 时自动运行产物检查。确认后内容改变需要重新审阅。旧运行保持原版本。程序不判定用户是否真的同意。
 - Obsidian 真实预览需已注册的独立测试库和可用的 Obsidian CLI。为 `note:check` 追加 `--preview-vault 测试库路径 --screenshot 预览.png`。命令打开临时文件并截图，结束时清理未被编辑的临时文件。请人工核对截图，静态检查不涵盖所有插件、公式语义和主题差异。
 - 索引需 Python 的 SQLite FTS5，默认搜 `workspace/*/output/final_note.md`。外部目录需每次显式指定。个人安装后索引和采集缓存位于外部数据目录的 cache 下，开发模式沿用被 Git 忽略的 `.cache/`。默认工作区同样不进 Git，使用自定义目录时请自行排除私人内容。
-- 动态网页继续使用原有 Crawl4AI Conda 环境和 Chromium。首次缺失时执行 `bash .ai/skills/research-collector/scripts/setup.sh`。正文延迟出现时给抓取命令追加 `--wait-for "article"`。缓存、版本、证据核验及失败处理见[采集指南](.ai/guides/research-tools.md)。
+- 增强采集优先用 Python 3.12 和 OpenSSL 1.1.1+。`npm run research:setup` 安装到 `.venv-research-openssl`，旧环境保留。动态网页先运行 `npm run research:setup -- --dynamic`，可通过 `STUDY_CRAWL_PYTHON` 指定解释器。命令会复用现有 Crawl4AI 环境（含 Conda），找不到时在 `.venv-crawl` 安装并下载 Chromium。用 `npm run research:crawl -- --url "https://example.com"` 调用。正文延迟出现时给抓取命令追加 `--wait-for "article"`。缓存、版本、证据核验及失败处理见[采集指南](.ai/guides/research-tools.md)。
 
 ### 从旧版升级
 
@@ -227,11 +232,17 @@ sync-skill-registry     workflow-todo-state    manifest-platform    prompt-cache
 Workflow、Skill、Subagent 和 Hook 都使用相邻的 `manifest.yaml` 声明统一的名称、SemVer 版本、入口、能力、依赖和请求权限。`.ai/platform/` 会按约定目录自动发现这些工件，而不是维护一份手写清单：
 
 ```bash
-python3 .ai/platform/manifest-registry.py --root . validate
-python3 .ai/platform/manifest-registry.py --root . list
+node src/cli.mjs python .ai/platform/manifest-registry.py --root . validate
+node src/cli.mjs python .ai/platform/manifest-registry.py --root . list
 ```
 
 权限声明由客户端的用户授权、工具策略和宿主环境执行。用 `manifest-registry.py init` 为新工件生成最小 Manifest，再按真实能力收紧权限。参见[注册表说明](.ai/platform/README.md)和[对外安装示例](tools/agent-templates/README.md)。
+
+## 在独立 Obsidian 测试库验收
+
+先执行 `npm run obsidian:setup-test`，将打印的 `test-vault` 目录作为独立库在 Obsidian 中打开一次。保持安全模式和客户端运行，按照 [Obsidian CLI 文档](https://help.obsidian.md/cli)启用命令行，重新打开终端，执行 `npm run obsidian:test`。需要另选位置时，两条命令都追加 `-- --data-dir "../scratch-data"`。只用空目录或本工具创建且内容未改的合成测试库。
+
+命令先做静态检查，核对注册的库及实际路径后才打开六份样本，检查阅读视图中的表格、Callout、Mermaid、公式、双链、脚注和跨目录图片。每次报告保存到数据目录的 `render-reports/run-*/report.json`，成功截图和报告在同一目录。退出码 0 表示自动检查通过，仍需人工看图和点击链接。1 表示 DOM 检查失败，2 表示未完成实测。模拟 CLI 测试和静态结果不能代替客户端验收。
 
 ## 状态文件怎么用
 
@@ -246,14 +257,14 @@ workspace/workflow-runs/update-ai-notes.workflow.md
 主 Agent 通过状态脚本推进阶段。以已创建的示例文件为例，第一步只启动 P0。后两步在用户实际确认意图后执行。
 
 ```bash
-.ai/scripts/todo-state.sh workspace/workflow-runs/demo.workflow.md start P0
-.ai/scripts/todo-state.sh workspace/workflow-runs/demo.workflow.md confirm P0 "用户确认研究方向"
-.ai/scripts/todo-state.sh workspace/workflow-runs/demo.workflow.md complete P0
+npm run workflow:state -- workspace/workflow-runs/demo.workflow.md start P0
+npm run workflow:state -- workspace/workflow-runs/demo.workflow.md confirm P0 "用户确认研究方向"
+npm run workflow:state -- workspace/workflow-runs/demo.workflow.md complete P0
 ```
 
 客户端会按工作流规则调用这些命令。你只需要在阶段检查点确认方向、质量和输出位置。
 
-## 使用 prompt cache 模板
+## 使用 prompt cache 模板（维护者，Bash）
 
 使用提示缓存模板可将规则安装到 Codex、Claude Code 或其他受支持的 agent 项目。
 
@@ -275,10 +286,10 @@ bash tools/agent-templates/prompt-cache/scripts/prompt-cache-bootstrap.sh \
 
 ## 检查项目健康
 
-工作流、agent 或 skill 变更后，先运行工作流健康检查，确认没有旧 `todo.md` 状态文件引用、手写阶段 `sed`、陈旧路由表或 Manifest 错误：
+工作流、agent 或 skill 变更后，先运行工作流健康检查，确认没有旧 `todo.md` 状态文件引用、手写阶段 `sed`或陈旧路由表。完整的 Manifest 和双端检查另用 `npm run ai:check`：
 
 ```bash
-.ai/scripts/workflow-health-check.sh
+npm run workflow:routing -- --check --health
 ```
 
 看到下面这行就表示检查通过：
@@ -292,12 +303,14 @@ Workflow health check passed.
 提交前可运行：
 
 ```bash
-bash tests/run.sh
+npm test
+npm run study:release
+npm run test:distribution
 ```
 
-该命令会执行状态机与平台回归测试、工作流健康检查、严格环境模板检查、双端配置生成与交接测试和 Git 历史密钥扫描；GitHub Actions 在 push 和 pull request 上执行同一套校验。
+`npm test` 覆盖工作流、双端生成、知识检索、迁移、发布与升级。Unix 上还会运行对外模板和 Shell 检查，需 Bash、Perl、ripgrep。`test:distribution` 以已提交的 HEAD 导出到隔离目录，模拟安装和稳定版升级。CI 在 Windows、macOS、Linux 上执行，Linux 另测历史分发脚本。安装与升级需要能访问 npm 或有完整缓存。维护者请阅读[分发和 Rulesync 升级指南](docs/distribution.md)。
 
-## 检查环境变量模板
+## 检查环境变量模板（维护者，Bash）
 
 更新代码、脚本或工作流后，用环境变量模板检查脚本确认 `.env.example` 是否覆盖了项目真实引用的变量，并检查模板里有没有误放真实密钥。
 
@@ -352,7 +365,7 @@ Env template check passed.
 - 不提交 `.env`、API key、token、私钥或本地个人配置。
 - 不把用户机器上的绝对路径硬编码进项目产物。
 - 运行时配置修改 `.ai/` 公共源，对外模板修改 `tools/agent-templates/`。Codex Stop Hook 仅报告改动。独立提交前检查可运行 `.ai/scripts/audit-secrets.sh --staged --project --strict`。
-- 新增、修改、重命名或删除工作流后，需要运行 `.ai/scripts/sync-workflow-routing.sh`，并确保 `--check` 通过。
+- 新增、修改、重命名或删除工作流后，需要运行 `npm run workflow:routing`，并确保 `--check` 通过。
 - Obsidian 发布前先确认目标 vault、目录和同名文件处理策略。
 
 ## 给使用者的推荐流程
@@ -368,11 +381,11 @@ Env template check passed.
 | 问题 | 处理方式 |
 | --- | --- |
 | 不确定该走哪个流程 | 直接描述目标，客户端会按 `.ai/guides/workflow-routing.md` 判断；无法判断时会询问你 |
-| 工作流中断 | 让当前 Agent 读取 `workspace/workflow-runs/*.workflow.md` 并从当前阶段恢复。新版 blocked 解除后由主 Agent 执行 `.ai/scripts/todo-state.sh "$RUN_STATE_FILE" resume P2 "恢复依据"`，阶段号须匹配 |
+| 工作流中断 | 让当前 Agent 读取 `workspace/workflow-runs/*.workflow.md` 并从当前阶段恢复。新版 blocked 解除后由主 Agent 执行 `npm run workflow:state -- "<状态文件>" resume P2 "恢复依据"`，阶段号须匹配 |
 | 没有指定 Obsidian 路径 | 先输出到项目 `workspace/<project-slug>/output/` |
 | 旧笔记怕被覆盖 | 选择复制到 `normalized/` 或 `updates/`，不要选择原地 patch |
 | 资料需要联网 | 明确告诉当前 Agent 需要收集最新资料，并确认可用来源范围 |
 
 ## 许可证
 
-当前未选择许可证，也未正式发布。请阅读[分发检查及许可选项](docs/distribution.md)和[版本记录](CHANGELOG.md)。
+本项目采用 [MIT 许可证](LICENSE)，版权归 2026 Study System Contributors。保留版权和许可声明。另见[第三方软件与资料](THIRD_PARTY.md)和[版本记录](CHANGELOG.md)。版本发布以公开仓库的稳定标签为准。

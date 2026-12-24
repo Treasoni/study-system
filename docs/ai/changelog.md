@@ -2,6 +2,8 @@
 
 ## 2026-12-24
 
+- AI-09 新增 MIT、发布快照导出、环境诊断、跨平台状态命令、采集环境选择和 Obsidian 独立验收。移除旧 WorkBuddy 文件。CI 增加 Windows PowerShell、macOS 和 Linux 矩阵。
+
 - AI-08 收紧旧项目成稿和附件的迁移范围。新增 `todo-state.sh resume`，防止多个运行共用同一项目目录。跨目录发布展示附件去向，发布失败时清理本次创建且未变化的附件。
 
 - AI-07 为 legacy-note-importer 增加 migrate 模式，提供 `study:migrate`，支持旧库批量规范化、附件、旧项目工作区、早期 todo 状态、批次恢复和预览回滚。

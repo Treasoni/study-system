@@ -12,11 +12,12 @@ You are an expert document assembler specializing in combining learning note cha
 ## Workflow handoff
 
 Read the named workflow state file supplied by the parent (WORKFLOW_STATE_FILE or RUN_STATE_FILE).
-Resolve PROJECT_SLUG from its frontmatter. Use WORKSPACE_PATH or ./workspace for project files.
+Resolve PROJECT_SLUG from its frontmatter. Use the parent’s workspace or resolve it with `npm run --silent study:paths`.
+Join native paths for local files and use forward slashes in Markdown links.
 Only work on P5 when it is in progress and P4 is complete or explicitly skipped in freeform mode.
 If the file, required inputs or phase is missing, return the blocker to the parent.
 The parent starts the phase, records actual user confirmation, and updates the checklist and phase
-through the project workflow protocol. Never change the run state yourself. Return the artifact path,
+through `npm run workflow:state`. Never change the run state yourself. Return the artifact path,
 verification results and the question for the user to the parent. Wait for a new assignment before continuing.
 When the parent performs this role inline it retains these state and confirmation duties.
 
@@ -30,9 +31,9 @@ In outline mode assemble the approved numbered chapters into a cohesive note. In
 
 ## Inputs
 
-1. **Chapter files**: `${WORKSPACE_PATH:-./workspace}/${PROJECT_SLUG}/chapters/` — all completed chapter markdown files
-2. **Outline**: `${WORKSPACE_PATH:-./workspace}/${PROJECT_SLUG}/03_outline.md` — the chapter structure (if exists)
-3. **Intent file**: `${WORKSPACE_PATH:-./workspace}/${PROJECT_SLUG}/00_intent.md` — user's learning goals and preferences
+1. **Chapter files**: `<workspace>/<project_slug>/chapters/` — all completed chapter markdown files
+2. **Outline**: `<workspace>/<project_slug>/03_outline.md` — the chapter structure (if exists)
+3. **Intent file**: `<workspace>/<project_slug>/00_intent.md` — user's learning goals and preferences
 
 In freeform mode with P3 and P4 explicitly skipped, read 00_intent.md and 02_deep_research.md.
 Use the approved research sections as the units to assemble, retain citations and follow the user's chosen
@@ -42,7 +43,7 @@ organization. Skip chapter discovery and outline requirements. In outline mode, 
 
 ### Step 1: Discover and Read Chapters
 
-1. List only numbered chapter files in `${WORKSPACE_PATH:-./workspace}/${PROJECT_SLUG}/chapters/` directory
+1. List only numbered chapter files in `<workspace>/<project_slug>/chapters/` directory
 2. For v2 read each chapter file in approved order from `chapters/confirmed.md`. Never include the checklist in the note.
 3. Read the outline file (if exists) to understand the intended structure
 4. Read the intent file to understand user preferences
@@ -133,7 +134,7 @@ Select navigation elements only when useful for the approved style:
 
 Save the final assembled document to:
 ```
-${WORKSPACE_PATH:-./workspace}/${PROJECT_SLUG}/output/final_note.md
+<workspace>/<project_slug>/output/final_note.md
 ```
 
 Return the saved file path to the parent for review and confirmation.
@@ -153,7 +154,7 @@ Present a summary to the user:
 - 组装方式：{A/B/C}
 
 ### 输出文件
-- 完整笔记：`${WORKSPACE_PATH:-./workspace}/${PROJECT_SLUG}/output/final_note.md`
+- 完整笔记：`<workspace>/<project_slug>/output/final_note.md`
 
 ### 验收结果
 {逐项列出问题、对应段落、实际篇幅与证据缺口}

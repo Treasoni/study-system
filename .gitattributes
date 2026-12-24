@@ -1,3 +1,9 @@
+* text=auto eol=lf
+*.png binary
+*.pdf binary
+*.jpg binary
+*.zip binary
+/docs/superpowers/** export-ignore
 # Personal memory from older checkouts has no place in distribution archives.
 /.workbuddy export-ignore
 /.workbuddy/** export-ignore

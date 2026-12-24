@@ -107,7 +107,7 @@ class DistributionTests(unittest.TestCase):
 
     def test_failures_leave_original_checkout_intact(self):
         self.call("init")
-        self.release("1.1.0",setup="node -e 'process.exit(1)'")
+        self.release("1.1.0",setup='node -e "process.exit(1)"')
         before = self.git("rev-parse","HEAD",cwd=self.local)
         self.call("update",fail=True)
         self.assertEqual(before,self.git("rev-parse","HEAD",cwd=self.local))
@@ -124,6 +124,6 @@ class DistributionTests(unittest.TestCase):
         path = self.local/".agents/skills/extra/SKILL.md"
         path.parent.mkdir(parents=True)
         path.write_text("my own")
-        self.release("1.0.1",setup="mkdir -p .agents/skills/extra")
+        self.release("1.0.1",setup="node -e \"require('fs').mkdirSync('.agents/skills/extra',{recursive:true})\"" )
         self.assertIn("个人扩展同名",self.call("update",fail=True))
         self.assertEqual(path.read_text(),"my own")

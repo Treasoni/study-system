@@ -32,6 +32,8 @@ logs/
 /.learnings/archive/
 /.cache/
 /.venv-research/
+/.venv-research-*/
+/.venv-crawl/
 
 # Temporary files
 *.tmp

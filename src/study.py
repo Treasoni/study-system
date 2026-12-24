@@ -12,7 +12,7 @@ import subprocess
 import sys
 import tempfile
 
-from study_paths import settings
+from study_paths import settings, linked
 
 ROOT = Path.cwd().resolve()
 CONFIG = ROOT / "study.local.json"
@@ -34,13 +34,20 @@ def git(*args, cwd=ROOT):
     return output("git", *args, cwd=cwd)
 
 
+def npm_command(*args):
+    cli = os.getenv("npm_execpath")
+    if cli and Path(cli).is_file():
+        return [os.environ.get("npm_node_execpath","node"),cli,*args]
+    return [shutil.which("npm") or "npm",*args]
+
+
 def npm(script, root=ROOT):
-    subprocess.run(["npm", "run", script], cwd=root, check=True)
+    subprocess.run(npm_command("run",script), cwd=root, check=True)
 
 
 def environment():
     require(sys.version_info >= (3, 9), "需要 Python 3.9+")
-    for exe in ("node","npm","git","rg","perl","bash"):
+    for exe in ("node","npm","git"):
         require(shutil.which(exe), "缺少命令："+exe)
     version = tuple(map(int, output("node","-p","process.versions.node").split(".")))
     require(version >= (26,) or (24,15,0) <= version < (25,) or (22,22,2) <= version < (23,),
@@ -53,10 +60,10 @@ def snapshot_copy(source, destination):
     """Copy missing files only. Never follow links into a vault or replace personal data."""
     if not source.exists() or source.resolve()==destination.resolve():
         return
-    require(not source.is_symlink(), "拒绝复制链接目录："+str(source))
+    require(not linked(source), "拒绝复制链接目录："+str(source))
     for path in source.rglob("*"):
         target = destination / path.relative_to(source)
-        require(not path.is_symlink() and target.resolve()==target, "迁移路径包含链接："+str(path))
+        require(not linked(path) and target.resolve()==target, "迁移路径包含链接："+str(path))
         if path.is_file():
             target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             if target.exists():
@@ -78,11 +85,11 @@ def init(args):
     first = not CONFIG.exists()
     require(first or "dataDir" in raw, "请在已有 study.local.json 指定 dataDir")
     for name in ("workspace","learnings","preferences","backups","cache","migrations"):
-        require(not (data/name).is_symlink(), "数据子目录不能是链接："+name)
+        require(not linked(data/name), "数据子目录不能是链接："+name)
     # Check existing managed resources before regenerating, so hand edits are never silently reset.
     if any((ROOT/name).exists() for name in RUNTIME):
-        if not (ROOT/"node_modules/.bin/rulesync").exists():
-            subprocess.run(["npm","ci","--ignore-scripts","--no-audit","--no-fund"],check=True)
+        if not (ROOT/"node_modules/rulesync/package.json").exists():
+            subprocess.run(npm_command("ci","--ignore-scripts","--no-audit","--no-fund"),check=True)
         npm("ai:check")
     npm("ai:setup")
     data.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -120,9 +127,9 @@ def release(tag, public):
     require("\n## v"+current+"\n" in (ROOT/"CHANGELOG.md").read_text(encoding="utf-8"), "缺少发布说明")
     require(not git("ls-files","study.local.json","workspace",".cache",".env","study-data"),"个人数据被跟踪")
     risks = []
-    if not (ROOT/"LICENSE").is_file():
+    if not (ROOT/"LICENSE").is_file() or package.get("license")!="MIT" or lock["packages"][""].get("license")!="MIT":
         risks.append("尚未选择许可证")
-    if git("ls-files",".workbuddy/memory") or git("log","--all","-1","--format=%h","--",".workbuddy/memory"):
+    if git("ls-files",".workbuddy") or git("log","--all","-1","--format=%h","--",".workbuddy/memory"):
         risks.append("当前版本或 Git 历史含 .workbuddy/memory，公开前请在干净的发布仓库核对")
     for risk in risks:
         print("发布提示："+risk)
@@ -138,10 +145,10 @@ def ensure_clean():
 
 def active_runs(workspace, capabilities):
     runs = workspace/"workflow-runs"
-    require(not runs.is_symlink(), "运行目录不能是链接")
+    require(not linked(runs), "运行目录不能是链接")
     pending = []
     for path in sorted(runs.glob("*.workflow.md")):
-        require(not path.is_symlink(), "运行文件不能是链接")
+        require(not linked(path), "运行文件不能是链接")
         text = path.read_text(encoding="utf-8")
         header = re.match(r"^---\n(.*?)\n---(?:\n|$)",text,re.S)
         require(header, "无法识别运行："+path.name)
@@ -178,7 +185,7 @@ def stable_target():
 
 def backup(config, old, target, runs):
     parent = config["dataDir"]/"backups"
-    require(not parent.is_symlink(),"备份目录不能是链接")
+    require(not linked(parent),"备份目录不能是链接")
     parent.mkdir(mode=0o700,parents=True,exist_ok=True)
     folder = Path(tempfile.mkdtemp(prefix="upgrade-",dir=parent))
     shutil.copy2(CONFIG,folder/CONFIG.name)
@@ -198,9 +205,9 @@ def guard_collision(stage):
             continue
         for path in candidate.iterdir():
             target = local/path.name
-            if not target.exists() and not target.is_symlink():
+            if not target.exists() and not linked(target):
                 continue
-            require(not target.is_symlink(), "与个人链接同名："+str(target))
+            require(not linked(target), "与个人链接同名："+str(target))
             role = path.name.rsplit(".",1)[0]
             owned = (ROOT/".ai/subagents"/(role+".md")).exists() if name.endswith("agents") else (
                 ROOT/".ai/skills"/path.name/"SKILL.md").exists()

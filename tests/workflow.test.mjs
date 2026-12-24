@@ -1,3 +1,4 @@
+import { python } from '../src/runtime.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
@@ -28,7 +29,7 @@ function runFixture(t, flow = 'learning-note-flow') {
     return file
   }
   function run(action,n,reason = '',failure = null) {
-    const res = spawnSync('bash',['.ai/scripts/todo-state.sh', state, action, 'P'+n, reason, '用户选择模式'],{encoding:'utf8'})
+    const res = spawnSync(process.execPath,['src/cli.mjs','workflow:state', state, action, 'P'+n, reason, '用户选择模式'],{encoding:'utf8'})
     if (failure) {
       assert.notEqual(res.status,0)
       assert.match(res.stderr,failure)
@@ -139,7 +140,7 @@ for (const legacy of [true,false]) test('v2 inventory and optional phase '+(lega
 test('consolidation checks the approved plan, per-group decisions and source changes',t=>{
   const {save,run,start,approve,state,step} = runFixture(t,'legacy-note-import-flow')
   const workspace = dirname(dirname(state))
-  const cmd = (...args) => JSON.parse(execFileSync('python3',['-B','src/knowledge/consolidate.py',
+  const cmd = (...args) => JSON.parse(execFileSync(python(),['-B','src/knowledge/consolidate.py',
     ...args,'--project','lesson','--workspace',workspace],{encoding:'utf8'}))
   start(0)
   run('mode',0,'consolidate')
@@ -206,7 +207,7 @@ for (const topic of ['concept','practice','brief']) test('learning acceptance ex
   if (topic==='practice') {
     const code = note.split('```python\n')[1].split('```')[0]
     const expected = note.split('```text\n')[1].split('```')[0]
-    assert.equal(execFileSync('python3',['-B','-c',code],{encoding:'utf8'}),expected)
+    assert.equal(execFileSync(python(),['-B','-c',code],{encoding:'utf8'}).replace(/\r\n/g,'\n'),expected)
   }
   run('confirm',5,'测试夹具确认')
   save('output/learning_review.md',review+'记录更正')
@@ -336,7 +337,7 @@ test('workflow ownership is exclusive for simultaneous creation and transitions'
   const pair = await Promise.all([create('first'),create('second')])
   assert.equal(pair.filter(x=>x.ok).length,1,JSON.stringify(pair))
   const state = pair.find(x=>x.ok).out
-  const action = (...args)=>launch('bash',['.ai/scripts/todo-state.sh',state,...args])
+  const action = (...args)=>launch(process.execPath,['src/cli.mjs','workflow:state',state,...args])
   const starts = await Promise.all([action('start','P0'),action('start','P0')])
   assert.equal(starts.filter(x=>x.ok).length,1)
   const text = readFileSync(state,'utf8')
@@ -344,7 +345,7 @@ test('workflow ownership is exclusive for simultaneous creation and transitions'
   assert.equal((await create('third')).ok,false)
   const other=join(workspace,'workflow-runs','copy.workflow.md')
   writeFileSync(other,text)
-  const conflicting = await launch('bash',['.ai/scripts/todo-state.sh',other,'block','P0','模拟并发'])
+  const conflicting = await launch(process.execPath,['src/cli.mjs','workflow:state',other,'block','P0','模拟并发'])
   assert.equal(conflicting.ok,false)
   assert.equal(readFileSync(other,'utf8'),text)
   assert.equal(readFileSync(state,'utf8'),text)

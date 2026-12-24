@@ -17,9 +17,10 @@ from urllib.parse import urlsplit, urlunsplit, urlencode, unquote
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[2]
-CRAWLER = ROOT / ".ai/skills/research-collector/scripts/crawl.sh"
+CRAWLER = ROOT / ".ai/skills/research-collector/scripts/crawl.py"
 sys.path.insert(0, str(ROOT / "src"))
 from study_paths import settings
+from research.environment import crawler_python, research_python
 
 CACHE = settings(ROOT)["cache"] / "research"
 
@@ -146,7 +147,7 @@ def trafilatura_text(html, url):
 
 
 def browser(url, selector):
-    args = ["bash",str(CRAWLER),"--url",url,"--raw"]
+    args = [str(crawler_python()),str(CRAWLER),"--url",url,"--raw"]
     if selector:
         args += ["--wait-for",selector]
     run = subprocess.run(args,capture_output=True,text=True,timeout=55)
@@ -288,9 +289,9 @@ def main():
 
 
 if __name__=="__main__":
-    local = ROOT/".venv-research/bin/python"
-    if local.is_file() and Path(sys.prefix)!=local.parents[1]:
-        os.execv(str(local),[str(local),"-B",*sys.argv])
+    local = research_python()
+    if local!=Path(sys.executable):
+        sys.exit(subprocess.call([str(local),"-B",*sys.argv]))
     try:
         sys.exit(main())
     except (ValueError,OSError) as error:

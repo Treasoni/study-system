@@ -23,11 +23,11 @@ Rulesync 仅加载 [9 个项目技能](../../.ai/guides/common/skill-invocation.
 ## 工作流与状态
 
 1. 入口根据 `.ai/workflows/*/routing.yaml` 生成的[路由表](../../.ai/guides/workflow-routing.md)选择 planner。
-2. workflow-orchestrator 读取工作流模板，创建或恢复命名运行。每个运行写入 `${WORKSPACE_PATH:-./workspace}/workflow-runs/<run-id>.workflow.md`。
-3. 主 Agent 使用 `.ai/scripts/todo-state.sh` 管理开始、确认、完成、阻塞、恢复、跳过与模式切换。写作角色返回产物和待确认项，主 Agent 管理清单。运行旧记录时按 workflow_id 查找当前定义，保留 created_from 的历史值。
+2. workflow-orchestrator 读取工作流模板，创建或恢复命名运行。每个运行写入 `<workspace>/workflow-runs/<run-id>.workflow.md`。
+3. 主 Agent 使用 `npm run workflow:state` 管理开始、确认、完成、阻塞、恢复、跳过与模式切换。写作角色返回产物和待确认项，主 Agent 管理清单。运行旧记录时按 workflow_id 查找当前定义，保留 created_from 的历史值。
 4. 新主题按确认的模式完成收集、大纲、逐章写作与组装，随性模式可跳过大纲和逐章写作。发布和 MOC 同步均需确认。
 
-`src/workflow/guard.py` 将项目标识与命名运行关联。脚本在项目目录持锁，校验并更新临时状态，成功后原子替换。关联迁移写入与阶段变更共用这把锁。
+`src/workflow/guard.py` 将项目标识与命名运行关联。锁文件在 `workflow-runs/.locks/` 中，以统一的项目名称定位。Windows 使用 msvcrt，Unix 使用 fcntl。关联迁移写入与阶段变更共用项目锁。`src/workflow/state.py` 处理确认、恢复和审计记录，通过校验后原子替换状态。旧 Shell 脚本转发给同一入口。
 
 旧导入的 `migrate` 模式复用这套状态机。`src/migration/` 管理私有目录中的计划、逐文件写入记录和静态验证报告。P2 绑定清单和路径映射，P3 及后续阶段复验结果。文件恢复和工作流确认分别记录，复用步骤见[迁移指南](../../.ai/guides/migration.md)。
 
@@ -43,9 +43,15 @@ Rulesync 仅加载 [9 个项目技能](../../.ai/guides/common/skill-invocation.
 
 `src/study_paths.py` 统一解析个人路径，供工作流、经验 Hook、审计、检索与采集共用。`study:init` 创建仓库外数据目录，`study:update` 从 origin 稳定标签预检并快进 main。见[分发约定](../distribution.md)。项目进度与个人笔记的阶段进度分别存放，Git 交接不包含个人工作区。
 
+## 运行环境与分发
+
+`src/cli.mjs` 和 `src/runtime.mjs` 统一探测 Python 版本、设置 UTF-8 并调用本地 Rulesync。`study:doctor` 在数据盘用临时目录实测文件锁及硬链接，`study:init` 在安装前运行诊断。`src/research/environment.py` 区分 Windows、Unix 虚拟环境路径与 Conda。磁盘使用本机路径，Markdown 引用及计划内的相对文件名使用 `/`。
+
+`study:export` 按允许清单读取已提交版本，交接历史替换为公共模板。生产分发沿用独立公开仓库的历史。Rulesync 的版本升级、扩展和回退策略见[维护者指南](../distribution.md)。
+
 ## 扩展与验证
 
 - 新增技能需提供 SKILL.md 和 manifest.yaml，角色正文位于 subagents，相邻同名目录保存 manifest.yaml。工作流和 Hook 也须登记。项目策略见[注册表](../../.ai/platform/registry.yaml)。
 - `.ai/platform/` 由 manifest-platform 安装，校验器与[可分发模板](../../tools/agent-templates/README.md)一起核验。项目状态脚本有额外的用户确认和模式约束，保留其独立实现。
-- 新客户端先在临时目录运行 `node_modules/.bin/rulesync generate --targets antigravity-cli --features rules,skills --output-roots .tmp/extra-client --strict`。Rulesync 53.1.0 已通过 antigravity-cli 的隔离预演，未启用该客户端。该版本无法直接使用 geminicli 目标。核对支持范围、共享路径与工具专用字段，再更新 targets、忽略项和集成测试。
+- 新客户端先在临时目录运行 `npm exec --offline -- rulesync generate --targets antigravity-cli --features rules,skills --output-roots .tmp/extra-client --strict`。Rulesync 53.1.0 已通过 antigravity-cli 的隔离预演，未启用该客户端。该版本无法直接使用 geminicli 目标。核对支持范围、共享路径与工具专用字段，再更新 targets、忽略项和集成测试。
 - 运行状态只在工作区维护，项目交接摘要放在 docs/ai，复发错误和经验放在 .learnings。请勿在交接文档中复制私人笔记或完整会话。

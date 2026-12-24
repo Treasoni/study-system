@@ -23,7 +23,14 @@ class KnowledgeTests(unittest.TestCase):
         (self.base/"workspace/example/00_intent.md").write_text("心跳")
         (self.vault/"templates").mkdir()
         (self.vault/"templates/a.md").write_text("心跳")
-        (self.vault/"link.md").symlink_to(self.b)
+        try:
+            (self.vault/"link.md").symlink_to(self.b)
+        except OSError as exc:
+            if getattr(exc,"winerror",None)!=1314:
+                raise
+            # Junctions do not require the Windows file-symlink privilege.
+            subprocess.run(["node","-e","require('fs').symlinkSync(process.argv[1],process.argv[2],'junction')",
+                            self.b.parent,self.vault/"link"],check=True)
 
     def execute(self, *args):
         return subprocess.check_output([sys.executable, ROOT/"index.py",*args,"--json"],cwd=self.base,text=True)

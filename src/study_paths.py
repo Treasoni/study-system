@@ -3,12 +3,28 @@ import json
 import os
 from pathlib import Path
 import sys
+import stat
+import re
+
+
+def linked(path):
+    """Reject symlinks and Windows reparse points, including junctions on Python 3.9."""
+    try:
+        meta = path.lstat()
+    except FileNotFoundError:
+        return False
+    return stat.S_ISLNK(meta.st_mode) or bool(getattr(meta, "st_file_attributes", 0) & 0x400)
+
+
+def valid_slug(slug):
+    return (re.fullmatch(r"[\w-]+",slug) and slug.casefold()!="workflow-runs"
+            and not re.fullmatch(r"aux|prn|con|nul|(?:com|lpt)[0-9¹²³]",slug,re.I))
 
 
 def settings(root=None):
     root = Path(root or Path.cwd()).resolve()
     config = root / "study.local.json"
-    if config.is_symlink():
+    if linked(config):
         raise ValueError("study.local.json 不能是符号链接")
     raw = json.loads(config.read_text(encoding="utf-8")) if config.exists() else {}
     if not isinstance(raw, dict) or raw.get("dataVersion", 1) != 1:

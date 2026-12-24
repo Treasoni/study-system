@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { rewriteReferences } from '../markdown/references.mjs'
-import { absolute, child, digest, ensure, key, stat } from '../migration/storage.mjs'
+import { absolute, child, digest, ensure, key, portableName, stat } from '../migration/storage.mjs'
 
 const attachment = /\.(?:png|jpe?g|webp|gif|svg|pdf|avif|bmp|mp[34]|m4a|webm|mov|wav|zip|docx?|xlsx?|pptx?|ogg|flac|heic|tiff?|csv|txt)$/i
 function inside(root,file) {
@@ -41,7 +41,7 @@ function checked(root,path) {
   if (!inside(root,path) || root===path) return
   const rel = relative(root,path)
   ensure(!rel.split(sep).some(p=>p.startsWith('.')),'不发布隐藏目录中的文件 '+rel)
-  return child(root,rel)
+  return child(root,rel.split(sep).join('/'))
 }
 
 // Short wiki names may be resolved across an explicitly selected vault only.
@@ -84,7 +84,7 @@ function resolver(root,folder,search) {
 
 function urlFor(path,folder,vault,wiki) {
   if (wiki) {
-    const value = relative(vault,path).replace(/\.md$/i,'')
+    const value = relative(vault,path).split(sep).join('/').replace(/\.md$/i,'')
     ensure(!/[#?[\]|^]/.test(value),'双链目标含特殊字符，请调整文件名 '+value)
     return value
   }
@@ -108,6 +108,7 @@ export function planReferences(text,draft,target,options) {
   }
   function reserve(from,hash) {
     const name = basename(from), ext = extname(name)
+    ensure(portableName(name),'附件名称不兼容，请调整 '+name)
     const candidates = [name,name.slice(0,-ext.length)+'-'+hash.slice(0,12)+ext]
     for (const file of candidates) {
       const to = child(folder,'assets/'+file)

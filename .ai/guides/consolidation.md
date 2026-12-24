@@ -4,7 +4,7 @@
 
 ## P0 选定范围
 
-调用 legacy-note-importer 创建或恢复运行。新运行启动 P0 后执行 `.ai/scripts/todo-state.sh "$RUN_STATE_FILE" mode P0 consolidate "用户指定整合范围"`。在 `00_import_intent.md` 写明具体问题、文件或目录、检索范围、输出约定和原文保护。未经指定不使用默认 vault。旧 standard 运行沿用规范化流程。
+调用 legacy-note-importer 创建或恢复运行。新运行启动 P0 后执行 `npm run workflow:state -- "<状态文件>" mode P0 consolidate "用户指定整合范围"`。在 `00_import_intent.md` 写明具体问题、文件或目录、检索范围、输出约定和原文保护。未经指定不使用默认 vault。旧 standard 运行沿用规范化流程。
 
 ## P1 只读盘点
 

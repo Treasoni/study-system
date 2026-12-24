@@ -1,11 +1,11 @@
 ---
 name: workflow-orchestrator
-description: 业务工作流实例化器。由 planner 技能调用，接收 workflow_id、topic、project_slug 等参数，按 .ai/workflows/{workflow-id}/state-template.md 生成 workspace/workflow-runs/{run-id}.workflow.md。不直接面向用户，阶段推进使用 .ai/scripts/todo-state.sh。
+description: 业务工作流实例化器。由 planner 技能调用，接收 workflow_id、topic、project_slug 等参数，按 .ai/workflows/{workflow-id}/state-template.md 生成 workspace/workflow-runs/{run-id}.workflow.md。不直接面向用户，阶段推进使用 npm run workflow:state --。
 ---
 
 # Workflow Orchestrator - 工作流实例化器
 
-本技能只负责把“已选择的业务工作流”实例化成一次可恢复的运行状态文件。运行状态统一使用项目增强版 `.ai/scripts/todo-state.sh` 维护。
+本技能只负责把“已选择的业务工作流”实例化成一次可恢复的运行状态文件。运行状态统一使用项目增强版 `npm run workflow:state --` 维护。
 
 ## 边界
 
@@ -14,7 +14,7 @@ description: 业务工作流实例化器。由 planner 技能调用，接收 wor
 | planner | 理解用户意图，选择 `workflow_id`，准备参数 |
 | `.ai/guides/workflow-routing.md` | 汇总可用工作流和适用场景 |
 | `workflow-orchestrator` | 根据 `workflow_id` 生成命名 workflow state file |
-| `.ai/scripts/todo-state.sh` | 检查前置条件、用户确认和阶段流转 |
+| `npm run workflow:state --` | 检查前置条件、用户确认和阶段流转 |
 
 本技能不要重新定义状态机格式，不要手写阶段状态流转规则，不要把所有运行文件统一命名为 `todo.md`。
 
@@ -83,15 +83,17 @@ workspace/workflow-runs/{run-id}.workflow.md
 5. 如果已存在，核对 workflow_id 和任务。匹配则返回路径并恢复当前阶段，冲突时先澄清，禁止覆盖。
 6. 如果不存在，检查其他命名运行的 `project_slug`。同一项目继续使用原运行。新任务或修订另选空目录及新编号。
 7. 调用下方创建脚本，由脚本渲染模板、创建项目目录和 `.workflow-owner.json` 归属记录。不要手工复制状态、删除归属记录或在已有产物的目录中重建运行。
-8. 返回 run state file 路径，后续阶段必须通过 `.ai/scripts/todo-state.sh` 更新状态。
+8. 返回 run state file 路径，后续阶段必须通过 `npm run workflow:state --` 更新状态。
 
 ## 渲染规则
 
 在仓库根目录调用项目创建脚本。主题使用单行原文，保留斜杠、引号和特殊字符。项目和运行标识只用字母、数字、下划线或连字符，使用路由约定的前缀。创建前核实项目目录归属，独立修订用新的项目和运行标识。脚本只创建新文件，发现同名运行时读取原状态并核对，禁止覆盖。
 
 ```bash
-RUN_STATE_FILE="$(node src/workflow/create.mjs "$workflow_id" "$topic" "$project_slug" "$run_id")" || exit 1
+node src/workflow/create.mjs "<workflow_id>" "<topic>" "<project_slug>" "<run_id>"
 ```
+
+保存标准输出的命名状态路径，替换命令中的 `<状态文件>`。创建失败时停止，并核对已有运行。
 
 ## 可用工作流
 
@@ -108,14 +110,14 @@ RUN_STATE_FILE="$(node src/workflow/create.mjs "$workflow_id" "$topic" "$project
 生成状态文件后，本技能停止负责状态推进。后续阶段统一调用：
 
 ```bash
-.ai/scripts/todo-state.sh "${RUN_STATE_FILE}" start P1
-.ai/scripts/todo-state.sh "${RUN_STATE_FILE}" confirm P1 "用户确认探测结果"
-.ai/scripts/todo-state.sh "${RUN_STATE_FILE}" complete P1
-.ai/scripts/todo-state.sh "${RUN_STATE_FILE}" skip P3 "原因"
-.ai/scripts/todo-state.sh "${RUN_STATE_FILE}" block P2 "原因"
-.ai/scripts/todo-state.sh "${RUN_STATE_FILE}" resume P2 "阻塞已解除，已核实前置材料"
+npm run workflow:state -- "<状态文件>" start P1
+npm run workflow:state -- "<状态文件>" confirm P1 "用户确认探测结果"
+npm run workflow:state -- "<状态文件>" complete P1
+npm run workflow:state -- "<状态文件>" skip P3 "原因"
+npm run workflow:state -- "<状态文件>" block P2 "原因"
+npm run workflow:state -- "<状态文件>" resume P2 "阻塞已解除，已核实前置材料"
 ```
 
 新版 blocked 只能恢复当前进行中的阶段。恢复不会批准当前产物。操作遇到写入冲突时停止，重新读取状态及项目产物，与当前负责人协调后再继续。
 
-如果状态文件结构需要调整，更新项目的 `state-template.md` 和 `.ai/scripts/todo-state.sh`，验证现有运行仍能恢复。
+如果状态文件结构需要调整，更新项目的 `state-template.md` 和 `npm run workflow:state --`，验证现有运行仍能恢复。

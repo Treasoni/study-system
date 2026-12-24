@@ -1,7 +1,7 @@
 import fs from 'node:fs'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join, posix } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { absolute, child, digest, ensure, identity, read, save, sha, stat, within } from './storage.mjs'
+import { absolute, child, digest, ensure, identity, read, requireLinks, save, sha, stat, within } from './storage.mjs'
 import { contentFor, inventory } from './plan.mjs'
 import { indexLinks } from './notes.mjs'
 import { validate } from '../quality/markdown.mjs'
@@ -21,7 +21,7 @@ export function openRun(dir) {
   ensure(absolute(dir)===dir,'运行目录已改变')
   const plan = read(child(dir,'migration-plan.json'))
   const state = read(child(dir,'state.json'))
-  ensure(plan.version===1 && plan.id===dir.split('/').at(-1) && state.planHash===planHash(plan),
+  ensure(plan.version===1 && plan.id===basename(dir) && state.planHash===planHash(plan),
     '计划已变更或版本不兼容，请重新生成计划')
   checkRoots(plan,dir)
   ensure(state.files.length<=plan.items.length,'迁移进度异常')
@@ -75,7 +75,7 @@ function settle(run,undo=false) {
   if (!state.pending) return
   const {name,id} = state.pending
   const item = plan.items[state.files.length]
-  ensure(item && dirname(name)===dirname(item.to) && /^\.migrate-[\w-]+$/.test(name.split('/').at(-1)),
+  ensure(item && posix.dirname(name)===posix.dirname(item.to) && /^\.migrate-[\w-]+$/.test(name.split('/').at(-1)),
     '临时文件记录异常，已停止')
   const tmp = child(plan.target,name)
   const dest = child(plan.target,item.to)
@@ -96,7 +96,7 @@ function createOutput(run,item,lookup) {
   makeParent(run,item.to)
   const dest = child(plan.target,item.to)
   ensure(!stat(dest),'目标同名文件已存在，未覆盖 '+item.to)
-  const name = dirname(item.to)+'/.migrate-'+randomUUID()
+  const name = posix.dirname(item.to)+'/.migrate-'+randomUUID()
   const tmp = child(plan.target,name)
   const fd = fs.openSync(tmp,'wx',0o600)
   fs.closeSync(fd)
@@ -155,6 +155,8 @@ export async function apply(run,batch) {
   ensure(['planned','running'].includes(state.phase),'该运行已结束或正在回滚')
   ensure(!plan.items.some(i=>i.blocked),'计划包含阻断错误，请重新规划')
   currentSources(plan)
+  if (state.root) checkRoot(run)
+  requireLinks(state.root ? plan.target : dirname(plan.target))
   if (!state.root) {
     ensure(!stat(plan.target),'目标必须是新目录')
     fs.mkdirSync(plan.target,{mode:0o700})

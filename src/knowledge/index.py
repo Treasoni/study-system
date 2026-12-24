@@ -11,7 +11,7 @@ import sys
 import unicodedata
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from study_paths import settings
+from study_paths import settings, linked, valid_slug
 
 CJK = r"\u3400-\u9fff"
 SKIP = {".obsidian", "templates", "assets", "attachments", "模板", "附件", "node_modules"}
@@ -32,16 +32,16 @@ def tokens(text: str, query=False):
 
 def sources(workspace, vaults):
     for file in workspace.glob("*/output/final_note.md") if workspace else ():
-        if not any(p.is_symlink() for p in (file, file.parent, file.parent.parent)) and file.is_file():
+        if not any(linked(p) for p in (file, file.parent, file.parent.parent)) and file.is_file():
             yield file
     for root in vaults:
         if not root.is_dir():
             raise ValueError(f"指定目录不存在：{root}")
         for base, dirs, files in os.walk(root):
-            dirs[:] = [d for d in dirs if not d.startswith(".") and d.lower() not in SKIP]
+            dirs[:] = [d for d in dirs if not d.startswith(".") and d.lower() not in SKIP and not linked(Path(base)/d)]
             for name in files:
                 file = Path(base) / name
-                if name.lower().endswith(".md") and not name.startswith(".") and not file.is_symlink() and file.is_file():
+                if name.lower().endswith(".md") and not name.startswith(".") and not linked(file) and file.is_file():
                     yield file
 
 
@@ -160,10 +160,12 @@ def main():
     parser.add_argument("--limit", type=int, default=8)
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
+    if any(linked(root) for root in args.vault):
+        parser.error("笔记库目录不能是链接")
     workspace = args.workspace.resolve()
     if not 1 <= args.limit <= 100:
         parser.error("limit 需在 1–100 之间")
-    if args.project and (not re.fullmatch(r"[\w-]+",args.project) or (workspace/args.project).is_symlink()):
+    if args.project and (not valid_slug(args.project) or linked(workspace/args.project)):
         parser.error("项目名称无效")
     if args.stage and (not args.project or args.action != "search"):
         parser.error("--stage 需要 search 和 --project")
@@ -182,7 +184,7 @@ def main():
             result.update(query=args.query,hits=hits,suggestion=suggestion)
             if args.stage:
                 dest = workspace/args.project/("overlap_"+args.stage+".md")
-                if dest.is_symlink() or (dest.exists() and not dest.read_text(encoding="utf-8").startswith("# 笔记重合检查\n")):
+                if linked(dest) or (dest.exists() and not dest.read_text(encoding="utf-8").startswith("# 笔记重合检查\n")):
                     raise ValueError("报告路径已被占用")
                 dest.parent.mkdir(parents=True,exist_ok=True)
                 dest.write_text(report(result),encoding="utf-8")

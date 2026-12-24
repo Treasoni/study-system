@@ -9,20 +9,39 @@ permissions:
 
 jobs:
   validate:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: utf-8
+      PYTHONDONTWRITEBYTECODE: "1"
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.12"
       - uses: actions/setup-node@v4
         with:
           node-version: "24.15.0"
           cache: npm
-      - name: Ensure ripgrep is available
+      - name: Install optional Unix maintenance tools
+        if: runner.os == 'Linux'
         run: command -v rg || (sudo apt-get update && sudo apt-get install -y ripgrep)
+      - name: Install optional macOS maintenance tools
+        if: runner.os == 'macOS'
+        run: command -v rg || brew install ripgrep
+      - name: Check native Windows shell before dependency installation
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: npm run study:doctor -- --json
+      - name: Check native Unix environment before dependency installation
+        if: runner.os != 'Windows'
+        run: npm run study:doctor -- --json
       - name: Generate local agent files from a clean checkout
         run: npm run ai:setup
       - name: Reject stale source indexes and entry points
@@ -33,6 +52,10 @@ jobs:
         run: npm run study:release
       - name: Check stable tag and public distribution requirements
         if: startsWith(github.ref, 'refs/tags/v')
-        run: npm run study:release -- --public --tag "$GITHUB_REF_NAME"
+        shell: pwsh
+        run: npm run study:release -- --public --tag "$env:GITHUB_REF_NAME"
       - name: Exercise a fresh install and upgrade against a local origin
+        run: npm run test:distribution
+      - name: Check legacy shell distribution entry
+        if: runner.os == 'Linux'
         run: bash tests/distribution.sh

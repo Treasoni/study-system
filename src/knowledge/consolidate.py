@@ -12,6 +12,7 @@ from urllib.parse import unquote
 
 from grouping import SYNONYMS, build, digest, report
 from index import settings, sources
+from study_paths import linked, valid_slug
 from merge import combined, differences
 
 
@@ -27,7 +28,7 @@ def safe(path):
 
 def write(path, body):
     safe(path)
-    with NamedTemporaryFile("w", dir=path.parent, encoding="utf-8", delete=False) as tmp:
+    with NamedTemporaryFile("w", dir=path.parent, encoding="utf-8", newline="\n", delete=False) as tmp:
         tmp.write(body)
     Path(tmp.name).replace(path)
 
@@ -37,11 +38,13 @@ def read(path):
 
 
 def scan(args, folder, config):
+    if any(linked(root) for root in args.vault):
+        raise ValueError("笔记库目录不能是链接")
     vaults = [p.resolve() for p in args.vault]
     files = args.files or []
     if files and vaults:
         raise ValueError("--files 和 --vault 请选择一种范围")
-    if any(p.is_symlink() or not p.is_file() or p.suffix.lower()!=".md" for p in files):
+    if any(linked(p) or not p.is_file() or p.suffix.lower()!=".md" for p in files):
         raise ValueError("仅接受指定的普通 Markdown 文件")
     if any(folder.is_relative_to(p) or p.is_relative_to(folder) for p in vaults):
         raise ValueError("来源与整合目录不能嵌套")
@@ -83,7 +86,8 @@ def originals(group):
         data = path.read_bytes()
         if digest(data)!=source["sha256"]:
             raise ValueError(f"原文有变化，需重新分组：{path}")
-        result[path] = data.decode("utf-8-sig")
+        # Fingerprint original bytes above, then use the same line endings as read_text.
+        result[path] = data.decode("utf-8-sig").replace("\r\n","\n").replace("\r","\n")
     return result
 
 
@@ -190,7 +194,7 @@ def main():
     config = settings()
     args.workspace = (args.workspace or config["workspace"]).resolve()
     slug = args.project or re.sub(r"[^\w-]+","-",args.topic.lower()).strip("-") or "consolidate"
-    if not re.fullmatch(r"[\w-]+",slug) or slug=="workflow-runs":
+    if not valid_slug(slug):
         parser.error("项目名称无效")
     folder = safe(args.workspace/slug/"consolidation")
     if args.action=="group" and not args.prepare:

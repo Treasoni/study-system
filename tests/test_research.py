@@ -85,7 +85,7 @@ class ResearchTests(unittest.TestCase):
 
     def test_legacy_browser_entry_is_preserved(self):
         result = subprocess.CompletedProcess([],0,BODY+"\n<!-- 来源: url -->","")
-        with patch.object(fetch.subprocess,"run",return_value=result) as invoke:
+        with patch.object(fetch,"crawler_python",return_value=Path(sys.executable)), patch.object(fetch.subprocess,"run",return_value=result) as invoke:
             self.assertEqual(fetch.browser(URL,"article"),BODY)
             command = invoke.call_args.args[0]
             self.assertTrue(Path(command[1]).is_file())

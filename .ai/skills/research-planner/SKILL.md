@@ -98,7 +98,7 @@ orchestrator 将根据 `workflow_id` 定位 `.ai/workflows/learning-note-flow/wo
 
 ### Step 4: 生成意图文件
 
-读取返回的状态文件。新运行通过 `.ai/scripts/todo-state.sh "$RUN_STATE_FILE" start P0` 开始。若编排器返回了已有运行，依照其实际阶段恢复。
+读取返回的状态文件。新运行通过 `npm run workflow:state -- "<状态文件>" start P0` 开始。若编排器返回了已有运行，依照其实际阶段恢复。
 
 基于用户确认的方向，生成意图文件:
 

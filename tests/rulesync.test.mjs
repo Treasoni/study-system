@@ -10,7 +10,7 @@ import test from 'node:test'
 import { load } from 'js-yaml'
 import { parse } from 'smol-toml'
 
-const read = file => readFileSync(file, 'utf8')
+const read = file => readFileSync(file, 'utf8').replace(/\r\n/g,'\n')
 const json = file => JSON.parse(read(file))
 function markdown(file) {
   const [, header, body] = read(file).match(/^---\n([\s\S]+?)\n---\n([\s\S]*)$/)
@@ -22,12 +22,12 @@ function checkout(t) {
   const root = mkdtempSync(join(tmpdir(), 'study system '))
   t.after(() => rmSync(root, { recursive: true, force: true }))
   const path = file => join(root, file)
-  for (const file of ['.ai', 'tools/agent-templates', 'docs/ai', 'docs/distribution.md', 'examples/learning', 'README.md', 'rulesync.jsonc']) {
+  for (const file of ['.ai', 'src/cli.mjs', 'src/runtime.mjs', 'package.json', 'tools/agent-templates', 'docs/ai', 'docs/distribution.md', 'examples/learning', 'README.md', 'CHANGELOG.md', 'rulesync.jsonc']) {
     cpSync(file, path(file), { recursive: true })
   }
-  symlinkSync(resolve('node_modules'), path('node_modules'), 'dir')
+  symlinkSync(resolve('node_modules'), path('node_modules'), process.platform==='win32'?'junction':'dir')
   function run(action, success = true) {
-    const result = spawnSync('bash', ['.ai/scripts/sync.sh', action], { cwd: root, encoding: 'utf8' })
+    const result = spawnSync(process.execPath, ['src/cli.mjs', 'ai:'+action], { cwd: root, encoding: 'utf8' })
     const output = result.stdout + result.stderr
     if (success) assert.equal(result.status, 0, output)
     else assert.ok(result.status > 0, output)
@@ -185,7 +185,7 @@ test('MCP conversion, independent settings, existing hooks and external skills s
   mkdirSync(path('.codex'))
   mkdirSync(path('personal'))
   writeFileSync(path('personal/SKILL.md'), 'local only')
-  symlinkSync('../../personal', path('.claude/skills/personal'), 'dir')
+  symlinkSync(process.platform==='win32'?path('personal'):'../../personal', path('.claude/skills/personal'), process.platform==='win32'?'junction':'dir')
   writeFileSync(path('.claude/settings.local.json'), '{"env":{"LANG":"C"}}')
   writeFileSync(path('.claude/settings.json'), JSON.stringify({
     permissions: { allow: ['Read'] },
@@ -208,9 +208,9 @@ test('MCP conversion, independent settings, existing hooks and external skills s
   const claude = json(path('.claude/settings.json'))
   assert.deepEqual(claude.permissions.allow, ['Read'])
   assert.deepEqual(claude.hooks.SessionStart.flatMap(g => g.hooks.map(h => h.command)).sort(),
-    ['echo local', 'python3 .ai/hooks/read_learnings.py'])
+    ['echo local', 'node src/cli.mjs python .ai/hooks/read_learnings.py'])
   assert.equal(read(path('.claude/settings.local.json')), '{"env":{"LANG":"C"}}')
-  assert.equal(readlinkSync(path('.claude/skills/personal')), '../../personal')
+  assert.equal(resolve(path('.claude/skills'),readlinkSync(path('.claude/skills/personal'))),path('personal'))
   assert.equal(read(path('personal/SKILL.md')), 'local only')
 })
 
@@ -231,4 +231,13 @@ test('both entry points lead to the same handoff and invalid memory is rejected'
   assert.match(failure, /invalid or duplicated task/)
   assert.match(failure, /broken link missing.md/)
   assert.match(failure, /missing docs\/ai\/issues.md/)
+})
+
+test('a different Rulesync version cannot silently regenerate client settings',t=>{
+  const {path,run}=checkout(t)
+  const pkg=json(path('package.json'))
+  pkg.devDependencies.rulesync='0.0.0'
+  writeFileSync(path('package.json'),JSON.stringify(pkg))
+  assert.match(run('sync',false),/Rulesync 版本/)
+  assert.ok(!existsSync(path('.codex/hooks.json')))
 })

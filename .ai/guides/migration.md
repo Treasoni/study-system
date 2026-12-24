@@ -65,17 +65,17 @@ npm run study:migrate -- rollback --run "编号" --confirm "回滚码"
 
 ## Agent 使用同一条导入工作流
 
-每阶段先读命名状态，用 `todo-state.sh` 启动。交付阶段产物后通过 `workflow:check`，等待用户真实确认，再 confirm 和 complete。审阅码只绑定版本。命令不能代替用户决定。
+每阶段先读命名状态，用 `npm run workflow:state --` 启动。交付阶段产物后通过 `workflow:check`，等待用户真实确认，再 confirm 和 complete。审阅码只绑定版本。命令不能代替用户决定。
 
 | 阶段 | 迁移模式操作 |
 | --- | --- |
-| P0 | 用 legacy-note-importer 和 workflow-orchestrator 创建或恢复 legacy-note-import-flow。新项目启动 P0 后运行 `.ai/scripts/todo-state.sh "$RUN_STATE_FILE" mode P0 migrate "用户指定迁移范围"`。将目录、类型、目标、批次、原件保护写入 00_import_intent.md。 |
-| P1 | scan 命令追加 `--state "$RUN_STATE_FILE"`，写出 01_inventory.md、inventory.csv。核对排除项和风险。 |
+| P0 | 用 legacy-note-importer 和 workflow-orchestrator 创建或恢复 legacy-note-import-flow。新项目启动 P0 后运行 `npm run workflow:state -- "<状态文件>" mode P0 migrate "用户指定迁移范围"`。将目录、类型、目标、批次、原件保护写入 00_import_intent.md。 |
+| P1 | scan 命令追加 `--state "<状态文件>"`，写出 01_inventory.md、inventory.csv。核对排除项和风险。 |
 | P2 | plan 使用相同来源并追加同一个 `--state`，生成 02_migration_plan.md 和 migration.json。需要讨论分类时，先用独立计划试排，确定后再绑定状态。已有工作流产物不覆盖。展示逐项映射、风险和首批范围。用户确认后状态脚本绑定计划。 |
 | P3 | 仅对已批准的编号执行 apply，分批时先 status 再 resume。完成自动校验后生成 03_batch_log.md。展示原文对照、附件、复核项和检查结果。阶段检查会重新核实原件和实际输出。 |
 | P4 | 需要内容更新时另做工作区草稿，保持已验证副本稳定。用户同意跳过时先启动 P4 再按规则 skip。 |
 | P5 | 明确交付位置，写 04_import_report.md，记录运行编号、清单、待复核项、索引与回滚范围。需要正式发布时按 [Obsidian 规范](obsidian/note-system.md)检查、确认目标与差异，再发布并核对附件与 MOC。 |
 
-如果 P3 已被 block，先用 `.ai/scripts/todo-state.sh "$RUN_STATE_FILE" resume P3 "阻塞解除依据"` 核实计划、原件和已有副本。再查 `status`，planned 使用首次 apply 流程，running 用 `study:migrate -- resume --run "编号"` 续批。仅中断未 block 时无需恢复工作流。
+如果 P3 已被 block，先用 `npm run workflow:state -- "<状态文件>" resume P3 "阻塞解除依据"` 核实计划、原件和已有副本。再查 `status`，planned 使用首次 apply 流程，running 用 `study:migrate -- resume --run "编号"` 续批。仅中断未 block 时无需恢复工作流。
 
 回滚需要另行取得用户明确确认。回滚后保留原工作流记录，未完成的工作流记录阻塞原因，重新规划使用独立项目。

@@ -1,5 +1,6 @@
+import { python } from '../runtime.mjs'
 import fs from 'node:fs'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { randomUUID } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
@@ -47,13 +48,14 @@ async function main() {
   const options = Object.fromEntries([...commands[command],'runs-dir'].map(name=>[name,{type:'string'}]))
   if (options['include-note']) options['include-note'].multiple=true
   const {values:v} = parseArgs({args,options})
+  if (v['include-note']) v['include-note']=v['include-note'].map(s=>s.replaceAll('\\','/'))
   ensure(Object.values(v).every(s=>[s].flat().every(x=>x.trim())),'参数不能为空')
   if (command==='scan') {
     const scan = inventory(v.source,v.type,v['include-note'])
     if (v.state) await withProject(v.state,'P1',()=>inventoryReport(scan,absolute(v.state)))
     return {...scan,counts:counts(scan.files)}
   }
-  const runs = absolute(v['runs-dir'] || execFileSync('python3',['-B',join(import.meta.dirname,'../study_paths.py'),'migrations'],
+  const runs = absolute(v['runs-dir'] || execFileSync(python(),['-B',join(import.meta.dirname,'../study_paths.py'),'migrations'],
     {encoding:'utf8'}).trimEnd())
   if (command==='plan') return withProject(v.state,'P2',async()=>{
     const id = randomUUID().replaceAll('-','')
@@ -81,7 +83,7 @@ async function main() {
   }
   ensure(Boolean(v.run)!==Boolean(v.plan),'请指定 --run 或 --plan')
   const dir = v.plan ? dirname(absolute(v.plan)) : child(runs,v.run)
-  ensure(idPattern.test(dir.split('/').at(-1)) && (!v.plan || absolute(v.plan)===join(dir,'migration-plan.json')),
+  ensure(idPattern.test(basename(dir)) && (!v.plan || absolute(v.plan)===join(dir,'migration-plan.json')),
     '无效运行编号或计划文件')
   if (command==='status') return summary(openRun(dir))
   return locked(dir,async()=>{

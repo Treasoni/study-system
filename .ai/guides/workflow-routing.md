@@ -30,9 +30,9 @@ workspace/workflow-runs/*.workflow.md                   # active run state
 - If no run exists, create a named state file from the workflow's `state-template.md`.
 - Name state files after the task or feature, not `todo.md`, unless the project has exactly one workflow.
 - Every phase must read the active state file before acting.
-- Phase state must be changed only through `.ai/scripts/todo-state.sh`.
+- Phase state must be changed only through `npm run workflow:state --`.
 - Each workflow directory must have a `routing.yaml`; it is the source of truth for the generated table above.
-- After creating, changing, renaming, or deleting a workflow, run `.ai/scripts/sync-workflow-routing.sh`. Use `.ai/scripts/sync-workflow-routing.sh --check` in pre-commit or CI.
+- After creating, changing, renaming, or deleting a workflow, run `npm run workflow:routing --`. Use `npm run workflow:routing -- --check` in pre-commit or CI.
 
 ## Active Runs
 

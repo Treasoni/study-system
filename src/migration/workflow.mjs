@@ -1,5 +1,7 @@
 import fs from 'node:fs'
-import { spawnSync } from 'node:child_process'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { python } from '../runtime.mjs'
 import { dirname, join } from 'node:path'
 import { load } from 'js-yaml'
 import { absolute, child, ensure, json, locked, sha, stat, within } from './storage.mjs'
@@ -21,15 +23,23 @@ function context(state,phase) {
 export async function withProject(state,phase,operation) {
   if (!state) return operation()
   const path = absolute(state)
-  const {root} = context(path,phase)
-  const fd = fs.openSync(root,fs.constants.O_RDONLY | fs.constants.O_DIRECTORY | fs.constants.O_NOFOLLOW)
+  context(path,phase)
+  // A pipe keeps the portable Python lock alive until this operation exits,
+  // also releasing it if the parent disappears without running finally.
+  const guard = spawn(python(),['-B',join(import.meta.dirname,'../workflow/guard.py'),'acquire',path],
+    {stdio:['pipe','pipe','pipe'],windowsHide:true})
+  let error=''
+  guard.stderr.setEncoding('utf8').on('data',data=>{error+=data})
+  const closed = once(guard,'close')
   try {
-    const lock = spawnSync('python3',['-B',join(import.meta.dirname,'../workflow/guard.py'),'acquire',path],
-      {stdio:['ignore','ignore','pipe',fd],encoding:'utf8'})
-    ensure(lock.status===0,lock.stderr?.trim() || '无法取得项目锁')
+    const ready = await Promise.race([once(guard.stdout,'data'),closed.then(()=>null)])
+    ensure(ready && ready[0].toString().trim()==='locked',error.trim() || '无法取得项目锁')
     context(path,phase)
     return await operation()
-  } finally { fs.closeSync(fd) }
+  } finally {
+    guard.stdin.end()
+    await closed
+  }
 }
 
 // Replays are safe, even when interrupted between two workflow artifacts.

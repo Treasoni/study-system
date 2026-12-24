@@ -110,25 +110,7 @@ publish_mode: copy | overwrite | patch
 
 **启动时必须确定当前命名 workflow state file 并读取它：**
 
-```bash
-WORKSPACE_PATH="${WORKSPACE_PATH:-./workspace}"
-WORKFLOW_STATE_FILE="${WORKFLOW_STATE_FILE:-${RUN_STATE_FILE:-}}"
-
-if [ -z "$WORKFLOW_STATE_FILE" ]; then
-  echo "请提供 WORKFLOW_STATE_FILE，路径应位于 workspace/workflow-runs/*.workflow.md"
-  exit 1
-fi
-
-if [ ! -f "$WORKFLOW_STATE_FILE" ]; then
-  echo "workflow state file 不存在：$WORKFLOW_STATE_FILE"
-  exit 1
-fi
-
-cat "$WORKFLOW_STATE_FILE"
-
-PROJECT_SLUG="$(awk -F': *' '/^project_slug:/ {gsub(/^"|"$/, "", $2); print $2; exit}' "$WORKFLOW_STATE_FILE")"
-PROJECT_DIR="${WORKSPACE_PATH}/${PROJECT_SLUG}"
-```
+运行 `npm run --silent study:paths` 获取工作区目录。读取主 Agent 传入的命名状态文件，取 YAML 中的 `project_slug`，以工作区下同名目录作为 PROJECT_DIR。缺少文件时停止并请求正确路径。
 
 **状态检查：**
 - 如果 workflow state file 不存在：提示用户先运行 `/research-planner` 创建运行状态文件。
@@ -139,7 +121,7 @@ PROJECT_DIR="${WORKSPACE_PATH}/${PROJECT_SLUG}"
 **更新 workflow state：**
 ```bash
 # 将阶段 6 标记为进行中
-.ai/scripts/todo-state.sh "$WORKFLOW_STATE_FILE" start P6
+npm run workflow:state -- "<状态文件>" start P6
 ```
 
 完成草稿检查后按下方确认步骤记录状态。
@@ -297,9 +279,9 @@ PROJECT_DIR="${WORKSPACE_PATH}/${PROJECT_SLUG}"
 
 **用户确认草稿、目标及必要的覆盖授权后，主 Agent 仅在新版学习工作流 P6 先 confirm，再按发布指南写入，成功后 complete，之后才询问是否在 P7 同步 MOC。仅保留项目成稿时无需外部写入。**
 ```bash
-.ai/scripts/todo-state.sh "$WORKFLOW_STATE_FILE" confirm P6 "用户确认草稿与目标"
+npm run workflow:state -- "<状态文件>" confirm P6 "用户确认草稿与目标"
 # 若目标是 vault，先按指南发布，失败时留在当前阶段
-.ai/scripts/todo-state.sh "$WORKFLOW_STATE_FILE" complete P6
+npm run workflow:state -- "<状态文件>" complete P6
 ```
 
 ## 美化模板库

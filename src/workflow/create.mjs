@@ -1,3 +1,5 @@
+import { portableName, requireLinks } from '../migration/storage.mjs'
+import { python } from '../runtime.mjs'
 import { existsSync, lstatSync, mkdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { execFileSync } from 'node:child_process'
@@ -7,10 +9,10 @@ import { load } from 'js-yaml'
 try {
   const [flow, topic, slug, id = slug] = process.argv.slice(2)
   if (!/^[a-z0-9-]+$/.test(flow ?? '') || !topic?.trim() || /[\r\n]/.test(topic) ||
-      ![slug,id].every(value => /^[\p{L}\p{N}_-]+$/u.test(value ?? '')) || slug === 'workflow-runs')
+      ![slug,id].every(value => portableName(value) && /^[\p{L}\p{N}_-]+$/u.test(value ?? '')) || slug.toLowerCase() === 'workflow-runs')
     throw Error('用法：node src/workflow/create.mjs <workflow_id> <单行主题> <project_slug> [run_id]')
   const template = readFileSync(join('.ai/workflows',flow,'state-template.md'),'utf8')
-  const workspace = resolve(process.env.WORKSPACE_PATH || execFileSync('python3',['-B','src/study_paths.py','workspace'],{encoding:'utf8'}).trimEnd())
+  const workspace = resolve(process.env.WORKSPACE_PATH || execFileSync(python(),['-B','src/study_paths.py','workspace'],{encoding:'utf8'}).trimEnd())
   const runs = join(workspace,'workflow-runs')
   const project = join(workspace,slug)
   const state = join(runs,id+'.workflow.md')
@@ -27,7 +29,8 @@ try {
   if (meta.workflow_id!==flow || meta.workflow_version!==2 || meta.topic!==topic ||
       meta.project_slug!==slug || meta.run_id!==id) throw Error('工作流模板与输入不一致')
   mkdirSync(runs,{recursive:true})
-  execFileSync('python3',['-B',join(import.meta.dirname,'guard.py'),'create',state],
+  requireLinks(runs)
+  execFileSync(python(),['-B',join(import.meta.dirname,'guard.py'),'create',state],
     {input:text,stdio:['pipe','inherit','inherit']})
   console.log(state)
 } catch (e) {

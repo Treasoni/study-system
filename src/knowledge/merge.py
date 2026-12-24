@@ -7,7 +7,7 @@ import sys
 from tempfile import mkdtemp
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from study_paths import settings
+from study_paths import linked, settings, valid_slug
 
 
 def combined(originals):
@@ -33,16 +33,16 @@ def main():
     parser.add_argument("--workspace", type=Path, default=settings()["workspace"])
     parser.add_argument("--draft", type=Path, help="use the Agent's revised draft to regenerate comparisons")
     args = parser.parse_args()
-    if len({p.resolve() for p in args.sources}) < 2 or not re.fullmatch(r"[\w-]+",args.project):
+    if len({p.resolve() for p in args.sources}) < 2 or not valid_slug(args.project):
         parser.error("请指定至少两篇不同笔记和有效的项目名称")
     originals = {}
     for source in args.sources:
-        if source.suffix.lower() != ".md" or source.is_symlink():
+        if source.suffix.lower() != ".md" or linked(source):
             parser.error("仅接受用户选定的 Markdown 普通文件")
         originals[source.resolve()] = source.read_text(encoding="utf-8")
     project = args.workspace.resolve()/args.project
     out = project/"output"
-    if project.is_symlink() or out.is_symlink():
+    if linked(project) or linked(out):
         parser.error("工作区不能是链接")
     out.mkdir(parents=True, exist_ok=True)
     if args.draft:

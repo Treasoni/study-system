@@ -12,7 +12,7 @@ codexcli:
 
 记录真实发生的学习和错误。不要为了“显得有产出”编造条目；质量比数量重要。
 
-先从仓库根目录执行 `LEARNINGS_DIR="$(python3 -B src/study_paths.py learnings)"`，后续使用返回的个人目录。已初始化的用户禁止改写仓库中的经验模板。
+先从仓库根目录执行 `npm run --silent study:paths -- learnings`，后续使用返回的个人目录。已初始化的用户禁止改写仓库中的经验模板。
 
 ## 选择处理方式
 
@@ -21,15 +21,11 @@ codexcli:
 
 ## Step 1: 检查压缩阈值
 
-```bash
-wc -l "$LEARNINGS_DIR/LEARNINGS.md" "$LEARNINGS_DIR/ERRORS.md" 2>/dev/null || true
-```
+读取个人目录已有的 LEARNINGS.md 和 ERRORS.md 并统计各自行数。
 
 ## Step 2: 确保目录存在
 
-```bash
-mkdir -p "$LEARNINGS_DIR/archive"
-```
+在个人目录中创建缺失的 archive 子目录，保留现有文件。
 
 若文件不存在，创建最小头部：
 

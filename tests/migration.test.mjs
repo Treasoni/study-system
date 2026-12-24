@@ -13,6 +13,13 @@ function write(name,text) {
   fs.writeFileSync(name,text)
   return name
 }
+function sourceLink(target,path) {
+  try { fs.symlinkSync(target,path) }
+  catch (err) {
+    if(process.platform!=='win32'||err.code!=='EPERM') throw err
+    fs.symlinkSync(dirname(target),path,'junction')
+  }
+}
 function fixture(t) {
   const root = fs.realpathSync(fs.mkdtempSync(join(tmpdir(),'旧项目 migration ')))
   t.after(()=>fs.rmSync(root,{recursive:true,force:true}))
@@ -130,7 +137,7 @@ test('legacy output separated from private archive, v1 state and ambiguous todo 
   assert.ok(!fs.existsSync(join(p.target,'.codex')))
   cli('verify','--run',p.run)
   const oldRun = join(p.target,'workspace/workflow-runs/mqtt.workflow.md')
-  const resumed = spawnSync('bash',['.ai/scripts/todo-state.sh',oldRun,'start','P0'],{encoding:'utf8'})
+  const resumed = spawnSync(process.execPath,['src/cli.mjs','workflow:state',oldRun,'start','P0'],{encoding:'utf8'})
   assert.equal(resumed.status,0,resumed.stderr)
   assert.match(read(oldRun),/current_status: in_progress/)
   assert.deepEqual(undo(p).kept,['workspace/workflow-runs/mqtt.workflow.md'])
@@ -141,7 +148,7 @@ test('preserved tree, approved folder overrides, no nested or existing destinati
   const {root,source,put,cli,plan,apply} = fixture(t)
   const a = put('A/x.md','# 标题\n正文')
   put('B/y.md','[跳转](../A/x.md)')
-  fs.symlinkSync(a,join(source,'link.md'))
+  sourceLink(a,join(source,'link.md'))
   const mapping = write(join(root,'mapping.json'),JSON.stringify({'A/x.md':'基础/新.md'}))
   const p = plan('--layout','preserve','--map',mapping,'--target',join(root,'待核对'))
   assert.deepEqual(json(p.plan).skipped,['link.md'])
@@ -207,14 +214,14 @@ test('resume and rollback never follow a replaced folder or a source link',t=>{
   apply(p,'--batch-size','1')
   const dir = join(p.target,'vault')
   fs.renameSync(dir,join(root,'moved'))
-  fs.symlinkSync(source,dir)
+  fs.symlinkSync(source,dir,process.platform==='win32'?'junction':'dir')
   cli(/符号链接/,'resume','--run',p.run)
   assert.equal(undo(p).kept.length,1)
   assert.equal(read(join(source,'a.md')),'# A')
   const q = plan()
   apply(q,'--batch-size','1')
   fs.unlinkSync(join(source,'b.md'))
-  fs.symlinkSync(join(root,'moved/01-Knowledge/A.md'),join(source,'b.md'))
+  sourceLink(join(root,'moved/01-Knowledge/A.md'),join(source,'b.md'))
   cli(/来源清单/,'resume','--run',q.run)
   undo(q)
   assert.equal(fs.existsSync(q.target),false)
@@ -253,7 +260,7 @@ test('pre-named workflow todo becomes recoverable v1, with prior markers but no 
   assert.equal(meta.workflow_version,1)
   assert.equal(meta.current_phase,'P1')
   assert.equal(meta.confirmed_phases,'')
-  const advance = action=>spawnSync('bash',['.ai/scripts/todo-state.sh',named,action,'P1','复核通过'],{encoding:'utf8'})
+  const advance = action=>spawnSync(process.execPath,['src/cli.mjs','workflow:state',named,action,'P1','复核通过'],{encoding:'utf8'})
   assert.notEqual(advance('complete').status,0)
   assert.equal(advance('confirm').status,0)
   assert.equal(advance('complete').status,0)

@@ -142,9 +142,9 @@ moc_path: "{可选}"
 ## Status Rules
 
 - 每阶段开始前读取 `${WORKFLOW_STATE_FILE}`。
-- 使用 `.ai/scripts/todo-state.sh "${WORKFLOW_STATE_FILE}" start PN` 将当前阶段改为 `[PN] 🔲 进行中`。
-- 阶段产物写完、用户确认后，先运行 `.ai/scripts/todo-state.sh "${WORKFLOW_STATE_FILE}" confirm PN "用户确认内容"`，再使用 `.ai/scripts/todo-state.sh "${WORKFLOW_STATE_FILE}" complete PN` 改为 `[PN] ✅ 已完成`。
-- 可选阶段不执行时，使用 `.ai/scripts/todo-state.sh "${WORKFLOW_STATE_FILE}" skip PN "原因"` 明确跳过。
+- 使用 `npm run workflow:state -- "<状态文件>" start PN` 将当前阶段改为 `[PN] 🔲 进行中`。
+- 阶段产物写完、用户确认后，先运行 `npm run workflow:state -- "<状态文件>" confirm PN "用户确认内容"`，再使用 `npm run workflow:state -- "<状态文件>" complete PN` 改为 `[PN] ✅ 已完成`。
+- 可选阶段不执行时，使用 `npm run workflow:state -- "<状态文件>" skip PN "原因"` 明确跳过。
 - 出现不确定覆盖、重复标题、大量破损链接时，记录到 workflow state file 异常记录并停在当前阶段。
 
 ## User-Facing Start

@@ -493,7 +493,7 @@ def install_skill(skills_dir: pathlib.Path, dry_run: bool) -> None:
 
 def create_registry_skeleton(path: pathlib.Path, list_heading: str, next_heading: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(registry_skeleton_text(list_heading, next_heading), encoding="utf-8")
+    path.write_bytes(registry_skeleton_text(list_heading, next_heading).encode("utf-8"))
 
 
 def main():
@@ -628,7 +628,7 @@ def main():
 
     # Step 10: Write back
     if new_text != text:
-        invocation_file.write_text(new_text, encoding="utf-8")
+        invocation_file.write_bytes(new_text.encode("utf-8"))
     print(f"\n[OK] 已更新 {invocation_file}")
 
     if added_names or removed_names:

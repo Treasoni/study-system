@@ -15,7 +15,7 @@ Produce reusable, source-backed research without repeatedly loading page bodies 
 ## Contract
 
 - Read `.ai/guides/common/prompt-cache.md` and the active `WORKFLOW_STATE_FILE` before work.
-- The YAML frontmatter in the state file is authoritative. Use `.ai/scripts/todo-state.sh` for every phase transition.
+- The YAML frontmatter in the state file is authoritative. Use `npm run workflow:state --` for every phase transition.
 - Run only P1 when P1 is pending; run only P2 when P1 is complete and P2 is pending. Stop at every user gate.
 - Write artifacts under `${WORKSPACE_PATH:-./workspace}/${PROJECT_SLUG}/`; never require a vault path.
 
