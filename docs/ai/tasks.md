@@ -8,6 +8,7 @@
 | AI-02 | 建立项目记忆和跨端验证 | Codex | 已完成 | docs/ai、README、tests、CI |
 | AI-03 | 兼容迁移前已打开的 Codex 会话 | Codex | 已完成 | 旧 Stop 入口及回归测试 |
 | AI-04 | 合并技能入口，集中维护模板与 profiles | Codex | 已完成 | .ai、tools/agent-templates、双端入口、文档和测试 |
+| AI-05 | 阶段产物、写作质量、知识复用与分层采集 | Codex | 已完成 | src、.ai、依赖、文档与回归测试 |
 
 ## 交接约定
 

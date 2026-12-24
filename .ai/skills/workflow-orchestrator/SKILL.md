@@ -70,6 +70,8 @@ workspace/workflow-runs/{run-id}.workflow.md
 
 `workflow-orchestrator` 只使用 `.ai/workflows/{workflow-id}/state-template.md`。旧的 `templates/*-todo.md` 结构已经废弃，不再作为回退来源。
 
+新模板固定 `workflow_version: 2`，不得为绕过校验改为 1。创建后主 Agent 在各阶段调用 `npm run workflow:check -- <运行文件>`，修复产物再展示。恢复旧运行时保留原始版本、路径和已有产物。状态文件固定在工作区的 workflow-runs 下，与项目产物目录同级。
+
 ## 实例化流程
 
 1. 读取 `.ai/guides/workflow-routing.md`，确认 `workflow_id` 存在。
@@ -83,49 +85,10 @@ workspace/workflow-runs/{run-id}.workflow.md
 
 ## 渲染规则
 
-替换模板中的通用占位符：
-
-```text
-{workflow_id}
-{topic}
-{project_slug}
-{run_id}
-{date}
-{completed_chapters}
-{total_chapters}
-```
-
-最小 shell 逻辑：
+在仓库根目录调用项目创建脚本。主题使用单行原文，保留斜杠、引号和特殊字符。项目和运行标识只用字母、数字、下划线或连字符，使用路由约定的前缀。创建前核实项目目录归属，独立修订用新的项目和运行标识。脚本只创建新文件，发现同名运行时读取原状态并核对，禁止覆盖。
 
 ```bash
-WORKFLOW_ID="${workflow_id:-${workflow}}"
-TOPIC="${topic}"
-PROJECT_SLUG="${project_slug:-$(printf '%s' "$TOPIC" | tr '[:upper:]' '[:lower:]' | tr ' ' '-')}"
-RUN_ID="${run_id:-$PROJECT_SLUG}"
-WORKSPACE_PATH="${WORKSPACE_PATH:-./workspace}"
-
-WORKFLOW_DIR=".ai/workflows/${WORKFLOW_ID}"
-STATE_TEMPLATE="${WORKFLOW_DIR}/state-template.md"
-RUNS_DIR="${WORKSPACE_PATH}/workflow-runs"
-RUN_STATE_FILE="${RUNS_DIR}/${RUN_ID}.workflow.md"
-PROJECT_DIR="${WORKSPACE_PATH}/${PROJECT_SLUG}"
-
-mkdir -p "$RUNS_DIR" "$PROJECT_DIR"
-
-if [ -f "$RUN_STATE_FILE" ]; then
-  echo "已有运行状态文件: $RUN_STATE_FILE"
-  echo "请恢复该运行，不要重复创建。"
-  exit 0
-fi
-
-sed -e "s/{workflow_id}/${WORKFLOW_ID}/g" \
-    -e "s/{topic}/${TOPIC}/g" \
-    -e "s/{project_slug}/${PROJECT_SLUG}/g" \
-    -e "s/{run_id}/${RUN_ID}/g" \
-    -e "s/{date}/$(date +%Y-%m-%d)/g" \
-    -e "s/{completed_chapters}/0/g" \
-    -e "s/{total_chapters}/待大纲确定/g" \
-    "$STATE_TEMPLATE" > "$RUN_STATE_FILE"
+RUN_STATE_FILE="$(node src/workflow/create.mjs "$workflow_id" "$topic" "$project_slug" "$run_id")" || exit 1
 ```
 
 ## 可用工作流

@@ -9,10 +9,22 @@
     "ai:preview": "bash .ai/scripts/sync.sh preview",
     "ai:sync": "bash .ai/scripts/sync.sh sync",
     "ai:check": "bash .ai/scripts/sync.sh check",
+    "workflow:check": "node src/workflow/check.mjs",
+    "note:check": "node src/quality/check.mjs",
+    "note:publish": "node src/publishing/publish.mjs",
+    "knowledge:index": "python3 src/knowledge/index.py index",
+    "knowledge:search": "python3 src/knowledge/index.py search",
+    "knowledge:merge": "python3 src/knowledge/merge.py",
+    "research:setup": "python3 -m venv .venv-research && .venv-research/bin/python -m pip install -r src/research/requirements.txt",
+    "research:test": ".venv-research/bin/python -B tests/research_local.py",
+    "research:fetch": "python3 src/research/fetch.py",
     "test": "bash tests/run.sh"
   },
   "devDependencies": {
     "js-yaml": "5.6.0",
+    "jsdom": "31.3.0",
+    "markdown-it": "15.2.1",
+    "mermaid": "13.0.0",
     "rulesync": "53.1.0",
     "smol-toml": "1.9.1"
   }

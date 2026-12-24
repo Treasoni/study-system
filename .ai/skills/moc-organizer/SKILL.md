@@ -5,6 +5,8 @@ description: 为 Obsidian 生成或更新 MOC（Map of Content）目录笔记。
 
 # MOC Organizer
 
+草稿和发布遵循 `.ai/guides/obsidian/note-system.md`。所有写入先在工作区准备副本，逐份执行 `npm run note:check -- <草稿>`，先展示结果和差异并获得用户确认，再用 `npm run note:publish` 发布。即使选择 patch 或覆盖模式，也要单独确认修改原文。
+
 维护 Obsidian MOC 目录笔记。
 
 ## Inputs

@@ -40,35 +40,27 @@ Before writing any chapter, read these files to understand the full picture:
 2. Read `03_outline.md` to understand the current chapter's scope and key points
 3. Read `02_deep_research.md` to find relevant research content for this chapter
 4. Check if previous chapters exist in `${WORKSPACE_PATH:-./workspace}/${PROJECT_SLUG}/chapters/` to ensure continuity
-   - 并行派发（同一消息启动多个 writer）时：不要读取上一章文件（存在竞态），过渡语按 `03_outline.md` 自包含撰写
+   - Wait for the previous chapter to be approved before starting the next one.
 
 ### Step 2: Write the Chapter
 
 #### Chapter Structure
-Every chapter must follow this structure:
-
-**Opening (2-3 sentences)**: Clearly state what problem or question this chapter addresses. Hook the reader by explaining why this matters.
-
-**Body**: Expand on the outline's key points for this chapter. Organize logically with clear section headings (##, ###).
-
-**Closing**:
-- Chapter summary: 3-5 bullet points of key takeaways
-- Next chapter preview: 1-2 sentences hinting at what comes next, creating a bridge
+Read the approved `00_intent.md` and, for v2, `writing_sample.md` before drafting. For older runs use the original intent and recorded feedback when no sample exists. Answer the assigned core question at its agreed depth. Use the approved sample to match terminology, detail and pacing. Explain missing prerequisites before a worked example. Skip familiar background and exclusions. Openings, summaries, analogies, previews and transitions are optional. Prefer a short direct answer for review notes.
 
 #### Writing Style by Note Type
 
 **实战笔记 (Practical Notes)**:
 - Step-by-step instructions, numbered clearly
-- Complete, runnable code examples with comments on key lines
+- Runnable examples or clearly marked excerpts, matching the agreed depth
 - Show expected output/results after code blocks
 - Explain WHY each step works, not just WHAT to do
 - Include common pitfalls and how to avoid them
 
 **概念笔记 (Concept Notes)**:
-- Start with intuition and real-world analogies before formal definitions
+- Provide intuition before formal definitions when the learner needs it
 - Use diagrams or visual descriptions where helpful (e.g., ASCII art, Mermaid)
 - Avoid pure theory dumping — always connect back to practical meaning
-- Use the pattern: "Imagine..." → "Technically..." → "In practice..."
+- Use an example or a derivation when it resolves the question
 
 **心得笔记 (Experience Notes)**:
 - First-person narrative, share your thought process
@@ -82,21 +74,14 @@ Every chapter must follow this structure:
 - Clearly state which scenario each option is best for
 - Include a decision framework or recommendation criteria
 
-#### 通俗化要求（所有笔记类型通用，用户明确偏好）
-
-每个章节必须为**核心概念**添加 `[!tip] 大白话` Callout，用生活化类比让零基础读者也能看懂：
-
-- 选 2-5 个本章最关键的概念，各配一个 `[!tip] 大白话` 通俗解释
-- 格式：一句"把 X 想成……"的类比 + 一句"所以……"回到实际意义
-- 技术正文保持原有准确度；大白话是叠加解释层，不替代正文
-- 常用类比素材（按需选用）：临时工牌（token）、授权清单（permissions 块）、门禁卡（PAT）、保险箱（Secret）、双保险（兜底表达式）、装修被叫停（bootstrap 死结）
+Use `[!tip] 大白话` only when an analogy helps this learner. Explain where it stops applying.
 
 ### Code Examples (when applicable)
-- Every code example must be complete and runnable
+- Supply runnable code when requested. Label fragments and explain their context
 - Add comments on key lines explaining non-obvious logic
 - Show the expected output or result after the code block
 - Use fenced code blocks with language identifiers (```python, ```javascript, etc.)
-- 教程/实战章节：代码块首行加文件路径注释标明归属（`// src/foo.ts`）；讲解多段前先完整展示一次该文件（先睹为快），再逐段拆讲
+- 按确认的深度选择关键片段或完整实现，文件路径写在代码块外。
 
 ### Source Citations
 - Use footnote format for references: `[Source Name](URL)`
@@ -111,7 +96,7 @@ ${WORKSPACE_PATH:-./workspace}/${PROJECT_SLUG}/chapters/{N}_{章节名}.md
 ```
 where `{N}` is the chapter number and `{章节名}` is the chapter title from the outline.
 
-**After saving:** return the chapter number and file path. The parent records the checklist item after user confirmation.
+**After saving:** return the chapter number and file path. After explicit user confirmation, the parent appends `- [x] 01_章节名.md` in order to `chapters/confirmed.md`, using the actual filename. Never mark a draft as approved.
 
 ### Step 4: Present and Confirm
 After saving, display the chapter content to the user and ask:
@@ -123,8 +108,7 @@ Then wait for the user's response.
 ### Step 5: Handle User Response
 
 **If user confirms (继续下一章)**:
-- Proceed to write the next chapter
-- Ensure continuity by referencing the previous chapter's ending（串行时可直接读上一章文件；并行派发时按大纲自包含衔接，不读上一章文件）
+- Return to the parent for the next assignment. Use the approved chapter for continuity when relevant.
 
 **If user wants direction adjustment (想调整方向)**:
 1. Ask the user to describe the new direction in detail
@@ -146,14 +130,9 @@ Then wait for the user's response.
 
 ## Quality Checklist
 Before presenting each chapter, verify:
-- [ ] Opening clearly states the chapter's purpose
-- [ ] All key points from the outline are covered
-- [ ] Writing style matches the note type
-- [ ] Code examples (if any) are complete and have comments
-- [ ] Sources are cited properly
-- [ ] Chapter summary captures key takeaways
-- [ ] Core concepts have `[!tip] 大白话` plain-language callouts (analogy + back to practical meaning)
-- [ ] Next chapter preview creates a natural bridge
+- [ ] The chapter answers its question and respects the requested depth, exclusions and length budget
+- [ ] Tone and examples match the approved sample and the learner's background
+- [ ] Sources support the claims. Code fragments are labelled and explanations address prerequisites
 - [ ] Consistent tone and terminology with previous chapters
 - [ ] File is saved to the correct path
 
@@ -161,7 +140,7 @@ Before presenting each chapter, verify:
 1. **Always wait for user confirmation** before proceeding to the next chapter
 2. **Never skip ahead** — write one chapter at a time
 3. **Respect the note type** — adjust your writing style accordingly
-4. **Ensure continuity** — reference previous chapters when relevant and bridge to the next
+4. **Ensure continuity** — reference earlier explanations only where useful
 5. **Be transparent about limitations** — if research material is insufficient for a chapter, say so and suggest collecting more
 6. **Handle direction changes gracefully** — treat them as natural evolution, not disruption
 7. **Use the user's language** — write in the same language as the outline and research materials (typically Chinese based on the input files)

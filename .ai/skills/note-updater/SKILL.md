@@ -5,6 +5,8 @@ description: 更新过时的既有学习笔记。用于用户说“更新这篇�
 
 # Note Updater
 
+草稿和发布遵循 `.ai/guides/obsidian/note-system.md`。所有写入先在工作区准备副本，逐份执行 `npm run note:check -- <草稿>`，先展示结果和差异并获得用户确认，再用 `npm run note:publish` 发布。即使选择 patch 或覆盖模式，也要单独确认修改原文。
+
 用于更新已有笔记，而不是从零生成新笔记。
 
 ## Inputs
@@ -37,10 +39,10 @@ description: 更新过时的既有学习笔记。用于用户说“更新这篇�
 
 ## Output Files
 
-默认在同目录生成：
+默认在工作区独立目录生成：
 
 - `update_plan.md`：过时点和更新计划
-- `updated_note.md` 或直接 patch 原笔记
+- `updated_note.md`（确认后才能 patch 原笔记）
 - `update_report.md`：更新摘要、来源、未处理风险
 
 ## Token Rules

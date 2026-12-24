@@ -36,8 +36,13 @@ advance_confirmed_phase() {
   "$STATE_TOOL" "$state" complete "$phase"
 }
 
+# Replay v1 states without artifacts. V2 gates have separate integration tests.
+legacy_fixture() {
+  sed 's/^workflow_version: 2$/workflow_version: 1/' "$1" > "$2"
+}
+
 learning_state="$TEST_ROOT/learning.workflow.md"
-cp "$ROOT/.ai/workflows/learning-note-flow/state-template.md" "$learning_state"
+legacy_fixture "$ROOT/.ai/workflows/learning-note-flow/state-template.md" "$learning_state"
 
 "$STATE_TOOL" "$learning_state" start P0
 expect_fail "$STATE_TOOL" "$learning_state" skip P0 "attempted bypass"
@@ -73,7 +78,7 @@ assert_contains "$learning_state" '| P3 | user approved skip | freeform mode omi
 assert_contains "$learning_state" '| P7 | user approved skip | publication was declined |'
 
 outline_state="$TEST_ROOT/outline.workflow.md"
-cp "$ROOT/.ai/workflows/learning-note-flow/state-template.md" "$outline_state"
+legacy_fixture "$ROOT/.ai/workflows/learning-note-flow/state-template.md" "$outline_state"
 advance_confirmed_phase "$outline_state" P0
 advance_confirmed_phase "$outline_state" P1
 advance_confirmed_phase "$outline_state" P2
@@ -86,7 +91,7 @@ expect_fail "$STATE_TOOL" "$outline_state" skip P3 "outline mode requires an out
 expect_fail "$STATE_TOOL" "$outline_state" skip P4 "outline mode requires drafting"
 
 batch_state="$TEST_ROOT/batch.workflow.md"
-cp "$ROOT/.ai/workflows/batch-note-update-flow/state-template.md" "$batch_state"
+legacy_fixture "$ROOT/.ai/workflows/batch-note-update-flow/state-template.md" "$batch_state"
 advance_confirmed_phase "$batch_state" P0
 advance_confirmed_phase "$batch_state" P1
 advance_confirmed_phase "$batch_state" P2
@@ -96,7 +101,7 @@ expect_fail "$STATE_TOOL" "$batch_state" skip P3 ""
 "$STATE_TOOL" "$batch_state" skip P3 "shared research not needed"
 
 legacy_state="$TEST_ROOT/legacy.workflow.md"
-cp "$ROOT/.ai/workflows/legacy-note-import-flow/state-template.md" "$legacy_state"
+legacy_fixture "$ROOT/.ai/workflows/legacy-note-import-flow/state-template.md" "$legacy_state"
 advance_confirmed_phase "$legacy_state" P0
 advance_confirmed_phase "$legacy_state" P1
 advance_confirmed_phase "$legacy_state" P2
@@ -108,7 +113,7 @@ assert_contains "$legacy_state" '| P4 | user approved skip | no stale content fo
 
 # Recovery must use workflow_id and live state, even with the historical created_from.
 resume="$TEST_ROOT/recovered.workflow.md"
-sed 's#created_from: ".ai/#created_from: ".codex/#' \
+sed -e 's/^workflow_version: 2$/workflow_version: 1/' -e 's#created_from: ".ai/#created_from: ".codex/#' \
   "$ROOT/.ai/workflows/learning-note-flow/state-template.md" > "$resume"
 "$STATE_TOOL" "$resume" start P0
 "$STATE_TOOL" "$resume" block P0 "missing intent"

@@ -116,3 +116,7 @@ ${WORKSPACE_PATH:-./workspace}/${PROJECT_SLUG}/
 | 附件缺失 | 阶段 2 标记风险，不自动删除链接 |
 | 同名目标文件已存在 | 阶段 5 等待用户确认 copy/overwrite/patch |
 | 笔记内容过时 | 阶段 4 调用 note-updater，不在导入阶段整篇重写 |
+
+## 导入草稿与确认
+
+新版运行按 `.ai/guides/note-quality.md` 在批处理日志登记草稿及报告。先在工作区检查每份草稿，用户确认草稿和目标后发布。修改原文另需单独授权。遵循本工作流原阶段号。

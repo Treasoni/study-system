@@ -24,6 +24,11 @@
 *.log
 logs/
 
+# Private note outputs, indexes and local collection dependencies
+/workspace/
+/.cache/
+/.venv-research/
+
 # Temporary files
 *.tmp
 *.temp

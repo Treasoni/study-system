@@ -2,7 +2,7 @@ apiVersion: agent-platform/v1
 kind: Skill
 metadata:
   name: moc-organizer
-  version: 1.0.0
+  version: 1.1.0
   description: "Maintain Obsidian Map of Content indexes without copying note bodies."
 spec:
   entrypoint: SKILL.md
@@ -11,7 +11,7 @@ spec:
   permissions:
     filesystem: write
     network: none
-    subprocess: none
+    subprocess: allow
     git: none
   dependsOn: []
   lifecycle:

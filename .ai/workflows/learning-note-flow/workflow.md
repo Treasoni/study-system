@@ -11,20 +11,21 @@
 - **前置条件**: 无
 - **检查项**:
   - [ ] 用户输入已分析
+  - [ ] 核心问题、已有基础、重点深度、排除内容、期望篇幅与验收要求已确认，首次查重保存到 `overlap_intent.md`
   - [ ] 笔记类型已确定（实战/概念/心得/对比）
   - [ ] 学习深度已确定（入门/上手/精通）
   - [ ] 用户基础已确定（零基础/有了解/熟悉）
   - [ ] 输出位置策略已确定（项目 output / 用户指定 Obsidian vault）
   - [ ] 如发布到 Obsidian，已记录 vault_path、note_folder、moc_path（可后续补）
   - [ ] 意图文件已生成：`./00_intent.md`
-- **输出文件**: `00_intent.md`
+- **输出文件**: `00_intent.md`、`overlap_intent.md`
 - **状态**: [P0] ⬜ 未开始
 
 ### 阶段 1: 探测式收集
 - **负责技能**: /research-collector
 - **前置条件**: 阶段 0 完成
 - **检查项**:
-  - [ ] 已派出 2-3 个 subagent 并行探测
+  - [ ] 按用户目标选取探测方向，获准委派时可并行，否则由当前 Agent 执行
   - [ ] 探测结果已汇总
   - [ ] 方向菜单已展示给用户
   - [ ] 用户已选择学习方向
@@ -37,11 +38,9 @@
 - **前置条件**: 阶段 1 完成
 - **检查项**:
   - [ ] 已根据用户选择的方向启动深度收集
-  - [ ] 核心概念/理论素材已收集
-  - [ ] 实战代码/项目案例已收集
-  - [ ] 常见坑/最佳实践已收集
-  - [ ] 工具链/生态已收集
-  - [ ] 进阶路径/学习资源已收集
+  - [ ] 对照核心问题和学习基础筛选资料，按需保留推导、案例和常见误区
+  - [ ] 每个重点有对应来源和锚点，标明证据缺口与冲突
+  - [ ] 随性模式须复核 `overlap_outline.md` 和 `writing_sample.md` 并确认后才能完成 P2
   - [ ] 素材质量已确认（官方文档数、教程数、深度文章数）
   - [ ] 深度素材已保存：`./02_deep_research.md`
 - **输出文件**: `02_deep_research.md`
@@ -55,30 +54,27 @@
   - [ ] 已根据笔记类型选择大纲结构
   - [ ] 大纲已生成（≤3级层级）
   - [ ] 每章已标注：篇幅、素材引用、代码示例
-  - [ ] 大纲已展示给用户确认
+  - [ ] 大纲、`overlap_outline.md`、300–500 字 `writing_sample.md` 已展示并确认
   - [ ] 大纲已保存：`./03_outline.md`
-- **输出文件**: `03_outline.md`
+- **输出文件**: `03_outline.md`、`overlap_outline.md`、`writing_sample.md`
 - **状态**: [P3] ⬜ 未开始
 
 ### 阶段 4: 逐章写作
 - **负责技能**: chapter-writer agent
 - **前置条件**: 阶段 3 完成
 - **检查项**:
-  - [ ] 第 1 章已写完并确认
-  - [ ] 第 2 章已写完并确认
-  - [ ] 第 3 章已写完并确认
-  - [ ] ...（根据实际章节数添加）
+  - [ ] `chapters/confirmed.md` 按大纲顺序逐章记录用户批准的文件名
 - **输出文件**: `chapters/{N}_{章节名}.md`
 - **状态**: [P4] ⬜ 未开始
 
 ### 阶段 5: 收尾组装
 - **负责技能**: note-assembler agent
-- **前置条件**: 阶段 4 完成
+- **前置条件**: 阶段 4 完成，或随性模式已显式跳过 P3 和 P4
 - **检查项**:
-  - [ ] 所有章节文件已检查
+  - [ ] 已核对章节清单或随性模式的资料与样稿
   - [ ] 组装方式已确认（A: 按顺序拼接 / B: 重新排序 / C: 保持零散）
-  - [ ] 过渡语已添加
-  - [ ] 目录已生成
+  - [ ] 按需添加过渡语
+  - [ ] 按需生成目录
   - [ ] 标题层级已统一
   - [ ] 引用已检查
   - [ ] 完整笔记已保存：`./output/final_note.md`
@@ -92,7 +88,7 @@
   - [ ] 已读取 Obsidian 输出规则
   - [ ] 用户已确认最终保存位置（vault_path + note_folder，或仅项目 output）
   - [ ] frontmatter、标签、Callout、双链已按 Obsidian 规则处理
-  - [ ] 最终 Markdown 已保存到用户指定位置或 `./output/final_note.md`
+  - [ ] 工作区草稿已通过 note:check，获确认后保存到用户指定位置或 `./output/final_note.md`
 - **输出文件**: 用户指定的 Obsidian 笔记路径，或 `output/final_note.md`
 - **状态**: [P6] ⬜ 未开始
 
@@ -103,7 +99,7 @@
   - [ ] 已定位或创建 MOC 文件
   - [ ] 新笔记双链已加入 MOC
   - [ ] 已去重并更新摘要/标签
-  - [ ] MOC 只保留索引，不复制正文
+  - [ ] MOC 只保留索引，不复制正文，核对结果写入 `output/moc-report.md`
 - **输出文件**: 用户指定的 MOC 文件
 - **状态**: [P7] ⬜ 未开始
 
@@ -115,7 +111,9 @@ ${WORKSPACE_PATH:-./workspace}/${PROJECT_SLUG}/
 ├── 01_explore_result.md      # 探测结果（阶段 1）
 ├── 02_deep_research.md       # 深度素材（阶段 2）
 ├── 03_outline.md             # 大纲文件（阶段 3）
-├── workflow-runs/{topic}.workflow.md # 运行状态文件（位于 workspace/workflow-runs/）
+├── overlap_intent.md         # 首次查重
+├── overlap_outline.md        # 写作前查重
+├── writing_sample.md         # 获批样稿
 ├── chapters/                 # 章节目录（阶段 4）
 │   ├── 01_xxx.md
 │   ├── 02_xxx.md
@@ -138,7 +136,7 @@ ${WORKSPACE_PATH:-./workspace}/${PROJECT_SLUG}/
 ```bash
 .ai/scripts/todo-state.sh "$RUN_STATE_FILE" start P2
 .ai/scripts/todo-state.sh "$RUN_STATE_FILE" mode P2 freeform "用户选择随性模式"
-.ai/scripts/todo-state.sh "$RUN_STATE_FILE" confirm P2 "用户确认研究方向"
+.ai/scripts/todo-state.sh "$RUN_STATE_FILE" confirm P2 "用户确认资料、查重、样稿与随性模式"
 .ai/scripts/todo-state.sh "$RUN_STATE_FILE" complete P2
 .ai/scripts/todo-state.sh "$RUN_STATE_FILE" start P3
 .ai/scripts/todo-state.sh "$RUN_STATE_FILE" skip P3 "随性模式不生成大纲"
@@ -165,7 +163,7 @@ ${WORKSPACE_PATH:-./workspace}/${PROJECT_SLUG}/
 2. 调用状态脚本将运行模式持久化为 `freeform`，再确认并完成阶段 2：
    ```bash
    .ai/scripts/todo-state.sh "$RUN_STATE_FILE" mode P2 freeform "用户选择随性模式"
-   .ai/scripts/todo-state.sh "$RUN_STATE_FILE" confirm P2 "用户确认直接组装"
+   .ai/scripts/todo-state.sh "$RUN_STATE_FILE" confirm P2 "用户确认资料、查重、样稿与直接组装"
    .ai/scripts/todo-state.sh "$RUN_STATE_FILE" complete P2
    ```
 3. 依次启动并跳过阶段 3 和阶段 4；脚本会把选择写入方向调整记录和跳过记录：
@@ -177,17 +175,11 @@ ${WORKSPACE_PATH:-./workspace}/${PROJECT_SLUG}/
    ```
 4. 直接跳入阶段 5（使用自由组装模式 C：保持零散片段）。
 
-**决策点**：阶段 2 结束时，`research-collector` 询问用户："是进入大纲模式（逐章写），还是随性模式（直接出笔记）？"
+**决策点**：阶段 2 进行中，`research-collector` 询问用户："是进入大纲模式（逐章写），还是随性模式（直接出笔记）？"
 
-### 运行时章节数（阶段 4）
+### 新版产物与确认
 
-阶段 4 的实际章节数由阶段 3 的大纲决定，非固定值。`{total_chapters}` 占位符在阶段 3 完成后由 `outline-generator` 替换：
-```bash
-# 从大纲文件统计章节数
-WORKSPACE_PATH="${WORKSPACE_PATH:-./workspace}"
-TOTAL_CHAPTERS=$(grep -c "^### 第.*章" "${WORKSPACE_PATH}/${PROJECT_SLUG}/03_outline.md")
-perl -0pi -e "s/\\{total_chapters\\}/${TOTAL_CHAPTERS}/g" "${RUN_STATE_FILE}"
-```
+遵循 `.ai/guides/note-quality.md`。大纲写明 `> 章节数：2` 等实际数值。主 Agent 按逐章确认结果维护 `chapters/confirmed.md`，角色不改运行状态。随性模式以 P2 已批准的研究重点做第二次查重和样稿，不要求生成大纲或章节。
 
 ## 阶段完成检查点
 
@@ -196,9 +188,9 @@ perl -0pi -e "s/\\{total_chapters\\}/${TOTAL_CHAPTERS}/g" "${RUN_STATE_FILE}"
 | 阶段 | 检查点内容 |
 |------|-----------|
 | 0 → 1 | 用户确认意图文件和研究计划 |
-| 1 → 2 | 用户确认素材质量 |
-| 2 → 3 | 用户确认大纲顺序和深度 |
-| 3 → 4 | 用户确认大纲（大纲模式） |
+| 1 → 2 | 用户选择研究方向 |
+| 2 → 3 | 用户确认资料与模式，随性模式同时确认查重和样稿 |
+| 3 → 4 | 用户确认大纲、查重与样稿（大纲模式） |
 | 4 → 5 | 所有章节写作完成 |
 | 5 → 6 | 用户确认组装结果和 Obsidian 输出位置 |
 | 6 → 7 | 用户确认是否同步 MOC |

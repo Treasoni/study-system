@@ -53,7 +53,7 @@ except Exception:  # noqa: BLE001 - 旧版 crawl4ai 没有这些类时退回默�
 # ---------------------------------------------------------------------------
 # markdown 结果兼容层
 # ---------------------------------------------------------------------------
-def extract_markdown(result) -> str:
+def extract_markdown(result, raw=False) -> str:
     """兼容新旧版本 result.markdown。
 
     - 旧版（<0.6）: `result.markdown` 是纯字符串。
@@ -66,6 +66,8 @@ def extract_markdown(result) -> str:
     md = getattr(result, "markdown", None)
     if md is None:
         return ""
+    if raw and getattr(md, "raw_markdown", None):
+        return md.raw_markdown
     for attr in ("fit_markdown", "raw_markdown", "markdown_with_citations"):
         try:
             value = getattr(md, attr, None)
@@ -124,12 +126,12 @@ def build_frontmatter(url: str, title: str) -> str:
 # ---------------------------------------------------------------------------
 # 抓取
 # ---------------------------------------------------------------------------
-async def crawl_one(crawler, url: str, run_config) -> tuple[str, str, str]:
+async def crawl_one(crawler, url: str, run_config, raw=False) -> tuple[str, str, str]:
     result = await crawler.arun(url=url, config=run_config)
     if not getattr(result, "success", False):
         err = getattr(result, "error_message", None) or "unknown error"
         raise RuntimeError(f"抓取失败 {url}: {err}")
-    md = extract_markdown(result)
+    md = extract_markdown(result, raw)
     if not md.strip():
         raise RuntimeError(f"抓取结果为空（可能是反爬拦截或无正文）: {url}")
     return url, md, _title_of(result)
@@ -140,7 +142,7 @@ def _mark(container, attr: str):
     return getattr(container, attr, None)
 
 
-async def crawl_many(crawler, urls: list[str], run_config) -> list[tuple[str, str | None, str | None, str]]:
+async def crawl_many(crawler, urls: list[str], run_config, raw=False) -> list[tuple[str, str | None, str | None, str]]:
     """批量并发抓取多个 URL，逐个隔离错误。
 
     优先用官方 `arun_many`（返回 CrawlResultContainer，内部已做并发调度）；
@@ -156,7 +158,7 @@ async def crawl_many(crawler, urls: list[str], run_config) -> list[tuple[str, st
                 err = _mark(r, "error_message") or "unknown error"
                 results.append((url, None, f"抓取失败 {url}: {err}", ""))
                 continue
-            md = extract_markdown(r)
+            md = extract_markdown(r, raw)
             if not md.strip():
                 results.append((url, None, f"抓取结果为空（可能是反爬拦截或无正文）: {url}", ""))
                 continue
@@ -164,7 +166,7 @@ async def crawl_many(crawler, urls: list[str], run_config) -> list[tuple[str, st
     except Exception as exc:  # noqa: BLE001 - arun_many 整体失败，退化为逐 URL
         for url in urls:
             try:
-                _, md, title = await crawl_one(crawler, url, run_config)
+                _, md, title = await crawl_one(crawler, url, run_config, raw)
                 results.append((url, md, None, title))
             except Exception as e2:  # noqa: BLE001 - 单 URL 失败不影响批量
                 results.append((url, None, str(e2), ""))
@@ -201,6 +203,8 @@ def build_parser() -> argparse.ArgumentParser:
                    help="强制重新抓取并刷新本地缓存（默认行为，显式声明用）。")
     p.add_argument("--no-cache", dest="fresh", action="store_true", help=argparse.SUPPRESS)
     p.add_argument("--verbose", action="store_true", help="打印详细日志。")
+    p.add_argument("--wait-for", help="等待正文 CSS 选择器")
+    p.add_argument("--raw", action="store_true", help="优先保留原始代码块和表格")
     return p
 
 
@@ -228,13 +232,15 @@ async def amain(args: argparse.Namespace) -> int:
         "cache_mode": CacheMode.ENABLED if use_cache else CacheMode.WRITE_ONLY,
         "verbose": args.verbose,
     }
+    if args.wait_for:
+        run_config_kwargs.update(wait_for="css:" + args.wait_for, wait_for_timeout=15000)
     if MARKDOWN_GENERATOR is not None:
         run_config_kwargs["markdown_generator"] = MARKDOWN_GENERATOR
     run_config = CrawlerRunConfig(**run_config_kwargs)
 
     failures = 0
     async with AsyncWebCrawler(config=browser_config) as crawler:
-        for i, (url, md, err, title) in enumerate(await crawl_many(crawler, urls, run_config)):
+        for i, (url, md, err, title) in enumerate(await crawl_many(crawler, urls, run_config, args.raw)):
             if err is not None:
                 failures += 1
                 print(f"[失败] {url}: {err}", file=sys.stderr)

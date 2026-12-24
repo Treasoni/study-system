@@ -27,6 +27,12 @@ Rulesync 仅加载 [9 个项目技能](../../.ai/guides/common/skill-invocation.
 3. 主 Agent 使用 `.ai/scripts/todo-state.sh` 管理开始、确认、完成、阻塞、跳过与模式切换。写作角色返回产物和待确认项，主 Agent 管理清单。运行旧记录时按 workflow_id 查找当前定义，保留 created_from 的历史值。
 4. 新主题按确认的模式完成收集、大纲、逐章写作与组装，随性模式可跳过大纲和逐章写作。发布和 MOC 同步均需确认。
 
+## 笔记质量与知识复用
+
+`src/workflow` 读取状态文件所在工作区的产物，新版 confirm 记录本次审阅的内容摘要，complete 再次核对。`src/quality` 为新建、导入、更新和发布共用的静态检查器，支持在测试库内调用 Obsidian CLI 截图。`src/publishing` 默认预览，只有审阅码匹配才执行写入。用户意愿和语义验收仍由主 Agent 负责。
+
+`src/knowledge` 使用 Python SQLite FTS5，按段落建立标题、标签、正文和中文单字与双字索引。`src/research` 优先使用原始文档和 GitHub 内容接口，HTML 走 Trafilatura 与结构提取，动态页面复用 Crawl4AI。数据仅写入项目本地缓存和用户工作区。参见[产物约定](../../.ai/guides/note-quality.md)。
+
 ## 扩展与验证
 
 - 新增技能需提供 SKILL.md 和 manifest.yaml，角色正文位于 subagents，相邻同名目录保存 manifest.yaml。工作流和 Hook 也须登记。项目策略见[注册表](../../.ai/platform/registry.yaml)。

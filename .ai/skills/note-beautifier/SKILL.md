@@ -14,8 +14,8 @@ note-beautifier
     │
     ├── 分析笔记类型和内容特征
     ├── 应用 Obsidian Markdown 规则
-    ├── 保存到用户指定 vault 或项目 output
-    └── 如需 MOC，同步调用 moc-organizer
+    ├── 工作区草稿 → note:check → 用户确认 → note:publish 或保留成稿
+    └── 交还主 Agent，按工作流独立处理 MOC
 ```
 
 ## 触发条件
@@ -106,7 +106,7 @@ publish_mode: copy | overwrite | patch
 
 ## 工作流程
 
-### Step 0: 读取 workflow state file（必须执行）
+### Step 0: 以下 P5/P6 检查仅适用于新笔记。导入、更新与独立美化复用格式规则和校验，遵循原调用流程。
 
 **启动时必须确定当前命名 workflow state file 并读取它：**
 
@@ -142,7 +142,7 @@ PROJECT_DIR="${WORKSPACE_PATH}/${PROJECT_SLUG}"
 .ai/scripts/todo-state.sh "$WORKFLOW_STATE_FILE" start P6
 ```
 
-完成后按下方发布结果确认步骤记录状态。
+完成草稿检查后按下方确认步骤记录状态。
 
 ---
 
@@ -188,7 +188,7 @@ PROJECT_DIR="${WORKSPACE_PATH}/${PROJECT_SLUG}"
 3. [ ] 完善 frontmatter 和标签系统
 4. [ ] 优化表格和代码块格式
 5. [ ] 保存到用户指定位置或项目 output
-6. [ ] 如提供 MOC，同步索引
+6. [ ] 如提供 MOC，交接 P7
 ```
 
 ### Step 3: 执行 Obsidian 美化
@@ -218,24 +218,13 @@ PROJECT_DIR="${WORKSPACE_PATH}/${PROJECT_SLUG}"
    - 添加适当的 emoji 增强可读性
 ```
 
-#### 3.2 Vault 发布
+#### 3.2 保存工作区草稿
 
-```markdown
-1. 如果用户指定 vault_path 和 note_folder，将最终 Markdown 保存到该目录。
-2. 如果未指定，保存到 `${PROJECT_DIR}/output/final_note.md`。
-3. 发布前不要覆盖同名文件；除非 publish_mode 为 overwrite 或 patch。
-```
-
-#### 3.3 MOC 同步
-
-```markdown
-如果用户提供 moc_path，调用 `moc-organizer`：
-- 将新笔记以 `[[笔记标题]] - 一句话说明 #tag` 加入 MOC
-- 已存在则更新摘要/标签
-- 不复制正文
-```
+新笔记在 `output/final_note.md` 美化。导入和更新在各自运行目录内的副本操作，遵循调用方阶段，不启动学习流程 P6。未确认时禁止写入 vault，禁止提前同步 MOC。
 
 ### Step 4: 验证美化效果
+
+执行 `npm run note:check -- <草稿> --report <工作区报告>`。修复所有错误，展示警告、重点覆盖与未验证项。可在用户指定的测试库执行预览。按 `.ai/guides/obsidian/note-system.md` 完成确认和发布。
 
 ```markdown
 ## 美化验证清单
@@ -259,7 +248,7 @@ PROJECT_DIR="${WORKSPACE_PATH}/${PROJECT_SLUG}"
 - [ ] 已保存到用户指定位置，或项目 output
 - [ ] 未误写到未确认 vault
 
-### MOC（如适用）
+### MOC（仅 P7）
 - [ ] 新笔记已加入 MOC
 - [ ] 未复制正文
 ```
@@ -306,9 +295,10 @@ PROJECT_DIR="${WORKSPACE_PATH}/${PROJECT_SLUG}"
 3. 保持标签系统一致性
 ```
 
-**用户确认发布结果后，仅在新笔记工作流的 P6 执行一次，再询问是否同步 MOC。**
+**用户确认草稿、目标及必要的覆盖授权后，主 Agent 仅在新版学习工作流 P6 先 confirm，再按发布指南写入，成功后 complete，之后才询问是否在 P7 同步 MOC。仅保留项目成稿时无需外部写入。**
 ```bash
-.ai/scripts/todo-state.sh "$WORKFLOW_STATE_FILE" confirm P6 "用户确认发布结果"
+.ai/scripts/todo-state.sh "$WORKFLOW_STATE_FILE" confirm P6 "用户确认草稿与目标"
+# 若目标是 vault，先按指南发布，失败时留在当前阶段
 .ai/scripts/todo-state.sh "$WORKFLOW_STATE_FILE" complete P6
 ```
 

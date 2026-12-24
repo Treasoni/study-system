@@ -1,0 +1,69 @@
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]/"src/knowledge"
+
+
+class KnowledgeTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.base = Path(directory.name).resolve()
+        self.vault = self.base / "授权目录"
+        self.vault.mkdir()
+        self.a = self.vault/"a.md"
+        self.a.write_text("---\ntitle: MQTT\naliases: [心跳]\ntags:\n  - 网络\n---\n## 断线重连\n\n设置心跳间隔\n")
+        self.b = self.base/"workspace/example/output/final_note.md"
+        self.b.parent.mkdir(parents=True)
+        self.b.write_text("# 心跳检测\n\n重试策略")
+        (self.base/"workspace/example/00_intent.md").write_text("心跳")
+        (self.vault/"templates").mkdir()
+        (self.vault/"templates/a.md").write_text("心跳")
+        (self.vault/"link.md").symlink_to(self.b)
+
+    def execute(self, *args):
+        return subprocess.check_output([sys.executable, ROOT/"index.py",*args,"--json"],cwd=self.base,text=True)
+
+    def query(self,*args):
+        return json.loads(self.execute(*args,"--vault",self.vault))
+
+    def test_incremental_scoping_and_cjk(self):
+        self.assertEqual(self.query("index")["indexed"],2)
+        self.assertEqual(self.query("index")["changed"],0)
+        for term in ["心跳","间隔","重连","MQTT","网络"]:
+            result = self.query("search",term)
+            self.assertIn(str(self.a),[h["path"] for h in result["hits"]])
+        self.assertEqual(self.query("search","心跳")["suggestion"],"MERGE")
+        result = self.query("search","心跳","--project","example","--stage","intent")
+        self.assertEqual(len(result["hits"]),1)
+        self.assertIn("心跳间隔",(self.b.parents[1]/"overlap_intent.md").read_text())
+        self.a.write_text("全新文档")
+        self.assertEqual(self.query("index")["changed"],1)
+        self.assertEqual(self.query("search","MQTT")["hits"],[])
+        self.assertEqual(json.loads(self.execute("index"))["removed"],1)
+        self.a.unlink()
+        self.assertEqual(self.query("index")["indexed"],1)
+
+    def test_code_boundaries_preserve_prose_positions_and_note_titles(self):
+        self.a.write_text("# 重试策略\n前言\n```text\n示例内容\n```\n退避时间")
+        hit = self.query("search","退避")["hits"][0]
+        self.assertEqual((hit["line"],hit["excerpt"]),(6,"退避时间"))
+        self.a.write_text("# 代码示例\n```text\n示例内容\n```")
+        self.assertEqual(self.query("search","代码示例")["hits"][0]["path"],str(self.a))
+
+    def test_merge_never_changes_originals(self):
+        originals = [file.read_bytes() for file in (self.a,self.b)]
+        def merge(*args):
+            path = subprocess.check_output([sys.executable,ROOT/"merge.py",self.a,self.b,"--project","merge",*args],
+                                           cwd=self.base,text=True)
+            return Path(path.strip())
+        review = merge()
+        self.assertIn("心跳间隔",(review/"merge_draft.md").read_text())
+        self.assertIn("重试策略",(review/"changes.diff").read_text())
+        revised = merge("--draft", review/"merge_draft.md")
+        self.assertNotEqual(review,revised)
+        self.assertEqual(originals,[file.read_bytes() for file in (self.a,self.b)])

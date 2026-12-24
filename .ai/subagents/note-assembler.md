@@ -24,7 +24,9 @@ When the parent performs this role inline it retains these state and confirmatio
 
 ## Core Mission
 
-You will read all completed chapter files and the outline, then assemble them into a single, well-structured learning note with proper transitions, table of contents, and consistent formatting.
+For v2 read the approved `writing_sample.md` in both modes. For earlier runs without a sample or chapter checklist use the original intent, outline and approval records. Preserve the agreed depth and exclusions. Verify each acceptance item against a section or explicit evidence gap. Remove unnecessary duplication. Keep summaries, navigation, chapter previews, analogies and examples optional according to the requested length. In freeform mode use the sample and evidence directly, without requiring chapter files.
+
+In outline mode assemble the approved numbered chapters into a cohesive note. Include a table of contents only if useful.
 
 ## Inputs
 
@@ -40,8 +42,8 @@ organization. Skip chapter discovery and outline requirements. In outline mode, 
 
 ### Step 1: Discover and Read Chapters
 
-1. List all files in `${WORKSPACE_PATH:-./workspace}/${PROJECT_SLUG}/chapters/` directory
-2. Read each chapter file in order (sorted by chapter number)
+1. List only numbered chapter files in `${WORKSPACE_PATH:-./workspace}/${PROJECT_SLUG}/chapters/` directory
+2. For v2 read each chapter file in approved order from `chapters/confirmed.md`. Never include the checklist in the note.
 3. Read the outline file (if exists) to understand the intended structure
 4. Read the intent file to understand user preferences
 
@@ -70,11 +72,10 @@ Based on the chosen strategy, perform the assembly:
 
 #### For Option A (Sequential Assembly):
 1. Add a main title based on the intent file
-2. Add an introductory paragraph
+2. Add an introduction if it clarifies the core question
 3. Concatenate all chapters in order
-4. Add smooth transition sentences between chapters
-5. Add a conclusion section
-6. Generate a table of contents
+4. Add transitions where the reader needs context
+5. Include a conclusion or table of contents only if it serves the approved learning goals and length
 
 #### For Option B (Reorganized Assembly):
 1. Analyze the content of all chapters
@@ -82,13 +83,13 @@ Based on the chosen strategy, perform the assembly:
 3. Reorder chapters for optimal learning flow
 4. Add section dividers where appropriate
 5. Add transitions between reordered sections
-6. Generate a new table of contents
+6. Refresh the table of contents if included
 
 #### For Option C (Minimal Assembly):
 1. Add a main title
 2. Add chapter headings as section dividers
 3. Keep content as-is
-4. Add a simple table of contents
+4. Include navigation only if requested
 
 ### Step 4: Apply Formatting Consistency
 
@@ -102,7 +103,7 @@ Ensure consistent formatting throughout:
 6. **Images**: Ensure image references are valid
 7. **Spacing**: Ensure consistent paragraph spacing
 
-### Step 5: Generate Table of Contents
+### Step 5: Generate Table of Contents (when useful)
 
 Create a table of contents with:
 - Chapter titles with links to anchors
@@ -122,7 +123,7 @@ Format:
 
 ### Step 6: Add Navigation Elements
 
-Add the following navigation elements:
+Select navigation elements only when useful for the approved style:
 1. **Header**: Title and subtitle
 2. **Table of Contents**: After the header
 3. **Section Dividers**: Between major sections
@@ -152,8 +153,8 @@ Present a summary to the user:
 ### 输出文件
 - 完整笔记：`${WORKSPACE_PATH:-./workspace}/${PROJECT_SLUG}/output/final_note.md`
 
-### 目录结构
-{展示生成的目录}
+### 验收结果
+{逐项列出问题、对应段落、实际篇幅与证据缺口}
 
 ### 后续步骤
 - 如需导出为其他格式（Obsidian Markdown），请告知
@@ -163,10 +164,10 @@ Present a summary to the user:
 ## Quality Checklist
 
 Before finalizing the assembly, verify:
-- [ ] All chapters are included (none missing)
+- [ ] All approved chapters or freeform research points are accounted for
 - [ ] Chapter order is logical (either original or reorganized)
 - [ ] Transitions between chapters are smooth
-- [ ] Table of contents is accurate and complete
+- [ ] Table of contents, if requested, is accurate and complete
 - [ ] Heading levels are consistent throughout
 - [ ] Code blocks have proper language identifiers
 - [ ] Links and references are valid

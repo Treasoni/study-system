@@ -47,6 +47,14 @@ npm run ai:setup
 
 客户端会先判断是否命中强制工作流。命中后会创建或恢复 `workspace/workflow-runs/*.workflow.md` 状态文件，并在每个阶段结束时让你确认后再继续。
 
+## 如何让笔记符合本次需求
+
+可以直接给出问题、已有基础和不想重复的内容。例如“我已经会 MQTT 发布订阅。重点写心跳与断线重连，省略环境安装，给一个排查案例，约 2000 字。查重范围仅限我指定的网络笔记目录。”
+
+1. 在 P0 核对核心问题、基础、重点深度、排除项、篇幅与验收要求。系统检索已有成稿并展示相关段落。由你选择新建、引用、补旧文或合并。
+2. 确认研究方向和资料后，写作前再次查重。大纲模式在 P3 同时展示大纲和 300–500 字样稿。随性模式在 P2 同时确认资料和样稿。可以直接提出“这段讲得太快，请补一个推导”并核对修订稿。
+3. 逐章确认后再组装。发布前先检查工作区草稿，修改原文需单独确认。详见[阶段产物与验收](.ai/guides/note-quality.md)和[发布规范](.ai/guides/obsidian/note-system.md)。
+
 ## 三条核心工作流
 
 ### 新主题学习笔记
@@ -72,6 +80,9 @@ workspace/<project-slug>/
 ├── 01_explore_result.md
 ├── 02_deep_research.md
 ├── 03_outline.md
+├── overlap_intent.md
+├── overlap_outline.md
+├── writing_sample.md
 ├── chapters/
 └── output/final_note.md
 ```
@@ -141,6 +152,29 @@ batch-note-updater
 | `npm test` | 完整回归、环境变量模板和提交前检查 |
 
 遵循[同步规范](.ai/guides/common/sync-workflow.md)。两个入口由 `.ai/rules/00-project.md` 生成并提交。技能副本、原生角色、客户端设置、Hook 锁和 MCP 输出在每个工作副本生成。空 MCP 清单可能不会创建 Codex 的 config.toml。生成目录内的修改可能被覆盖。卸载或重命名资源时，先确认旧副本归属再清理。详见[架构与扩展方式](docs/ai/architecture.md)。
+
+### 笔记工具
+
+在根目录使用下列命令。把示例中的文件名和目录替换成实际路径。需要机器可读输出时使用 `npm run --silent`。
+
+| 命令示例 | 用途 |
+| --- | --- |
+| `npm run workflow:check -- workspace/workflow-runs/demo.workflow.md P3` | 只读复查阶段与前置产物，省略阶段时检查当前阶段 |
+| `npm run note:check -- draft.md --report quality_report.md` | 静态检查并写报告。错误阻止发布，警告留给用户判断。可用 `--json` |
+| `npm run note:publish -- draft.md --to Notes/demo.md` | 预览，确认后使用返回的审阅码。覆盖需要额外的原文码 |
+| `npm run knowledge:index -- --vault Notes/Network` | 增量更新指定目录和项目成稿的本地索引 |
+| `npm run knowledge:search -- "MQTT 心跳 重连" --vault Notes/Network` | 显示匹配词、章节、行号和段落。每次查询按本次授权范围刷新 |
+| `npm run knowledge:merge -- --project demo a.md b.md` | 将原文集中到独立草稿，并生成逐篇差异。编辑去重后加 `--draft 修订稿.md` 重新比较 |
+| `npm run research:setup` | 在项目虚拟环境安装 Trafilatura。需 Python venv、pip 和网络 |
+| `npm run research:fetch -- --url https://github.com/dyoshikawa/rulesync --focus skills` | 采集公开资料并输出 JSON。URL 与关键词可重复指定 |
+| `npm run research:test` | 在本地回环地址实测静态网页、代码和表格及动态加载，需两个采集环境 |
+
+**使用条件**
+
+- 新版状态文件在 confirm 和 complete 时自动运行产物检查。确认后内容改变需要重新审阅。旧运行保持原版本。程序不判定用户是否真的同意。
+- Obsidian 真实预览需已注册的独立测试库和可用的 Obsidian CLI。为 `note:check` 追加 `--preview-vault 测试库路径 --screenshot 预览.png`。命令打开临时文件并截图，结束时清理未被编辑的临时文件。请人工核对截图，静态检查不涵盖所有插件、公式语义和主题差异。
+- 索引需 Python 的 SQLite FTS5，默认搜 `workspace/*/output/final_note.md`。外部目录需每次显式指定。全文索引、网页缓存保存在被 Git 忽略的 `.cache/`。默认工作区同样不进 Git，使用自定义目录时请自行排除私人内容。
+- 动态网页继续使用原有 Crawl4AI Conda 环境和 Chromium。首次缺失时执行 `bash .ai/skills/research-collector/scripts/setup.sh`。正文延迟出现时给抓取命令追加 `--wait-for "article"`。缓存、版本、证据核验及失败处理见[采集指南](.ai/guides/research-tools.md)。
 
 ### 从旧版升级
 

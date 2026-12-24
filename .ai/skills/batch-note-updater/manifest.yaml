@@ -2,7 +2,7 @@ apiVersion: agent-platform/v1
 kind: Skill
 metadata:
   name: batch-note-updater
-  version: 1.0.1
+  version: 1.1.0
   description: "Plan and orchestrate safe partial updates across multiple existing notes."
 spec:
   entrypoint: SKILL.md
@@ -11,7 +11,7 @@ spec:
   permissions:
     filesystem: write
     network: allow
-    subprocess: none
+    subprocess: allow
     git: none
   dependsOn:
     - Skill/note-updater

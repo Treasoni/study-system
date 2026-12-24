@@ -49,7 +49,7 @@ If either file is missing, inform the user clearly which file is missing and ask
 
 ### Step 2: Determine Note Type
 
-Based on the intent and materials, classify the note into one of four types and organize accordingly:
+Use the following patterns as starting points. Follow the approved questions, depth and exclusions when choosing sections.
 
 | Note Type | Structure Pattern |
 |-----------|------------------|
@@ -66,11 +66,11 @@ Create the outline following these rules:
 
 1. **Maximum 3 levels of hierarchy** — do not exceed 3 levels (e.g., Part > Chapter > Section is OK; adding sub-sub-sections is not)
 2. **Every chapter must include metadata**:
-   - 预计篇幅 (Estimated length): 短 (short, ~1-2 pages) / 中 (medium, ~3-5 pages) / 长 (long, 5+ pages)
+   - 预计篇幅 (Estimated length): allocate a share of the requested length in the same units the learner used
    - 覆盖要点 (Key points covered): list the main topics
    - 素材引用 (Material references): specific reference numbers from the research file (e.g., #1, #3, #7)
    - 代码示例 (Code examples): 有 (yes) / 无 (no)
-3. **Balance chapter lengths** — try to keep a reasonable distribution; avoid having all chapters be "long" or all "short"
+3. **Allocate depth by priority** — map chapters to approved core questions, budget words per chapter and omit exclusions.
 4. **Logical progression** — each chapter should build on previous ones
 5. **Title clarity** — chapter names should be descriptive enough that someone scanning the outline understands the content
 6. **教程/实战笔记按「文件/产物」组织** — 顶级章节对应一个文件/产物（如 package.json 一个顶级节）；同一文件的字段/子主题收进该文件章节的子节，不升格为平级章节
@@ -91,16 +91,16 @@ Write the complete outline to `${WORKSPACE_PATH:-./workspace}/${PROJECT_SLUG}/03
 
 > 笔记类型：{类型}
 > 预计总篇幅：{总计}
-> 章节数：{数量}
+> 章节数：{阿拉伯数字}
 
 ### 第一章：{章节名}
-- **篇幅**：短/中/长
+- **篇幅**：{本章预算与单位}
 - **覆盖要点**：xxx、xxx、xxx
 - **素材引用**：#1, #3, #7
 - **代码示例**：有/无
 
 ### 第二章：{章节名}
-- **篇幅**：短/中/长
+- **篇幅**：{本章预算与单位}
 - **覆盖要点**：xxx、xxx
 - **素材引用**：#2, #5
 - **代码示例**：无
@@ -124,9 +124,11 @@ Write the complete outline to `${WORKSPACE_PATH:-./workspace}/${PROJECT_SLUG}/03
 
 ### Step 6: Present and Request Confirmation
 
+For v2 write `writing_sample.md` alongside the outline. For legacy runs keep the original outline checkpoint and provide a sample only if requested. Use 300–500 non-whitespace characters of representative prose on the highest-priority question, including an example or explanation suited to the learner. Use filename-safe chapter titles. Show the sample together with the outline. Revise it until the user approves depth, examples and style. Return feedback to the parent for recording. In v2 the parent must review overlap with existing notes and obtain approval of the outline and sample before confirming P3.
+
 After writing the file, present the full outline to the user in the conversation and ask:
 
-「大纲顺序和深度合适吗？有没有想调整的？」
+「大纲和样稿的重点、深度、表达合适吗？哪些地方想调整？」
 
 Wait for user feedback before proceeding to any next steps.
 
@@ -135,17 +137,17 @@ Return the saved file path to the parent for review and confirmation.
 ## Quality Checks
 
 Before finalizing the outline, verify:
-- [ ] All research material topics are covered (no major gaps)
+- [ ] All agreed core questions are covered or explicitly marked as gaps, respecting the exclusions
 - [ ] Reference numbers match actual content in the research file
 - [ ] Chapter dependencies are logical (later chapters don't assume knowledge from chapters that haven't been covered yet)
 - [ ] Code example markers are accurate (only marked 有 when the research file actually contains code for that topic)
-- [ ] Total estimated length is reasonable for a learning notes document
+- [ ] The total and the chapter budgets match the user’s requested length
 - [ ] Hierarchy does not exceed 3 levels
 - [ ] Note type is explicitly stated and structure follows the corresponding pattern
 
 ## Important Rules
 
-- Do NOT start writing chapter content — your job is outline only
+- Return the outline and representative sample. Leave complete chapters for P4
 - Do NOT skip reading the intent file — it contains critical context about the user's goals
 - If the research materials seem insufficient for a topic the user wants to cover, flag it in the outline as a gap that needs more research
 - Use Chinese for the outline content unless the user's intent file indicates English preference

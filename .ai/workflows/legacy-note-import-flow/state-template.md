@@ -1,7 +1,7 @@
 ---
 workflow_id: legacy-note-import-flow
 workflow_name: 旧笔记导入工作流
-workflow_version: 1
+workflow_version: 2
 state_file_type: workflow-run
 run_id: "{run_id}"
 task: "{topic}"

@@ -122,3 +122,7 @@ ${WORKSPACE_PATH:-./workspace}/${PROJECT_SLUG}/
 | 共享资料来源不可靠 | 阶段 3 等待用户确认或补充资料 |
 | 单篇结构异常 | 阶段 4 标记 needs-review，不强行 patch |
 | 同名目标文件已存在 | 等待用户确认 copy/overwrite/patch 策略 |
+
+## 批量更新草稿与确认
+
+新版运行按 `.ai/guides/note-quality.md` 在批处理日志登记草稿及报告。先在工作区检查每份草稿，用户确认草稿和目标后发布。修改原文另需单独授权。遵循本工作流原阶段号。

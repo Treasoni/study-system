@@ -1,7 +1,7 @@
 ---
 workflow_id: batch-note-update-flow
 workflow_name: 批量旧笔记更新工作流
-workflow_version: 1
+workflow_version: 2
 state_file_type: workflow-run
 run_id: "{run_id}"
 task: "{topic}"

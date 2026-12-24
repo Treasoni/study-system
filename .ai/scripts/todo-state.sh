@@ -215,15 +215,33 @@ append_table_row() {
   mv "$tmp" "$TODO_FILE"
 }
 
+validate_artifacts() {
+  local version script
+  version="$(frontmatter_value workflow_version)"
+  if [ -z "$version" ] || [ "$version" = 1 ]; then return; fi
+  script="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/src/workflow/check.mjs"
+  local result
+  result="$(node "$script" "$TODO_FILE" "$PHASE" "$ACTION")" || exit 1
+  SNAPSHOT="${result##* }"
+  if [ "$result" != "$SNAPSHOT" ]; then SAMPLE_HASH="${result%% *}"; fi
+}
+
+SNAPSHOT=""
+SAMPLE_HASH=""
 append_confirmation() {
   local confirmed
   confirmed="$(frontmatter_value confirmed_phases)"
   if csv_contains "$confirmed" "$PHASE"; then
-    echo "todo-state: phase is already confirmed: $PHASE" >&2
-    exit 1
+    if [ -z "$SNAPSHOT" ] || [ "$SNAPSHOT" = "$(frontmatter_value confirmed_snapshot)" ]; then
+      echo "todo-state: phase is already confirmed: $PHASE" >&2
+      exit 1
+    fi
+  else
+    if [ -n "$confirmed" ]; then confirmed="$confirmed,$PHASE"; else confirmed="$PHASE"; fi
+    set_frontmatter_key "confirmed_phases" "$(yaml_quote "$confirmed")"
   fi
-  if [ -n "$confirmed" ]; then confirmed="$confirmed,$PHASE"; else confirmed="$PHASE"; fi
-  set_frontmatter_key "confirmed_phases" "$(yaml_quote "$confirmed")"
+  if [ -n "$SNAPSHOT" ]; then set_frontmatter_key confirmed_snapshot "$(yaml_quote "$SNAPSHOT")"; fi
+  if [ -n "$SAMPLE_HASH" ]; then set_frontmatter_key approved_sample "$(yaml_quote "$SAMPLE_HASH")"; fi
   append_table_row "## 用户确认记录" "| $PHASE | $REASON | $NOW |"
   set_frontmatter_key "last_updated" "$(yaml_quote "$TODAY")"
 }
@@ -301,6 +319,7 @@ case "$ACTION" in
   confirm)
     require_phase_in_progress
     require_nonempty_reason "confirm" "$REASON"
+    validate_artifacts
     append_confirmation
     ;;
   complete)
@@ -317,6 +336,7 @@ case "$ACTION" in
       echo "todo-state: phase requires recorded user confirmation before completion: $PHASE" >&2
       exit 1
     fi
+    validate_artifacts
     replace_phase_status "✅ 已完成"
     NEXT_PHASE="$(next_pending_phase_after || true)"
     if [ -n "$NEXT_PHASE" ]; then

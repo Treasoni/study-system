@@ -10,6 +10,8 @@ codexcli:
 
 # Legacy Note Importer
 
+草稿和发布遵循 `.ai/guides/obsidian/note-system.md`。所有写入先在工作区准备副本，逐份执行 `npm run note:check -- <草稿>`，先展示结果和差异并获得用户确认，再用 `npm run note:publish` 发布。即使选择 patch 或覆盖模式，也要单独确认修改原文。在 `03_batch_log.md` 逐行写 `- 草稿：normalized/文件名.md`。全部跳过时记录“无待处理笔记”及原因。
+
 把用户已有的一批笔记接入 Study System。此技能不从零研究主题，而是先盘点旧笔记，再生成迁移计划，按批次规范化为本项目可管理的 Obsidian Markdown。
 
 ## Boundary
