@@ -71,7 +71,13 @@ Learning/
 └── ObsidianVault/      # 正式笔记，按需指定
 ```
 
-`npm run --silent study:paths` 显示实际路径与偏好。个人配置和例子见[安装与升级](docs/distribution.md)。使用稳定版的用户可先 `npm run study:update -- --preview` 查看变更，随后 `npm run study:update` 升级。重新加载 Codex 或 Claude Code。
+`npm run --silent study:paths` 显示实际路径与偏好。个人配置和例子见[安装与升级](docs/distribution.md)。
+
+### 更新项目模板
+
+在 Codex 或 Claude Code 中说「检查更新」，或运行 `npm run study:update`。先预览稳定版差异，处理冲突后确认安装，回车默认取消。成功后重新加载客户端。日常写笔记不会自动检查更新。
+
+Git 克隆、正式版 ZIP 和 GitHub 模板仓库共用此入口。旧用户从新版目录执行 `npm run study:update -- --adopt "../旧项目"`。维护者须先配置正式发布仓库并发布附件。详见[接入、脚本确认与恢复](docs/distribution.md#接收更新)和[发布清单](docs/distribution.md#维护者发布清单)。
 
 开发与 CI 可只运行 `npm run ai:setup`。未初始化个人配置时默认工作区是 `./workspace`。本文中的 `workspace/` 指实际工作区。需要更改时，在启动客户端前设置 WORKSPACE_PATH。可将 `.env.example` 复制为 `.env` 保存本地设置，按需参考 `.env.optional.example`。这些文件不会自动加载，请通过实际启动环境传入变量。不要提交 .env。
 
@@ -426,4 +432,4 @@ Env template check passed.
 
 ## 许可证
 
-本项目采用 [MIT 许可证](LICENSE)，版权归 2026 Study System Contributors。保留版权和许可声明。另见[第三方软件与资料](THIRD_PARTY.md)和[版本记录](CHANGELOG.md)。版本发布以公开仓库的稳定标签为准。
+本项目采用 [MIT 许可证](LICENSE)，版权归 2026 Study System Contributors。保留版权和许可声明。另见[第三方软件与资料](THIRD_PARTY.md)和[版本记录](CHANGELOG.md)。模板更新以公开仓库正式发布的稳定版本及附件为准。

@@ -19,6 +19,10 @@
 - 新运行使用 workflow_version 2。读取 `.ai/guides/note-quality.md`，在目标澄清和写作前查重，结合样稿确认深度。审阅前先运行 `npm run workflow:check -- <状态文件>`。含 `review_contract: 1` 的学习运行在 P6 确认前追加 `P6 --draft`，完成前必须复核实际交付。所有发布和原文更新先检查工作区草稿，展示差异，自动模式集中取得明确写入及覆盖授权，逐步模式单独确认覆盖。含 `delivery_contract: 1` 的运行在 P3 锁定学习大纲，批量 P2 逐稿核对交付计划。批量外发 P5 和学习 MOC 更新 P7 均遵循 `.ai/guides/obsidian/note-system.md`，按实际写入回执验收。旧运行按原版本恢复。
 - 新增、修改、重命名或删除工作流须同步 routing.yaml，运行 `npm run workflow:routing --` 及其 `--check` 检查。
 
+## 模板更新
+
+仅在用户主动要求检查模板更新时，从项目根运行 `npm run --silent study:update -- --preview --json`，按 `docs/distribution.md` 展示版本、差异、冲突和预览编号。普通启动和笔记任务不检查更新。逐项询问冲突选择，展示最终预览，获得用户明确确认后才以该编号执行 `--apply`。未确认、编号过期或原文变化时停止，不能自动选用新版或覆盖本地文件。旧安装接入和恢复也需预览确认。
+
 ## 公共资源
 
 项目运行时资源统一维护在 `.ai/`。技能见 `.ai/skills/` 及 `.ai/guides/common/skill-invocation.md`。按任务读取 `.ai/guides/research-tools.md`、`.ai/guides/obsidian/note-system.md`、`.ai/guides/common/env.md` 和 `.ai/guides/common/sync-workflow.md`。高频提示遵循 `.ai/guides/common/prompt-cache.md`，固定规则在前，动态内容按需读取。复盘、审计和维护个人经验目录 使用 `digest`。
