@@ -2,6 +2,8 @@
 
 ## 已完成
 
+[AI-15](tasks.md) 单篇更新全面核查、局部替换，整理只改约定内容并另行提醒过时项。原文件明确时经确认写回。[文件夹整理](../../.ai/guides/consolidation.md#整理文件夹并减少笔记数量)按阅读需求合并，检查全库相关链接，支持单独预览、写回、库外归档、校验和恢复。保留原有整合的独立交付规则。
+
 [AI-14](tasks.md) 完成[模板手动更新](../distribution.md#接收更新)。Git 克隆、ZIP 和个人仓库共用正式发行包。无参数命令先预览再确认。支持三方合并、冲突选择、按编号应用、旧安装接入和备份恢复。维护者发布步骤见[发行附件](../distribution.md#制作正式发布附件)。
 
 [AI-13](tasks.md) 增加九个[日常使用入口](../../README.md#日常使用入口)，新任务默认自动完成工作区草稿，实际写入集中审阅。逐步模式和旧运行保留原确认流程。单篇整理可重编全文，更新融合上下文，写回前比对原件、保留备份。见[模拟案例复核](../../examples/learning/editing/update_report.md)。
@@ -31,6 +33,9 @@ AI-03 为仍调用旧 Stop 路径的 Codex 会话保留了兼容入口。新旧�
 AI-10 的客户端实测等待独立测试库注册。Windows 和 Linux 的实际结果待各自运行器给出。接手前请核实当前分支、暂存区和未跟踪文件。
 
 ## 验证记录
+
+- AI-15 在 macOS 通过 `npm run workflow:routing --` 和 `--check`、`npm run ai:preview`、`npm run ai:sync`、`npm run ai:check`、`npm test`（48 项 Python、74 项 Node.js 和维护脚本）及 `git diff --check`。`npm run note:check -- examples/learning/editing/refresh.md` 无错误或警告。模拟库内 4 篇合为 2 篇，修复 6 处引用，恢复后原始字节一致。覆盖目录互链、同名歧义、标题、块、附件、过期预览、备份损坏、中断及人工修改保护。另用 1,002 篇模拟稿预览，仅选中关联的 100 篇和两篇待合并稿。
+- AI-15 无开发阻塞。未接触私人笔记，未验证真实模型检索与写作质量、Obsidian 客户端渲染或 Windows、Linux 原生运行。后续可结合 AI-10 的独立测试库复核跳转、嵌入和不支持的插件语法。
 
 - AI-14 在 macOS 依次通过 `npm run ai:preview`、`npm run ai:sync` 和 `npm run ai:check`。补齐两个环境变量模板后，`npm test` 通过 48 项 Python、68 项 Node.js 测试和维护脚本。覆盖交互取消、无终端、预览失效、GitHub 模拟响应、安装锁、个人仓库、旧安装、冲突和失败恢复。`npm run study:release` 和 `git diff --check` 通过，开发仓库的历史记录提示仍符合预期。
 - AI-14 另在包含改动的隔离提交通过 `npm run test:distribution` 和 `bash tests/distribution.sh`，实际试装本地发行包，验证 Git 快进、未完成迁移与运行、ZIP 角色合并和恢复。没有提交开发分支或对外发布。正式联调需配置独立发布仓库并发布稳定附件。Windows、Linux 原生验证和真实客户端会话尚未执行。

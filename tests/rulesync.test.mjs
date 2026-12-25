@@ -259,6 +259,12 @@ test('daily chat entries agree across README, routing and skill descriptions',()
     assert.ok(markdown('.ai/skills/'+skill+'/SKILL.md').header.description.includes(prefix))
   }
   const updater=markdown('.ai/skills/note-updater/SKILL.md').body
-  for(const keyword of ['reorganize','integrate','通读复核','--baseline','update_report.md'])
+  for(const keyword of ['reorganize','integrate','通读复核','--baseline','update_report.md',
+    '全面检查，局部更新','最新权威资料','独立报告中提醒','patch-in-place','文件夹整理'])
     assert.ok(updater.includes(keyword))
+  const guide=read('.ai/guides/consolidation.md')
+  for (const action of ['inspect','preview','apply','verify','restore'])
+    assert.ok(guide.includes('npm run knowledge:organize -- '+action))
+  assert.match(read('.ai/guides/workflow-routing.md'),/整理笔记.+去重.+legacy-note-import-flow/)
+  assert.ok(readme.includes('整理笔记｜Docker/'))
 })
