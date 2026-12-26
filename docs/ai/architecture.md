@@ -1,5 +1,13 @@
 # 系统架构
 
+## 本机应用
+
+[阶段 1 工作台](../phase1.md)在 `apps/` 下使用独立锁文件。桌面通过 Electron 启动单独的 Node 进程，浏览器模式直接启动同一个 Fastify 服务。两者加载同一份 React 页面，使用 CodeMirror 6 编辑原文，markdown-it 和 DOMPurify 处理预览，Mermaid 按需生成图片。接口版本和数据类型定义在 `packages/contracts/`。
+
+服务只监听回环地址，启动凭证单次兑换会话。原生选择器或启动参数限定可连接目录，网页只持服务签发的标识。`packages/storage/libraries.ts` 核验真实路径、目录身份和写权限，保存前按原件摘要检查版本，复用 `src/publishing/atomic.mjs` 建立备份、替换并回读。SQLite 保存实例、最近阅读位置、库、文件标识和历史引用，Markdown 文件始终是正文来源。
+
+`apps/server/database.ts` 独占本地数据库，按版本迁移。`jobs.ts` 持久化队列、事件、请求键与检查点，按序调度独立的 `apps/worker/worker.ts`。当前执行器只检查内置样例。重启复用原任务编号，SSE 依事件序号续传。尚未接入真实 AI 工作流。
+
 ## 独立图形应用试验
 
 [阶段 0](../phase0.md) 的桌面窗口和浏览器共用 `apps/phase0/web/`。服务入口 `server.mjs` 只接受预设操作和当前任务版本。桌面端嵌入 Electron，通过本机临时端口加载页面。Docker 使用同一 HTTP 服务，在独立卷中保存状态。试验先用 Node 内置 HTTP、SQLite 和原生网页验证最短路径。

@@ -1,0 +1,9 @@
+{
+  "name": "@study-system/server",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "dependencies": {
+    "fastify": "5.12.10"
+  }
+}

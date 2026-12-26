@@ -1,0 +1,125 @@
+.md-editor, .md-preview {
+  --md-green: #187363;
+  --md-ink: #202b29;
+  --md-muted: #697672;
+  --md-faint: #f5f6f3;
+  --md-line: #e5e8e2;
+  --md-mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --md-inset: clamp(20px, 3vw, 32px);
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  min-width: 0;
+  color: var(--md-ink);
+  font-size: 16px;
+  line-height: 1.85;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+.md-editor { overflow: hidden; }
+.md-editor .cm-editor { height: 100%; }
+.md-editor .cm-editor.cm-focused { outline: none; }
+.md-editor .cm-editor .cm-scroller {
+  overflow: auto;
+  font: inherit;
+  overscroll-behavior: contain;
+}
+.md-editor .cm-editor .cm-content, .md-paper {
+  box-sizing: border-box;
+  max-width: 808px;
+  width: 100%;
+  margin-inline: auto;
+  padding: var(--md-inset) var(--md-inset) 72px;
+}
+.md-editor .cm-editor .cm-content {
+  min-height: 100%;
+  caret-color: var(--md-green);
+  font: 15px/1.9 var(--md-mono);
+  tab-size: 2;
+}
+.md-editor .cm-line { padding: 0; }
+.md-editor .md-h1, .md-editor .md-h2, .md-editor .md-h3 {
+  font-family: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-weight: 650;
+}
+.md-editor .md-h1 { font-size: 1.5em; }
+.md-editor .md-h2 { font-size: 1.28em; }
+.md-editor .md-h3 { font-size: 1.12em; }
+.md-editor .md-code { color: #705731; }
+.md-editor .md-link { color: var(--md-green); }
+.md-preview { overflow: auto; overscroll-behavior: contain; }
+.md-empty { margin: var(--md-inset); color: var(--md-muted); font-size: 14px; }
+.md-paper { color: #37433f; }
+.md-paper > :first-child { margin-top: 0; }
+.md-paper :is(h1,h2,h3,h4,h5,h6) {
+  color: var(--md-ink);
+  font-weight: 650;
+  line-height: 1.45;
+  letter-spacing: -.02em;
+  margin: 1.55em 0 .55em;
+  scroll-margin-top: 16px;
+}
+.md-paper h1 { font-size: clamp(24px, 4.2cqi, 32px); }
+.md-paper h2 { font-size: 1.35em; }
+.md-paper h3 { font-size: 1.13em; }
+.md-paper :is(h4,h5,h6) { font-size: 1em; }
+.md-paper p { margin: .65em 0 1em; }
+.md-paper strong { font-weight: 650; color: var(--md-ink); }
+.md-paper a[href] {
+  color: var(--md-green);
+  text-decoration: underline;
+  text-underline-offset: .22em;
+  text-decoration-thickness: 1px;
+  text-decoration-color: #94c6b9;
+}
+.md-paper a[href]:hover { text-decoration-color: currentColor; }
+.md-paper a[download]::before { content: '↓ '; }
+.md-paper .md-unresolved {
+  color: #8a643e;
+  text-decoration: underline dotted;
+  text-underline-offset: .22em;
+  cursor: help;
+}
+.md-paper :is(ul,ol) { padding-left: 1.55em; margin: .6em 0 1em; }
+.md-paper li { margin-block: .24em; }
+.md-paper li::marker { color: var(--md-green); }
+.md-paper hr { margin: 2em 0; border: 0; border-top: 1px solid var(--md-line); }
+.md-paper blockquote {
+  margin: 1.3em 0;
+  background: #f1f7f4;
+  color: #345a4f;
+  border-left: 3px solid #6aa491;
+  border-radius: 0 8px 8px 0;
+  padding: .85em 1.15em;
+}
+.md-paper blockquote > :first-child { margin-top: 0; }
+.md-paper blockquote > :last-child { margin-bottom: 0; }
+.md-paper details { color: var(--md-muted); font-size: 14px; margin-bottom: 18px; }
+.md-paper summary { cursor: pointer; }
+.md-paper pre, .md-paper code { font-family: var(--md-mono); }
+.md-paper :not(pre) > code {
+  font-size: .88em;
+  padding: .14em .35em;
+  background: var(--md-faint);
+  border-radius: 4px;
+  color: #745a37;
+}
+.md-paper pre {
+  font-size: 14px;
+  line-height: 1.7;
+  background: var(--md-faint);
+  color: #31403e;
+  border-radius: 9px;
+  padding: 16px 18px;
+  overflow: auto;
+  tab-size: 2;
+  margin: 1.12em 0;
+  white-space: pre;
+}
+.md-paper pre code { font-size: inherit; }
+.md-paper img { display: block; max-width: 100%; height: auto; border-radius: 7px; margin: 1em auto; }
+.md-paper figure { margin: 1.35em 0; }
+.md-paper figcaption { color: var(--md-muted); font-size: 14px; text-align: center; }
+.md-paper table { display: block; overflow-x: auto; border-collapse: collapse; margin: 1.3em 0; font-size: .92em; }
+.md-paper :is(td,th) { border: 1px solid var(--md-line); padding: .5em .85em; min-width: 6em; }
+.md-paper th { background: var(--md-faint); text-align: left; font-weight: 600; }

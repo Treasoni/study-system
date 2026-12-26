@@ -1,0 +1,29 @@
+name: Study System desktop and browser checks
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  application:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.15.0'
+      - run: npm run app:setup
+      - run: npm run app:build
+      - run: npm run app:test
+      - run: node apps/node_modules/playwright/cli.js install chromium
+      - run: npm run app:e2e
+      - run: npm run app:smoke

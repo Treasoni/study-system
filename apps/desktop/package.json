@@ -1,0 +1,11 @@
+{
+  "name": "@study-system/desktop",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "main": "main.mjs",
+  "productName": "Study System",
+  "devDependencies": {
+    "electron": "45.8.2"
+  }
+}

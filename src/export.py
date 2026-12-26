@@ -14,6 +14,15 @@ package-lock.json .codex/hooks/post_conversation.py docs/distribution.md
 docs/ai/architecture.md docs/ai/overview.md docs/phase0.md
 apps/phase0/server.mjs apps/phase0/library.mjs apps/phase0/model.mjs apps/phase0/sample.mjs
 apps/phase0/verify.mjs apps/phase0/web/index.html apps/phase0/web/app.js apps/phase0/web/style.css
+docs/phase1.md apps/package.json apps/package-lock.json apps/tsconfig.json
+apps/desktop/main.mjs apps/desktop/package.json apps/desktop/smoke.mjs packaging/desktop/phase1.mjs
+apps/server/access.ts apps/server/app.ts apps/server/database.ts apps/server/jobs.ts
+apps/server/main.ts apps/server/package.json apps/worker/worker.ts
+apps/web/e2e.mjs apps/web/index.html apps/web/package.json
+apps/web/src/Library.tsx apps/web/src/Markdown.tsx apps/web/src/Tasks.tsx
+apps/web/src/client.ts apps/web/src/main.tsx apps/web/src/markdown.css
+apps/web/src/render.ts apps/web/src/style.css
+packages/contracts/index.ts packages/package.json packages/storage/libraries.ts
 apps/phase0/web/route.svg packaging/desktop/.gitignore packaging/desktop/package.json
 packaging/desktop/package-lock.json packaging/desktop/build.mjs packaging/desktop/main.mjs
 packaging/desktop/smoke.mjs packaging/desktop/README.md packaging/docker/Dockerfile
