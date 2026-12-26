@@ -30,9 +30,17 @@ AI-03 为仍调用旧 Stop 路径的 Codex 会话保留了兼容入口。新旧�
 
 ## 正在进行
 
+[AI-16](tasks.md) 已交付[阶段 0 图形试装](../phase0.md)。仅操作固定练习，支持离线演示和聊天补全模型。Mac ARM64 试装包与 Linux ARM64 容器已实测，Windows x64 ZIP 已交叉构建。缺少 Windows 原生运行环境及两台干净试装机，阶段 0 暂未整体验收。尚未开始阶段 1。
+
+AI-16 后续开发、测试和提交统一在 `feature/visual-app` 分支的独立工作树中进行。用 `git worktree list` 核对路径，当前工作树在主仓库的 `.worktrees/visual-app`。
+
 AI-10 的客户端实测等待独立测试库注册。Windows 和 Linux 的实际结果待各自运行器给出。接手前请核实当前分支、暂存区和未跟踪文件。
 
 ## 验证记录
+
+- AI-16 开发前 `npm test` 通过 48 项 Python 和 74 项 Node.js 测试。新增 4 项共享发布测试和 8 项试验测试。修复终端输出访问链接的问题后，最终 `npm test` 通过 48 项 Python、86 项 Node.js、维护脚本和凭据审计。`npm run ai:check`、`git diff --check` 通过。隔离的测试快照运行 `npm run test:distribution` 通过干净安装、升级、ZIP 合并与恢复。试装包仅在本地生成，未对外发行。
+- AI-16 `npm --prefix packaging/desktop run build` 分别为 darwin arm64 和 win32 x64 生成试装包，两份均通过 ZIP 完整性检查。Mac 本机 `smoke` 和 `verify -- --live` 通过。最终包内运行时调用本地 Qwen 两次，核对原文、预览、取消、确认、两次强停后恢复及附件字节。另在浏览器实际走通核查、查看材料、保存和撤销。
+- AI-16 `npm run phase0:docker` 在临时 Linux ARM64 机器通过，验证独立卷、访问码、重建与恢复，使用演示模式。后续源码启动方式改用受限的临时入口文件，复测文件权限、登录、正常退出和 `npm run phase0:docker -- --check`。已关闭临时服务，清理虚拟机、模型、独立环境和测试库。
 
 - AI-15 在 macOS 通过 `npm run workflow:routing --` 和 `--check`、`npm run ai:preview`、`npm run ai:sync`、`npm run ai:check`、`npm test`（48 项 Python、74 项 Node.js 和维护脚本）及 `git diff --check`。`npm run note:check -- examples/learning/editing/refresh.md` 无错误或警告。模拟库内 4 篇合为 2 篇，修复 6 处引用，恢复后原始字节一致。覆盖目录互链、同名歧义、标题、块、附件、过期预览、备份损坏、中断及人工修改保护。另用 1,002 篇模拟稿预览，仅选中关联的 100 篇和两篇待合并稿。
 - AI-15 无开发阻塞。未接触私人笔记，未验证真实模型检索与写作质量、Obsidian 客户端渲染或 Windows、Linux 原生运行。后续可结合 AI-10 的独立测试库复核跳转、嵌入和不支持的插件语法。
@@ -72,9 +80,13 @@ AI-10 的客户端实测等待独立测试库注册。Windows 和 Linux 的实�
 
 ## 当前问题
 
+AI-16 的 Windows 本机启动、干净机器安装及 Docker 真实模型调用仍缺证据。试装包只包含示例所需的代码，完整工作流与 Python 环境的打包成本尚不清楚。
+
 本地生成验证没有阻塞。真实客户端授权、跨机器协作和退役资源清理见[问题记录](issues.md)。
 
 ## 下一步
+
+AI-16 先用 `.github/workflows/phase0.yml` 在获准的独立快照补齐原生 Windows 离线验收，再在干净电脑复测真实模型及恢复。保留平台差异、冷启动和失败记录，补测后再评估后续排期。
 
 在 Obsidian 中手动打开专用 test-vault 后运行 `npm run obsidian:test` 并人工看图。核验三平台 CI 和准备公开的文件清单后再决定发布。开发仓库保留私人历史，禁止直接公开。
 

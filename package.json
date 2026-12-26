@@ -11,6 +11,11 @@
     "dataVersion": 1
   },
   "scripts": {
+    "phase0": "node apps/phase0/server.mjs",
+    "phase0:test": "node --test tests/phase0.test.mjs",
+    "phase0:verify": "node apps/phase0/verify.mjs",
+    "phase0:docker": "node packaging/docker/smoke.mjs",
+    "phase0:desktop": "npm --prefix packaging/desktop run build",
     "study:init": "node src/cli.mjs study:init",
     "study:update": "node src/cli.mjs study:update",
     "study:migrate": "node src/migration/cli.mjs",

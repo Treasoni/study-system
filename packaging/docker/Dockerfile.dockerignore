@@ -1,0 +1,11 @@
+**
+!apps/phase0/server.mjs
+!apps/phase0/library.mjs
+!apps/phase0/model.mjs
+!apps/phase0/sample.mjs
+!apps/phase0/web/app.js
+!apps/phase0/web/index.html
+!apps/phase0/web/style.css
+!apps/phase0/web/route.svg
+!src/migration/storage.mjs
+!src/publishing/atomic.mjs

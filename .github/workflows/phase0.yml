@@ -1,0 +1,41 @@
+name: Phase 0 native package checks
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.15.0'
+      - run: npm run phase0:test
+      - run: npm --prefix packaging/desktop ci --ignore-scripts --no-audit --no-fund
+      - run: npm run phase0:desktop
+      - run: npm --prefix packaging/desktop run smoke
+      - run: npm --prefix packaging/desktop run verify
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.15.0'
+      - run: npm run phase0:verify
+      - run: npm run phase0:docker -- --check
+      - run: npm run phase0:docker

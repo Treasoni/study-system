@@ -11,7 +11,13 @@ import unicodedata
 ROOT_FILES = set("""LICENSE THIRD_PARTY.md AGENTS.md CLAUDE.md README.md CHANGELOG.md
 .gitattributes .gitignore .env.example .env.optional.example rulesync.jsonc package.json
 package-lock.json .codex/hooks/post_conversation.py docs/distribution.md
-docs/ai/architecture.md docs/ai/overview.md""".split())
+docs/ai/architecture.md docs/ai/overview.md docs/phase0.md
+apps/phase0/server.mjs apps/phase0/library.mjs apps/phase0/model.mjs apps/phase0/sample.mjs
+apps/phase0/verify.mjs apps/phase0/web/index.html apps/phase0/web/app.js apps/phase0/web/style.css
+apps/phase0/web/route.svg packaging/desktop/.gitignore packaging/desktop/package.json
+packaging/desktop/package-lock.json packaging/desktop/build.mjs packaging/desktop/main.mjs
+packaging/desktop/smoke.mjs packaging/desktop/README.md packaging/docker/Dockerfile
+packaging/docker/Dockerfile.dockerignore packaging/docker/compose.yaml packaging/docker/smoke.mjs""".split())
 TREES = (".ai/", ".github/workflows/", "src/", "tests/", "tools/agent-templates/", "examples/learning/")
 # Supply functional public handoff documents without private task histories.
 TEMPLATES = {

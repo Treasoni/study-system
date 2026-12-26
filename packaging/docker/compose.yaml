@@ -1,0 +1,20 @@
+name: study-phase0
+services:
+  study:
+    build:
+      context: ../..
+      dockerfile: packaging/docker/Dockerfile
+    ports:
+      - "127.0.0.1:${STUDY_HOST_PORT:-4380}:4380"
+    environment:
+      STUDY_TOKEN: "${STUDY_TOKEN:?Provide a random token of at least 32 characters}"
+      STUDY_MODEL_URL: "${STUDY_MODEL_URL:-}"
+      STUDY_MODEL: "${STUDY_MODEL:-}"
+      STUDY_MODEL_KEY: "${STUDY_MODEL_KEY:-}"
+    volumes:
+      - data:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+volumes:
+  data:

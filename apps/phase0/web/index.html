@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>笔记工作台 · Study System</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="book" viewBox="0 0 24 24"><path d="M12 6C9 4 6 3.5 2 4v15c4-.5 7 0 10 2 3-2 6-2.5 10-2V4c-4-.5-7 0-10 2Zm0 0v15"/></symbol>
+    <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.4"/><path d="M9 9a3 3 0 1 1 4 2.83q-1 .45-1 2.17m0 3h.01"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="file" viewBox="0 0 24 24"><path d="M5 3h9l5 5v13H5Zm9 0v5h5M9 12h6m-6 4h5"/></symbol>
+    <symbol id="code" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></symbol>
+    <symbol id="shine" viewBox="0 0 24 24"><path d="M10 3C9 10 8 12 1.5 13 8 14 9 16 10 22c1-6 2-8 8.5-9C12 12 11 10 10 3Zm9-1v7m-3.5-3.5h7"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></symbol>
+    <symbol id="undo" viewBox="0 0 24 24"><path d="M3 4v6h6m-5-1a9 9 0 1 1 1 9m7-11v6l3 2"/></symbol>
+    <symbol id="safe" viewBox="0 0 24 24"><path d="M12 2Q7 5 4 5v6q0 7 8 11 8-4 8-11V5q-3 0-8-3ZM9 12l2 2 4-4"/></symbol>
+    <symbol id="more" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="spinner" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9"/></symbol>
+  </svg>
+  <header>
+    <div class="bar">
+      <div class="brand">
+        <svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32">
+          <rect width="32" height="32" rx="9" fill="#16624f"/>
+          <path d="M6 9q5 0 9 3v13q-4-3-9-3ZM17 12q4-3 9-3v13q-5 0-9 3Z" fill="#fffefa"/>
+          <path d="M17 10q0-5 6-5-1 5-6 5" fill="#ceeb9f"/>
+        </svg>
+        Study System
+      </div>
+      <span class="location">示例知识库</span>
+      <button class="quiet" id="help-button" aria-label="使用说明" aria-haspopup="dialog">
+        <svg class="icon" aria-hidden="true"><use href="#help"/></svg><span>使用说明</span>
+      </button>
+    </div>
+  </header>
+  <div class="notice" id="notice" role="alert" hidden>
+    <span id="error"></span><button id="refresh">重新连接</button>
+  </div>
+  <p id="loading" role="status">正在打开示例笔记…</p>
+  <form class="panel" id="login" hidden>
+    <h1>连接示例知识库</h1>
+    <label for="access">请输入启动服务时提供的访问码。</label>
+    <input type="password" id="access" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="访问码">
+    <p id="login-error" role="alert"></p>
+    <button class="primary" type="submit">打开笔记</button>
+  </form>
+  <main hidden>
+    <section class="panel paper" aria-label="示例笔记">
+      <div class="tools">
+        <span class="caption">
+          <svg class="icon" aria-hidden="true"><use href="#file"/></svg>
+          <span id="caption">示例笔记</span>
+        </span>
+        <button class="quiet" id="view">
+          <svg class="icon" aria-hidden="true"><use href="#code"/></svg><span>查看 Markdown</span>
+        </button>
+      </div>
+      <article id="note"></article>
+      <pre id="raw" hidden></pre>
+    </section>
+    <aside aria-label="核查助手">
+      <div class="panel assistant">
+        <div class="tools">
+          <h2>
+            <svg class="icon" id="status-icon" aria-hidden="true"><use href="#shine"/></svg>
+            <span id="title" role="status"></span>
+          </h2>
+          <span class="badge" id="mode"></span>
+        </div>
+        <p id="model" hidden></p>
+        <p id="summary"></p>
+        <p class="feedback" id="feedback" hidden></p>
+        <div id="evidence" hidden>
+          <h3>修改依据</h3>
+          <blockquote id="quote"></blockquote>
+        </div>
+        <h3 id="reference-label">核查材料</h3>
+        <button id="reference" aria-haspopup="dialog">
+          <svg class="icon" aria-hidden="true"><use href="#book"/></svg>
+          <span><strong id="source-title"></strong><small id="section"></small></span>
+          <svg class="icon" aria-hidden="true"><use href="#more"/></svg>
+        </button>
+        <details id="receipt" hidden>
+          <summary>查看写入记录</summary>
+          <p id="record"></p><small>文件摘要（SHA-256）</small><code id="digest"></code>
+        </details>
+        <div class="actions">
+          <button id="primary" class="primary">
+            <span></span><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg>
+          </button>
+          <button id="cancel" hidden></button>
+        </div>
+      </div>
+      <div class="tip">
+        <svg class="icon" aria-hidden="true"><use href="#safe"/></svg>
+        <span id="tip"></span>
+      </div>
+    </aside>
+  </main>
+  <dialog id="material" aria-labelledby="material-title">
+    <form method="dialog"><button class="quiet" aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button></form>
+    <div class="caption">核查材料</div>
+    <h2 id="material-title"></h2><h3 id="material-section"></h3>
+    <p id="source-text"></p>
+  </dialog>
+  <dialog id="guide" aria-labelledby="guide-title">
+    <form method="dialog"><button class="quiet" aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button></form>
+    <h2 id="guide-title">如何核查一篇笔记</h2>
+    <ol>
+      <li>打开核查材料，查看计算过程。点击“核查笔记”生成修改建议。</li>
+      <li>对照原文、新稿和引用依据。取消会保留原文，确认后才会备份并写入示例笔记。</li>
+      <li>想撤销时，点击“预览恢复”，核对差异后确认恢复原稿。</li>
+    </ol>
+    <p>离线演示使用预先写好的建议。模型模式会把示例中的计算句和材料发给服务端配置的模型。两种模式都只处理示例库。</p>
+  </dialog>
+</body>
+</html>
