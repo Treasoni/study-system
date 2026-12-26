@@ -3,12 +3,12 @@ import type { Capabilities } from '../../../packages/contracts/index.ts'
 
 export const problem = (error:unknown) => error instanceof AppError ? error.message : '无法连接本机服务，请检查应用是否还在运行。'
 
-export async function request<T>(route: string, payload?: object, version?: string): Promise<T> {
+export async function request<T>(route: string, payload?: object, version?: string, idempotencyKey?: string): Promise<T> {
   const response = await fetch(api + route, payload ? {
     method: version ? 'PUT' : 'POST',
     headers: {
       'X-Study-Client': String(protocol), 'Content-Type':'application/json',
-      'Idempotency-Key': crypto.randomUUID(), ...(version ? {'If-Match': '"' + version + '"'} : {})
+      'Idempotency-Key': idempotencyKey ?? crypto.randomUUID(), ...(version ? {'If-Match': '"' + version + '"'} : {})
     },
     body: JSON.stringify(payload)
   } : {})

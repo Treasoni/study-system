@@ -7,11 +7,12 @@ import { Editor, Preview } from './Markdown.tsx'
 import { Welcome, AddLibrary, NewNote, Sidebar, Dialog, Access, title, type AddMode } from './Library.tsx'
 import { live, Tasks, useTasks } from './Tasks.tsx'
 import './style.css'
+import { Research } from './Research.tsx'
 
 const narrow = () => matchMedia('(max-width: 760px)').matches
 const modes = {edit:['编辑', PenLine], split:['分栏', Columns2], read:['阅读', BookOpen]} as const
 type Mode = keyof typeof modes
-type Panel = 'new'|'history'|'tasks'|'conflict'|'copy'|'access'
+type Panel = 'new'|'history'|'tasks'|'conflict'|'copy'|'access'|'research'
 
 function HistoryView({note, close, restore}: {note:Note, close:()=>void, restore?:(text:string)=>void}) {
   const [revisions,setRevisions] = useState<Revision[]>()
@@ -166,6 +167,7 @@ function Workspace({lib,libs,select,add,initial,warning,changed,recent}:SpacePro
     {side && <><button className="mobile-cover" aria-label="关闭侧栏" onClick={()=>setSide(false)}/>
       <Sidebar {...{lib,libs,entries,note,open,create}} select={switchLib} add={mode=>guard(()=>add(mode))}
         hide={()=>setSide(false)} jobs={()=>setPanel('tasks')} active={tasks.jobs.filter(live).length}
+        research={()=>setPanel('research')}
         access={()=>guard(()=>setPanel('access'))}
         refresh={()=>{setError(''); void refresh().then(()=>setMessage('已刷新文件列表')).catch(e=>setError(problem(e)))}}/>
     </>}
@@ -199,6 +201,7 @@ function Workspace({lib,libs,select,add,initial,warning,changed,recent}:SpacePro
         </div>}
     </main>
     {panel==='tasks' && <Tasks libraryId={lib.id} {...tasks} close={close}/>}
+    {panel==='research' && <Research {...{lib,entries,dirty,close}}/>}
     {panel==='access' && <Access lib={lib} close={close} changed={next=>{
       if (next) {setDraft(note?.text ?? '');setMode(next.writable && !narrow()?'split':'read')}
       close()

@@ -15,6 +15,11 @@ docs/ai/architecture.md docs/ai/overview.md docs/phase0.md
 apps/phase0/server.mjs apps/phase0/library.mjs apps/phase0/model.mjs apps/phase0/sample.mjs
 apps/phase0/verify.mjs apps/phase0/web/index.html apps/phase0/web/app.js apps/phase0/web/style.css
 docs/phase1.md apps/package.json apps/package-lock.json apps/tsconfig.json
+docs/phase2.md packages/contracts/research.ts
+apps/server/connections.ts apps/server/materials.ts apps/server/pdf-worker.ts
+apps/server/providers.ts apps/server/transport.ts apps/server/research-api.ts apps/server/research.ts
+apps/web/research-e2e.mjs apps/web/src/Connections.tsx apps/web/src/ResearchForm.tsx
+apps/web/src/Research.tsx apps/web/src/research.css
 apps/desktop/main.mjs apps/desktop/package.json apps/desktop/smoke.mjs packaging/desktop/phase1.mjs
 apps/server/access.ts apps/server/app.ts apps/server/database.ts apps/server/jobs.ts
 apps/server/main.ts apps/server/package.json apps/worker/worker.ts

@@ -8,8 +8,9 @@ import { Libraries } from '../../packages/storage/libraries.ts'
 import { body, field, hash, invalid, registerAccess, type MountOptions } from './access.ts'
 import { openDatabase } from './database.ts'
 import { Jobs } from './jobs.ts'
+import { registerResearch, type ResearchOptions } from './research-api.ts'
 
-type Options = MountOptions & {dataDir: string, port?: number, stepMs?: number}
+type Options = MountOptions & ResearchOptions & {dataDir: string, port?: number, stepMs?: number}
 type Item = {Params: {id: string}}
 const mime = new Map([['.js','text/javascript'], ['.css','text/css'], ['.html','text/html'], ['.svg','image/svg+xml']])
 const conflict = () => new AppError(409, 'KEY_CONFLICT', '请求编号已用于其他操作。')
@@ -27,6 +28,7 @@ export async function startApp(options: Options) {
   try {
     const libraries = new Libraries(db, dataDir)
     const {launch, resolveMount, authenticated} = registerAccess(app, instance, options)
+    const research = registerResearch(app,db,libraries,options)
     app.setErrorHandler((error, _req, res) => {
       if (error instanceof AppError) {
         return res.code(error.statusCode).send({code: error.code, message: error.message})
@@ -50,7 +52,7 @@ export async function startApp(options: Options) {
     function requestKey(req: FastifyRequest, job = false) {
       const key = field(req.headers['idempotency-key'])
       const table = job ? 'requests' : 'job_requests'
-      if (db.prepare('SELECT 1 FROM ' + table + ' WHERE key=?').get(key)) throw conflict()
+      if (db.prepare('SELECT 1 FROM ' + table + ' WHERE key=? UNION ALL SELECT 1 FROM research_requests WHERE key=?').get(key,key)) throw conflict()
       return key
     }
     // No note content in the request ledger. Replays reauthorize the resource.
@@ -91,7 +93,8 @@ export async function startApp(options: Options) {
       return once<{id:string}>(req, () => {
         if (access === 'write' || access === 'read') return libraries.setWritable(id, access === 'write')
         if (access !== 'disconnect') throw invalid()
-        if (jobs.list(id).some(j => ['paused','queued','running'].includes(j.status)))
+        if (jobs.list(id).some(j => ['paused','queued','running'].includes(j.status)) ||
+            research.list(id).some(item=>item.status==='running'))
           throw new AppError(409, 'LIVE_JOBS', '还有未结束的任务，请先等待完成或取消任务。')
         libraries.disconnect(id)
         return {id}

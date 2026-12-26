@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, session } from 'electron'
+import { app, BrowserWindow, dialog, session, safeStorage } from 'electron'
 import { fork } from 'node:child_process'
 import { existsSync, realpathSync } from 'node:fs'
 import { join } from 'node:path'
@@ -33,6 +33,19 @@ async function pick(id) {
   if (server.connected && !closing) server.send({ type: 'picked', id, path })
 }
 
+// Only the forked server has this private IPC channel. No renderer bridge.
+async function credential({id, operation, value}) {
+  let result = null
+  try {
+    if (!smoke && ['darwin', 'win32'].includes(process.platform) &&
+        typeof value === 'string' && value.length < 32768 && await safeStorage.isAsyncEncryptionAvailable()) {
+      if (operation === 'seal') result = (await safeStorage.encryptStringAsync(value)).toString('base64')
+      if (operation === 'open') result = (await safeStorage.decryptStringAsync(Buffer.from(value, 'base64'))).result
+    }
+  } catch { /* Locked or unavailable system credential store. */ }
+  if (server.connected && !closing) server.send({type:'credentialReply', id, result})
+}
+
 function startServer() {
   const entry = join(import.meta.dirname, '../server/main.ts')
   server = fork(entry, [], {
@@ -55,6 +68,7 @@ function startServer() {
     })
     server.on('message', message => {
       if (message.type === 'pick') void pick(message.id)
+      if (message.type === 'credential') void credential(message)
       if (message.type === 'ready') {
         clearTimeout(timer)
         resolve(message)
@@ -127,6 +141,17 @@ async function open() {
           return response.json()
         }
         const library = await post('libraries', {kind:'managed',name:'桌面自检'})
+        const study = await post('research', {
+          libraryId:library.id, mode:'selected', goal:'课堂笔记中的观测周期',
+          materials:[{kind:'text',name:'课堂笔记',text:'观测周期是十二小时。'}],
+          maxCalls:1, timeoutMs:5000, allowWeb:false, shareWithModel:false
+        })
+        for (let step=0; step<60; step++) {
+          const record = await fetch('/api/v1/research/'+study.id).then(r=>r.json())
+          if (record.status==='completed' && record.sourceCount===1 && record.usage.calls===0) break
+          if (record.status!=='running' || step===59) throw Error('指定资料取证失败')
+          await new Promise(resolve=>setTimeout(resolve,100))
+        }
         return (await post('jobs', {kind:'demo',libraryId:library.id})).id
       })()`)
       if (!/^[a-f0-9-]{36}$/.test(id)) throw Error('无效的任务编号')

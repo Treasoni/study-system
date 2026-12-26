@@ -25,6 +25,9 @@ assert.equal(name, 'Study System')
 const sources = [
   'LICENSE', 'apps/desktop/main.mjs', 'apps/worker/worker.ts',
   'apps/server/main.ts', 'apps/server/access.ts', 'apps/server/database.ts', 'apps/server/app.ts',
+  'apps/server/connections.ts', 'apps/server/materials.ts', 'apps/server/pdf-worker.ts',
+  'apps/server/providers.ts', 'apps/server/transport.ts', 'apps/server/research-api.ts',
+  'apps/server/research.ts', 'packages/contracts/research.ts',
   'apps/server/jobs.ts', 'packages/contracts/index.ts', 'packages/storage/libraries.ts',
   'src/migration/storage.mjs', 'src/publishing/atomic.mjs'
 ]
@@ -107,7 +110,8 @@ try {
   })
   const bundle = join(output, name + '.app')
   const resources = join(bundle, 'Contents/Resources/app')
-  for (const file of [...sources, 'package.json', 'node_modules/fastify/package.json', 'apps/web/dist/index.html'])
+  for (const file of [...sources, 'package.json', 'node_modules/fastify/package.json',
+    'node_modules/unpdf/dist/licenses/LICENSE_PDFJS', 'apps/web/dist/index.html'])
     assert(readFileSync(join(dir, file)).equals(readFileSync(join(resources, file))), '打包内容不一致 ' + file)
   execFileSync('codesign', ['--deep', '--force', '--sign', '-', bundle])
   execFileSync('codesign', ['--verify', '--deep', '--strict', bundle])

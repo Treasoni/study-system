@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, type ReactNode } from 'react'
-import { ArrowRight, BookOpen, BookOpenText, Check, ChevronRight, ChevronsUpDown, CirclePlus, FilePlus2, FileText, Folder, FolderOpen, FolderPlus, Image, ListChecks, Monitor, PanelLeftClose, Plus, RefreshCw, Search, X } from 'lucide-react'
+import { ArrowRight, BookOpen, BookOpenText, Check, ChevronRight, ChevronsUpDown, CirclePlus, FilePlus2, FileSearch, FileText, Folder, FolderOpen, FolderPlus, Image, ListChecks, Monitor, PanelLeftClose, Plus, RefreshCw, Search, X } from 'lucide-react'
 import { api, type Capabilities, type Entry, type Library, type Note } from '../../../packages/contracts/index.ts'
 import { problem, request } from './client.ts'
 
@@ -7,14 +7,14 @@ export function Brand() {
   return <div className="brand"><span><BookOpen size={20}/></span>Study System</div>
 }
 
-export function Dialog({title, close, children, wide=false}: {title:string, close:()=>void, children:ReactNode, wide?:boolean}) {
+export function Dialog({title, close, children, wide=false, className}: {title:string, close:()=>void, children:ReactNode, wide?:boolean, className?:string}) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const dialog = ref.current!
     dialog.showModal()
     return () => dialog.close()
   }, [])
-  return <dialog ref={ref} onCancel={event => {event.preventDefault(); close()}} aria-label={title} className={wide?'wide':''}>
+  return <dialog ref={ref} onCancel={event => {event.preventDefault(); event.stopPropagation(); close()}} aria-label={title} className={className ?? (wide?'wide':'')}>
     <div className="dialog-title"><h2>{title}</h2><button className="icon" onClick={close} aria-label="关闭"><X/></button></div>
     {children}
   </dialog>
@@ -162,9 +162,9 @@ export const title = (entry:Entry) => entry.path.split('/').pop()!.replace(/\.md
 type SideProps = {
   libs: Library[], lib: Library, entries: Entry[], note?: Note, active:number,
   select:(id:string)=>void, open:(id:string)=>void, add:(mode:AddMode)=>void,
-  refresh:()=>void, create:()=>void, jobs:()=>void, hide:()=>void, access:()=>void
+  refresh:()=>void, create:()=>void, jobs:()=>void, hide:()=>void, access:()=>void, research:()=>void
 }
-export function Sidebar({libs,lib,entries,note,active,select,open,add,refresh,create,jobs,hide,access}:SideProps) {
+export function Sidebar({libs,lib,entries,note,active,select,open,add,refresh,create,jobs,hide,access,research}:SideProps) {
   const [menu,setMenu]=useState(false)
   const [query,setQuery]=useState('')
   const [closed,setClosed]=useState(new Set<string>())
@@ -210,6 +210,7 @@ export function Sidebar({libs,lib,entries,note,active,select,open,add,refresh,cr
         </button>
       })}
     </nav>
+    <button className="jobs-link research-link" onClick={research}><FileSearch/>资料研究</button>
     <button className="jobs-link" onClick={jobs}><ListChecks/>任务列表{active>0 && <b>{active}</b>}</button>
     <div className="side-foot"><Monitor/>{lib.kind==='managed'?'本机知识库':'已连接目录'}
       {lib.kind==='connected'?<button onClick={access} aria-label="管理目录权限">{lib.writable?'可编辑':'只读'} · 管理</button>:<span>可编辑</span>}</div>

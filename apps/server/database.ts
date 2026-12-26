@@ -4,6 +4,8 @@ import { join, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { librarySchema, permissionSchema } from '../../packages/storage/libraries.ts'
 import { jobSchema } from './jobs.ts'
+import { connectionSchema } from './connections.ts'
+import { researchSchema } from './research.ts'
 
 // Append migrations, never edit an already shipped revision.
 const migrations = [
@@ -16,7 +18,9 @@ const migrations = [
   permissionSchema,
   `CREATE TABLE last_opened (
     libraryId TEXT PRIMARY KEY REFERENCES libraries(id), noteId TEXT REFERENCES entries(id)
-  );`
+  );`,
+  connectionSchema,
+  researchSchema
 ]
 
 export function openDatabase(directory: string) {

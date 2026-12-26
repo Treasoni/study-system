@@ -10,5 +10,9 @@
 | [PySocks](https://github.com/Anorov/PySocks) | 采集环境的 SOCKS 支持 | BSD |
 | [Trafilatura](https://github.com/adbar/trafilatura) | 可选正文提取 | Apache-2.0 |
 | [Crawl4AI](https://github.com/unclecode/crawl4ai) by Unclecode、[Playwright](https://github.com/microsoft/playwright-python) | 可选动态页面提取 | Apache-2.0 |
+| [unpdf](https://github.com/unjs/unpdf)、[parse5](https://github.com/inikulin/parse5)、[ipaddr.js](https://github.com/whitequark/ipaddr.js) | 图形应用的文档读取、HTML 解析及地址分类 | MIT |
+| [PDF.js](https://github.com/mozilla/pdf.js) | unpdf 随附的 PDF 解析引擎 | Apache-2.0，保留 unpdf 目录中的附属许可 |
+
+图形应用依赖清单见 `apps/package-lock.json`，桌面构建工具见 `packaging/desktop/package-lock.json`。
 
 直接 npm 依赖版本和传递依赖见 `package-lock.json`，可选 Python 环境以安装包自带声明为准。浏览器和 Obsidian、Codex、Claude Code 由使用者独立安装并遵守各自条款。模板中的第三方平台名称用于说明适配目标。外部参考链接、引用和采集内容保留原权利归属，分享笔记前请核对来源和许可。

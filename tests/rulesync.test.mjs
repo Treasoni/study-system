@@ -22,7 +22,7 @@ function checkout(t) {
   const root = mkdtempSync(join(tmpdir(), 'study system '))
   t.after(() => rmSync(root, { recursive: true, force: true }))
   const path = file => join(root, file)
-  for (const file of ['.ai', 'src/cli.mjs', 'src/runtime.mjs', 'package.json', 'tools/agent-templates', 'docs/ai', 'docs/distribution.md', 'docs/phase0.md', 'docs/phase1.md', 'examples/learning', 'README.md', 'CHANGELOG.md', 'rulesync.jsonc']) {
+  for (const file of ['.ai', 'src/cli.mjs', 'src/runtime.mjs', 'package.json', 'tools/agent-templates', 'docs/ai', 'docs/distribution.md', 'docs/phase0.md', 'docs/phase1.md', 'docs/phase2.md', 'examples/learning', 'README.md', 'CHANGELOG.md', 'rulesync.jsonc']) {
     cpSync(file, path(file), { recursive: true })
   }
   symlinkSync(resolve('node_modules'), path('node_modules'), process.platform==='win32'?'junction':'dir')

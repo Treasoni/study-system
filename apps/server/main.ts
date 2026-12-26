@@ -25,15 +25,35 @@ function pickFolder(): Promise<string | null> {
 }
 
 const desktop = !!process.send
+const replies = new Map<string,(result:string|null)=>void>()
+function credential(operation:'seal'|'open', value:string):Promise<string|null> {
+  if (!process.connected || shuttingDown) return Promise.resolve(null)
+  const id = randomUUID()
+  return new Promise(resolve=>{
+    const finish = (result:string|null) => {
+      clearTimeout(timer)
+      replies.delete(id)
+      resolve(result)
+    }
+    const timer = setTimeout(()=>finish(null),15000)
+    replies.set(id,finish)
+    process.send!({type:'credential',id,operation,value})
+  })
+}
+let shuttingDown = false
+if (desktop) process.on('message',(msg:{type:string,id:string,result:string|null})=>{
+  if (msg.type==='credentialReply') replies.get(msg.id)?.(msg.result)
+})
 const app = await startApp({
   port, dataDir: values.data ?? process.env.STUDY_DATA_DIR ?? resolve('study-data/visual-app'),
-  mounts: values.mount, pickFolder: desktop ? pickFolder : undefined
+  mounts: values.mount, pickFolder: desktop ? pickFolder : undefined,
+  credential: desktop ? credential : undefined
 })
 let launchFile: string | undefined
-let shuttingDown = false
 async function stop() {
   if (shuttingDown) return
   shuttingDown = true
+  for (const resolve of replies.values()) resolve(null)
   pending?.resolve(null)
   if (process.connected) process.disconnect()
   await app.close()

@@ -230,9 +230,27 @@ export class Libraries {
     return item
   }
 
-  entries(libraryId: string): Entry[] {
+  // A research scope is identified by an opaque ID, never a client-supplied path.
+  scopedEntry(libraryId: string, id: string): Entry {
+    const item = this.db.prepare(`SELECT e.* FROM entries e JOIN libraries l ON e.libraryId=l.id
+      WHERE e.libraryId=? AND e.id=? AND l.revokedAt IS NULL`).get(libraryId, id) as Entry | undefined
+    if (!item) throw forbidden()
+    return item
+  }
+
+  entries(libraryId: string, folderId?: string): Entry[] {
     const lib = this.library(libraryId)
-    const records = this.db.prepare('SELECT * FROM entries WHERE libraryId = ?').all(libraryId) as Entry[]
+    let root = lib.root, prefix = ''
+    if (folderId !== undefined) {
+      const folder = this.scopedEntry(libraryId, folderId)
+      if (folder.kind !== 'folder') throw forbidden()
+      const {file, stat} = resolveEntry(lib.root, folder.path)
+      if (!stat.isDirectory()) throw forbidden()
+      root = file
+      prefix = folder.path + '/'
+    }
+    const records = this.db.prepare(`SELECT * FROM entries WHERE libraryId=?
+      AND substr(path,1,length(?))=?`).all(libraryId, prefix, prefix) as Entry[]
     const prior = new Map(records.map(row => [row.path, row]))
     const results: Entry[] = []
     const insert = this.db.prepare('INSERT INTO entries VALUES (?, ?, ?, ?)')
@@ -260,7 +278,7 @@ export class Libraries {
     }
     this.db.exec('SAVEPOINT scan_entries')
     try {
-      walk(lib.root, '', 0)
+      walk(root, prefix, 0)
       this.library(libraryId)
       this.db.exec('RELEASE scan_entries')
       return results
