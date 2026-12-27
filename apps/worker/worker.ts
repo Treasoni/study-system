@@ -28,5 +28,6 @@ if (import.meta.main) {
     if (!checks[index].pattern.test(sample)) throw Error('示例内容校验失败。')
     process.send(index + 1)
   }
-  process.disconnect()
+  // Stay connected until the scheduler commits the final message and disconnects.
+  // Closing our end here can let exit overtake the last IPC message on Windows.
 }

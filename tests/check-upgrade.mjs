@@ -24,7 +24,8 @@ async function start(open,folder) {
 }
 try {
   // The workflow exports a pinned prior commit alongside the reviewed copy.
-  execFileSync('tar',['-xf',resolve('../prior.tar'),'-C',root.path])
+  // A Windows drive letter in the archive name is parsed as a remote by GNU tar.
+  execFileSync('tar',['-xf','-'],{cwd:root.path,input:fs.readFileSync(resolve('../prior.tar'))})
   fs.symlinkSync(resolve('apps/node_modules'),path('apps/node_modules'),process.platform==='win32'?'junction':'dir')
   const {startApp:old}=await import(pathToFileURL(path('apps/server/app.ts')))
   const base=path('中文工作区'), copy=path('升级前'), next=path('升级后'), back=path('回退')

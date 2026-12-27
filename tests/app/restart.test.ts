@@ -97,7 +97,7 @@ test('HTTP jobs resume after SIGKILL with Last-Event-ID, a new session and the o
     assert.equal((await next.get(path, { Cookie: client.cookie })).status, 401)
     const resumed = await collect(await next.get(path + '?after=0', { 'Last-Event-ID': String(last.seq) }))
     const done = resumed.at(-1)!.job
-    assert.equal(done.status, 'completed')
+    assert.equal(done.status, 'completed', JSON.stringify(resumed.map(({ job }) => [job.step, job.status])))
     assert.equal(done.id, job.id)
     const recovery = resumed.findIndex(event => event.job.status === 'queued')
     assert.ok(recovery >= 0)

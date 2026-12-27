@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
+import { fork } from 'node:child_process'
+import { once } from 'node:events'
 import { DatabaseSync } from 'node:sqlite'
 import test, { type TestContext } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { Jobs, jobSchema } from '../../apps/server/jobs.ts'
+import { checks } from '../../apps/worker/worker.ts'
 import type { Job } from '../../packages/contracts/index.ts'
 
 function setup(t: TestContext) {
@@ -26,6 +29,26 @@ async function waitFor(jobs: Jobs, id: string, check: (job: Job) => boolean) {
     await delay(10)
   }
 }
+
+test('a resumed worker keeps IPC open until its last checkpoint is acknowledged', async () => {
+  const child = fork(new URL('../../apps/worker/worker.ts', import.meta.url),
+    [String(checks.length - 1), '0'], { execArgv: [] })
+  const deadline = setTimeout(() => child.kill(), 10000).unref()
+  const exit = once(child, 'exit')
+  try {
+    const [step] = await Promise.race([once(child, 'message'), exit])
+    assert.equal(step, checks.length)
+    // A delayed database commit must not race the worker's normal exit.
+    await delay(150)
+    assert.equal(child.connected, true)
+    child.disconnect()
+    assert.deepEqual(await exit, [0, null])
+  } finally {
+    clearTimeout(deadline)
+    if (child.exitCode === null && child.signalCode === null) child.kill()
+    await exit
+  }
+})
 
 test('job versions, event snapshots and request keys commit together', t => {
   const { db, jobs } = setup(t)

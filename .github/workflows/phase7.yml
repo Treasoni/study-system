@@ -47,6 +47,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Check reviewed source before installing dependencies
+        id: review
         shell: bash
         run: |
           if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
@@ -60,8 +61,7 @@ jobs:
           git merge-base --is-ancestor "$revision" HEAD
           npm run app:candidate -- prepare --ref "$revision" --out ../review
           npm run app:candidate -- verify --snapshot ../review --sha256 "$digest"
-          echo "REVIEWED=$digest" >> "$GITHUB_ENV"
-          echo "SOURCE_REVISION=$revision" >> "$GITHUB_ENV"
+          printf '%s\n' "$digest" > ../review.sha256
       - name: Install NSIS if missing
         if: runner.os == 'Windows'
         shell: pwsh
@@ -70,26 +70,28 @@ jobs:
             choco install nsis --yes --no-progress
           }
       - name: Exercise packaged application or image
+        id: build
         shell: bash
         run: |
-          npm run app:candidate -- build --snapshot ../review --sha256 "$REVIEWED" --target "$TARGET" --out ../candidate
-          npm run app:acceptance -- inspect ../candidate
-          if [[ "$TARGET" == docker ]]; then cat ../candidate/image.json; else cat ../candidate/study-acceptance.json; fi
+          digest=$(cat ../review.sha256)
+          npm run app:candidate -- build --snapshot ../review --sha256 "$digest" --target "$TARGET" --out packaging/candidates/native
+          npm run app:acceptance -- inspect packaging/candidates/native
+          if [[ "$TARGET" == docker ]]; then cat packaging/candidates/native/image.json; else cat packaging/candidates/native/study-acceptance.json; fi
       - uses: actions/upload-artifact@v4
         with:
-          name: study-${{ matrix.target }}-${{ env.SOURCE_REVISION }}
-          path: ../candidate/
+          name: study-${{ matrix.target }}-${{ github.sha }}
+          path: packaging/candidates/native/
           if-no-files-found: error
           retention-days: 7
       - name: Check actual Windows user installation on the disposable runner
-        if: runner.os == 'Windows'
+        if: ${{ !cancelled() && runner.os == 'Windows' && steps.build.outcome == 'success' }}
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $base = Join-Path $env:LOCALAPPDATA 'Programs\Study System'
           $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'Study System.lnk'
           if ((Test-Path $base) -or (Test-Path $shortcut)) { throw 'Not a fresh profile' }
-          $installer = Get-Item ..\candidate\*.exe
+          $installer = Get-Item packaging\candidates\native\*.exe
           $install = Start-Process $installer.FullName -ArgumentList '/S' -PassThru -Wait
           if ($install.ExitCode -ne 0) { throw 'Per-user installer failed' }
           $registered = Get-ItemPropertyValue 'HKCU:\Software\StudySystem' -Name Current
@@ -106,8 +108,48 @@ jobs:
           $principal = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
           Write-Host "HKCU and Start menu verified. Administrator token:" $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
           $result | ConvertTo-Json -Compress
+      - name: Install without membership in Administrators on the disposable Windows runner
+        if: ${{ !cancelled() && runner.os == 'Windows' && runner.environment == 'github-hosted' && steps.build.outcome == 'success' }}
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # This extra profile exists only on a fresh, disposable hosted runner.
+          $name = 'Study' + [guid]::NewGuid().ToString('N').Substring(0,10)
+          $credential = [PSCredential]::new("$env:COMPUTERNAME\$name", [System.Security.SecureString]::new())
+          foreach ($alphabet in @('ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz','0123456789','!#%+-_=*')) {
+            for ($i = 0; $i -lt 8; $i++) {
+              $credential.Password.AppendChar($alphabet[[Security.Cryptography.RandomNumberGenerator]::GetInt32($alphabet.Length)])
+            }
+          }
+          $credential.Password.MakeReadOnly()
+          $account = New-LocalUser -Name $name -Password $credential.Password -AccountExpires (Get-Date).AddHours(1)
+          try {
+            $users = Get-LocalGroup -SID 'S-1-5-32-545'
+            if ($account.SID -notin (Get-LocalGroupMember $users).SID) {
+              Add-LocalGroupMember -Group $users -Member $account
+            }
+            if ($account.SID -in (Get-LocalGroupMember -SID 'S-1-5-32-544').SID) { throw 'Expected a standard test profile' }
+            $setup = Join-Path $env:PUBLIC "$name.exe"
+            Copy-Item packaging\candidates\native\*.exe $setup
+            $install = Start-Process $setup -ArgumentList '/S' -WorkingDirectory $env:PUBLIC -Credential $credential -LoadUserProfile -Wait -PassThru
+            if ($install.ExitCode -ne 0) { throw 'Standard user installer failed' }
+            $profilePath = (Get-CimInstance Win32_UserProfile -Filter "SID='$($account.SID.Value)'").LocalPath
+            $base = Join-Path $profilePath 'AppData\Local\Programs\Study System'
+            $exe = Get-Item "$base\*\Study System.exe"
+            if (!$exe -or @($exe).Count -ne 1) { throw 'No unique per-user executable' }
+            $dir = Join-Path $profilePath '普通账户 测试库'
+            New-Item -Type Directory -Path $dir | Out-Null
+            $test = Start-Process $exe.FullName -WorkingDirectory $profilePath -Credential $credential -LoadUserProfile -ArgumentList @('--study-smoke', ('--user-data-dir="' + $dir + '"')) -PassThru -Wait
+            if ($test.ExitCode -ne 0) { throw 'Standard user startup failed' }
+            $record = Get-Content -Raw (Join-Path $dir 'study-acceptance.json') | ConvertFrom-Json
+            if (!$record.packaged -or $record.operations.Count -ne 9) { throw 'Incomplete standard profile result' }
+            Write-Host 'Fresh standard user, per-user installation and nine operations passed.'
+          } finally {
+            Remove-LocalUser -SID $account.SID
+          }
       - name: Check the reviewed application in a separate clean copy
-        if: ${{ !cancelled() && env.REVIEWED != '' }}
+        if: ${{ !cancelled() && steps.review.outcome == 'success' }}
         shell: bash
         run: |
           node -e "require('node:fs').cpSync('../review/source','../platform',{recursive:true})"
@@ -115,8 +157,18 @@ jobs:
           npm run app:setup
           npm run app:build
           npm run app:test
+          if [[ "$TARGET" == "windows" ]]; then
+            for attempt in 1 2 3; do node --test tests/app/restart.test.ts; done
+          fi
+      - name: Run browser journeys from the reviewed snapshot
+        if: ${{ !cancelled() && steps.review.outcome == 'success' }}
+        shell: bash
+        run: |
+          cd ../platform
+          node apps/node_modules/playwright/cli.js install chromium
+          npm run app:e2e
       - name: Exercise upgrade, cancellation, rollback and restored attachments
-        if: ${{ !cancelled() && env.REVIEWED != '' }}
+        if: ${{ !cancelled() && steps.review.outcome == 'success' }}
         shell: bash
         run: |
           git archive --format=tar --output=../prior.tar 2d579bacded1ac2606ea28a37e93ada036e3048e apps/server apps/worker apps/shared packages src apps/package.json package.json

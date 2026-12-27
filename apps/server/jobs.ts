@@ -186,6 +186,8 @@ export class Jobs {
       }
       const status = step === job.total ? 'completed' : 'running'
       job = this.change({ ...job, step }, status, checks[step - 1].message)
+      // Acknowledge only after both the checkpoint and the event are durable.
+      if (status === 'completed' && child.connected) child.disconnect()
     })
     const release = () => {
       clearTimeout(timeout)

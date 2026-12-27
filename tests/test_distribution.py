@@ -342,8 +342,12 @@ class DistributionTests(unittest.TestCase):
         self.assertEqual(json.loads((self.local/"package.json").read_bytes())["version"],"1.1.0")
         self.assertIn("重新预览",self.call("update","--apply",preview["preview"],fail=True))
 
+    def detach_checkout(self):
+        # Keep read-only Git objects inside the disposable fixture on Windows.
+        (self.local/".git").rename(self.base/"detached.git")
+
     def test_zip_merge_conflict_and_restore(self):
-        shutil.rmtree(self.local/".git")
+        self.detach_checkout()
         self.call("init")
         doc = self.local/"README.md"
         doc.write_bytes(b"mine\nline2\nline3\ncheck\n")
@@ -391,7 +395,7 @@ class DistributionTests(unittest.TestCase):
 
     def test_unknown_legacy_and_verified_adoption(self):
         self.call("init")
-        shutil.rmtree(self.local/".git")
+        self.detach_checkout()
         shutil.rmtree(self.data/"updates")
         (self.local/"README.md").write_bytes(b"personal")
         self.release("1.1.0")
@@ -421,7 +425,7 @@ class DistributionTests(unittest.TestCase):
 
     def test_failed_check_rolls_back_only_touched_files(self):
         self.call("init")
-        shutil.rmtree(self.local/".git")
+        self.detach_checkout()
         package = self.local/"package.json"
         before = package.read_bytes()
         script = """node -e "if(require('fs').existsSync('study.local.json'))process.exit(1)" """
@@ -431,7 +435,7 @@ class DistributionTests(unittest.TestCase):
         self.assertFalse((next((self.data/"updates").iterdir())/"installed.json").exists())
 
     def test_legacy_side_copy_without_config(self):
-        shutil.rmtree(self.local/".git")
+        self.detach_checkout()
         old = self.local
         (old/"README.md").write_bytes(b"mine\n")
         self.local = self.upstream
