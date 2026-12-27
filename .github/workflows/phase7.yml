@@ -8,6 +8,7 @@ on:
       - .github/phase7-review.json
       - .github/workflows/phase7.yml
       - tests/check-upgrade.mjs
+      - tests/standard-install.ps1
   workflow_dispatch:
     inputs:
       manifest_sha256:
@@ -130,20 +131,17 @@ jobs:
               Add-LocalGroupMember -Group $users -Member $account
             }
             if ($account.SID -in (Get-LocalGroupMember -SID 'S-1-5-32-544').SID) { throw 'Expected a standard test profile' }
-            $setup = Join-Path $env:PUBLIC "$name.exe"
-            Copy-Item packaging\candidates\native\*.exe $setup
-            $install = Start-Process $setup -ArgumentList '/S' -WorkingDirectory $env:PUBLIC -Credential $credential -LoadUserProfile -Wait -PassThru
-            if ($install.ExitCode -ne 0) { throw 'Standard user installer failed' }
-            $profilePath = (Get-CimInstance Win32_UserProfile -Filter "SID='$($account.SID.Value)'").LocalPath
-            $base = Join-Path $profilePath 'AppData\Local\Programs\Study System'
-            $exe = Get-Item "$base\*\Study System.exe"
-            if (!$exe -or @($exe).Count -ne 1) { throw 'No unique per-user executable' }
-            $dir = Join-Path $profilePath '普通账户 测试库'
-            New-Item -Type Directory -Path $dir | Out-Null
-            $test = Start-Process $exe.FullName -WorkingDirectory $profilePath -Credential $credential -LoadUserProfile -ArgumentList @('--study-smoke', ('--user-data-dir="' + $dir + '"')) -PassThru -Wait
-            if ($test.ExitCode -ne 0) { throw 'Standard user startup failed' }
-            $record = Get-Content -Raw (Join-Path $dir 'study-acceptance.json') | ConvertFrom-Json
-            if (!$record.packaged -or $record.operations.Count -ne 9) { throw 'Incomplete standard profile result' }
+            $shared = Join-Path $env:PUBLIC $name
+            New-Item -Type Directory -Path $shared | Out-Null
+            $hash = (Get-FileHash packaging\candidates\native\*.exe -Algorithm SHA256).Hash
+            Copy-Item packaging\candidates\native\*.exe (Join-Path $shared 'setup.exe')
+            Copy-Item tests\standard-install.ps1 $shared
+            $argsList = @('-NoLogo','-NoProfile','-NonInteractive','-File','.\standard-install.ps1',$account.SID.Value,$hash)
+            $pwsh = Join-Path $PSHOME 'pwsh.exe'
+            $test = Start-Process $pwsh -WorkingDirectory $shared -Credential $credential -LoadUserProfile -ArgumentList $argsList -PassThru -Wait
+            $homeDir = (Get-CimInstance Win32_UserProfile -Filter "SID='$($account.SID.Value)'").LocalPath
+            $stage = Get-Content -LiteralPath (Join-Path $homeDir 'install-stage.txt') -ErrorAction SilentlyContinue
+            if ($stage -ne 'verified') { throw "Standard profile failed. Last checkpoint: $stage. Shell result: $($test.ExitCode)" }
             Write-Host 'Fresh standard user, per-user installation and nine operations passed.'
           } finally {
             Remove-LocalUser -SID $account.SID

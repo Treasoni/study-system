@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process'
+import { realpathSync } from 'node:fs'
 import { isAbsolute, join, resolve } from 'node:path'
 import { python } from '../runtime.mjs'
 import { absolute, ensure, key, portableName, stat, within } from '../migration/storage.mjs'
@@ -57,13 +58,20 @@ export function checkLog(items,log,drafts) {
   ensure(!dispositions.size,'遗漏处置记录 '+[...dispositions.keys()].join(', '))
 }
 
+// Python's Path.resolve expands Windows 8.3 names. Match that spelling only
+// after absolute has rejected links and junctions. New targets may not exist yet.
+export function consolidationPath(name) {
+  const path = absolute(name)
+  return process.platform==='win32' && stat(path) ? realpathSync.native(path) : path
+}
+
 // Resolve the authorized scope at P1, before a proposal can supply its own roots.
 export function consolidationScope(rows) {
   const paths = new Map()
   for (const {id,path,root} of rows) {
     ensure(!root || (isAbsolute(root) && !isAbsolute(path)),'source_root 应为绝对目录，配合相对路径使用 '+id)
-    const file = absolute(resolve(root,path))
-    ensure(!root || within(absolute(root),file),'清单原文超出 source_root '+file)
+    const file = consolidationPath(resolve(root,path))
+    ensure(!root || within(consolidationPath(root),file),'清单原文超出 source_root '+file)
     ensure(/\.md$/i.test(file) && stat(file)?.isFile(),'清单原文缺失 '+file)
     ensure(!paths.has(file),'清单原文重复 '+file)
     paths.set(file,id)

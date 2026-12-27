@@ -5,7 +5,8 @@ import { spawnSync } from 'node:child_process'
 import { basename,dirname,join,relative,sep } from 'node:path'
 import { parseArgs } from 'node:util'
 import { load } from 'js-yaml'
-import { absolute,child,ensure,json,read,sha,stat,within } from '../migration/storage.mjs'
+import { child,ensure,json,read,sha,stat,within } from '../migration/storage.mjs'
+import { consolidationPath } from '../workflow/batch.mjs'
 import { withProject } from '../migration/workflow.mjs'
 import { validate } from '../quality/markdown.mjs'
 import { apply,recover } from './archive.mjs'
@@ -134,7 +135,10 @@ try {
   ensure(positionals.length===1 && ['inspect','preview','apply','verify','restore'].includes(action) &&
     values.state && values.scope && values.vault && (!values.confirm || ['apply','restore'].includes(action)),
     '用法：npm run knowledge:organize -- inspect|preview|apply|verify|restore --state <状态> --vault <库根> --scope <目录> [--confirm <审阅码>]')
-  const opts = {state:absolute(values.state),vault:absolute(values.vault),scope:absolute(values.scope),inspect:action==='inspect'}
+  const opts = {
+    state:consolidationPath(values.state),vault:consolidationPath(values.vault),
+    scope:consolidationPath(values.scope),inspect:action==='inspect'
+  }
   const result = await withProject(opts.state,opts.inspect?'P3':'done',
     ()=>execute(context(opts),action,values.confirm),()=>context(opts))
   console.log(json(result))

@@ -9,7 +9,7 @@ import { checkDraft } from '../quality/markdown.mjs'
 import { sha } from '../migration/storage.mjs'
 import { deliveries } from '../publishing/delivery.mjs'
 import { mocReceipt, verifyDeliveries, verifyPublication } from '../publishing/receipt.mjs'
-import { batchPlan, checkCoverage, checkLog, consolidationScope, inventoryRows } from './batch.mjs'
+import { batchPlan, checkCoverage, checkLog, consolidationPath, consolidationScope, inventoryRows } from './batch.mjs'
 
 const files = {
   'learning-note-flow': [
@@ -215,7 +215,7 @@ async function check(state, phase, action, choice) {
           const exclusions = lstatSync(join(root,file),{throwIfNoEntry:false}) ? read(file) : null
           checkCoverage(scope,proposal,exclusions)
           const delivery = planDelivery(groups.map(g=>'consolidation/'+g.id+'/merge_draft.md'))
-          requireValue(outputs.every(item=>!scope.has(item.target)),'整合须保留原文，请使用独立目标')
+          requireValue(outputs.every(item=>!scope.has(consolidationPath(item.target))),'整合须保留原文，请使用独立目标')
           parts.push(meta.approved_inventory,exclusions,delivery)
         }
         const planHash = sha(JSON.stringify(parts))

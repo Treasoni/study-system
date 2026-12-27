@@ -5,6 +5,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { cpSync, realpathSync, mkdtempSync, readFileSync, readdirSync, mkdirSync, rmSync, writeFileSync, unlinkSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { load } from 'js-yaml'
+import { consolidationScope } from '../src/workflow/batch.mjs'
 import { withProject } from '../src/migration/workflow.mjs'
 import { tmpdir } from 'node:os'
 
@@ -271,6 +272,19 @@ for (const legacy of [true,false]) test('v2 inventory and optional phase '+(lega
   run('skip',legacy?4:3,'没有待更新内容')
   if (!legacy) drafts()
   step(5,legacy?'04_import_report.md':'04_batch_update_report.md')
+})
+
+test('consolidation matches the Python source path and rejects equivalent inventory entries',t=>{
+  const root=mkdtempSync(join(tmpdir(),'Consolidation scope '))
+  t.after(()=>rmSync(root,{recursive:true,force:true}))
+  const source=join(root,'Course notes.md')
+  writeFileSync(source,'原文')
+  const resolved=execFileSync(python(),['-B','-c',
+    'from pathlib import Path; import sys; print(Path(sys.argv[1]).resolve())',source],{encoding:'utf8'}).trim()
+  const row={id:'first',root,path:'Course notes.md'}
+  const alias={id:'second',root:'',path:resolved}
+  assert.equal(consolidationScope([row]).get(resolved),'first')
+  assert.throws(()=>consolidationScope([row,alias]),/清单原文重复/)
 })
 
 for (const mode of ['manual','auto']) test(mode+' consolidation checks the plan, group decisions and source changes',t=>{
@@ -791,7 +805,8 @@ test('folder organize uses approved groups, updates vault backlinks and restores
   }
   const cmd=(...args)=>JSON.parse(execFileSync(python(),['-B','src/knowledge/consolidate.py',
     ...args,'--project','lesson','--workspace',workspace],{encoding:'utf8'}))
-  const note=(name,body)=>realpathSync(save('../test vault/'+name,body))
+  const canonical=process.platform==='win32' ? realpathSync.native : realpathSync
+  const note=(name,body)=>canonical(save('../test vault/'+name,body))
   const main=note('Docker/Docker 安装.md','# 安装\n\n按步骤安装。\n')
   const add=note('Docker/安装补记.md','注意权限。\r\n')
   const verify=note('Docker/安装后验证.md','## 检查\n\n检查运行状态。 ^ok\n\n![[图.png]]')
