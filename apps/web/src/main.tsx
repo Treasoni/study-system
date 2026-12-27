@@ -7,12 +7,16 @@ import { Editor, Preview } from './Markdown.tsx'
 import { Welcome, AddLibrary, NewNote, Sidebar, Dialog, Access, title, type AddMode } from './Library.tsx'
 import { live, Tasks, useTasks } from './Tasks.tsx'
 import './style.css'
+import { StartWriting, type Begin } from './StartWriting.tsx'
+import { Writing } from './Writing.tsx'
+import type { WritingSummary } from '../../../packages/contracts/writing.ts'
+import { Preferences } from './Preferences.tsx'
 import { Research } from './Research.tsx'
 
 const narrow = () => matchMedia('(max-width: 760px)').matches
 const modes = {edit:['编辑', PenLine], split:['分栏', Columns2], read:['阅读', BookOpen]} as const
 type Mode = keyof typeof modes
-type Panel = 'new'|'history'|'tasks'|'conflict'|'copy'|'access'|'research'
+type Panel = 'start'|'writing'|'preferences'|'new'|'history'|'tasks'|'conflict'|'copy'|'access'|'research'
 
 function HistoryView({note, close, restore}: {note:Note, close:()=>void, restore?:(text:string)=>void}) {
   const [revisions,setRevisions] = useState<Revision[]>()
@@ -47,9 +51,9 @@ function HistoryView({note, close, restore}: {note:Note, close:()=>void, restore
 
 type SpaceProps = {
   lib: Library, libs:Library[], select:(id:string)=>void, add:(mode:AddMode)=>void,
-  initial?: Note, warning?:string, changed:(next?:Library)=>void, recent:Map<string,string|null>
+  initial?: Note, flow?:Begin, own:()=>void, warning?:string, changed:(next?:Library)=>void, recent:Map<string,string|null>
 }
-function Workspace({lib,libs,select,add,initial,warning,changed,recent}:SpaceProps) {
+function Workspace({lib,libs,select,add,initial,flow,own,warning,changed,recent}:SpaceProps) {
   const [entries,setEntries] = useState<Entry[]>([])
   const [note,setNote] = useState<Note>()
   const [draft,setDraft] = useState('')
@@ -57,7 +61,38 @@ function Workspace({lib,libs,select,add,initial,warning,changed,recent}:SpacePro
   const [side,setSide] = useState(!narrow())
   const [error,setError] = useState(warning ?? '')
   const [message,setMessage] = useState('')
-  const [panel,setPanel] = useState<Panel>()
+  const [panel,setPanel] = useState<Panel|undefined>(flow?flow.initialGoal||flow.initialRecord?'research':'writing':undefined)
+  const [start,setStart]=useState<Begin>(flow ?? {})
+  const [latest,setLatest]=useState<WritingSummary>()
+  const [sameTopic,setSameTopic]=useState(false)
+  function resume(id?:string) {writing(sameTopic?{}:{id})}
+  function writing(next:Begin) {setStart(next);setPanel('writing')}
+  function research(next:Begin={}) {setStart(next);setPanel('research')}
+  function begin() {
+    guard(()=>{
+      if (lib.sample) own()
+      else setPanel('start')
+    })
+  }
+  useEffect(()=>{
+    if (panel) return
+    let active=true
+    let timer:number
+    async function update() {
+      try {
+        const list=await request<WritingSummary[]>('/writing?libraryId='+lib.id)
+        if (!active) return
+        const candidates=list.filter(item=>item.status!=='cancelled' && (item.retryCount || !(item.status==='ready' && item.noteId)))
+        const last=candidates[0]
+        setSameTopic(candidates.slice(1).some(item=>item.title===last.title ||
+          last.goal!=='理解所选内容' && item.goal===last.goal))
+        setLatest(last)
+        if (last?.status==='running') timer=window.setTimeout(update,1800)
+      } catch(e) {if(active)setError(problem(e))}
+    }
+    void update()
+    return ()=>{active=false;window.clearTimeout(timer)}
+  },[lib.id,panel])
   const [current,setCurrent] = useState<Note>()
   const [loading,setLoading] = useState(true)
   const [moving,setMoving] = useState(false)
@@ -167,7 +202,8 @@ function Workspace({lib,libs,select,add,initial,warning,changed,recent}:SpacePro
     {side && <><button className="mobile-cover" aria-label="关闭侧栏" onClick={()=>setSide(false)}/>
       <Sidebar {...{lib,libs,entries,note,open,create}} select={switchLib} add={mode=>guard(()=>add(mode))}
         hide={()=>setSide(false)} jobs={()=>setPanel('tasks')} active={tasks.jobs.filter(live).length}
-        research={()=>setPanel('research')}
+        research={()=>research()} begin={begin} writing={id=>guard(()=>resume(id))} latest={latest} sameTopic={sameTopic}
+        preferences={()=>setPanel('preferences')}
         access={()=>guard(()=>setPanel('access'))}
         refresh={()=>{setError(''); void refresh().then(()=>setMessage('已刷新文件列表')).catch(e=>setError(problem(e)))}}/>
     </>}
@@ -194,14 +230,21 @@ function Workspace({lib,libs,select,add,initial,warning,changed,recent}:SpacePro
         <footer className="status"><span aria-live="polite">{!lib.writable?'只读':dirty?'有未保存的修改':<><Check/>{message||'已保存'}</>}</span>
           <span className="path">{note.path}</span><span>{draft.replace(/\s/g,'').length.toLocaleString()} 字</span><span>Markdown</span></footer>
       </> : loading ? <p className="hint">正在读取知识库…</p> :
-        <div className="empty"><BookOpen/><h2>{entries.some(e=>e.kind==='note')?'选择一篇笔记':'还没有笔记'}</h2>
+        <div className="empty"><BookOpen/><h2>{latest?'继续上一次写作':entries.some(e=>e.kind==='note')?'选择一篇笔记':'今天想学什么？'}</h2>
+          {latest && <button className="resume-card" onClick={()=>resume(latest.id)}>
+            <b>{latest.title}</b><small>{lib.name} · {sameTopic?'有多篇相关草稿，点此选择':latest.message}</small></button>}
+          <button className="primary" onClick={begin}><PenLine/>从讲义或问题开始</button>
           {lib.writable ? <button className="primary" onClick={create}><FilePlus2/>新建笔记</button> :
             <p className="help">当前目录为只读。可以在原目录放入 Markdown 文件，然后刷新文件列表。</p>}
           {!side && <button className="outline" onClick={()=>setSide(true)}>查看文件</button>}
         </div>}
     </main>
     {panel==='tasks' && <Tasks libraryId={lib.id} {...tasks} close={close}/>}
-    {panel==='research' && <Research {...{lib,entries,dirty,close}}/>}
+    {panel==='start' && <StartWriting lib={lib} close={close} open={(_,next)=>next.research?writing(next):research(next)}/>}
+    {panel==='writing' && <Writing {...{lib,entries,start,close}} saved={created} research={()=>research()}/>}
+    {panel==='preferences' && <Preferences lib={lib} close={close}/>}
+    {panel==='research' && <Research {...{lib,entries,dirty,close}} initialGoal={start.initialGoal}
+      initialRecord={start.initialRecord} write={record=>guard(()=>writing({research:record}))}/>}
     {panel==='access' && <Access lib={lib} close={close} changed={next=>{
       if (next) {setDraft(note?.text ?? '');setMode(next.writable && !narrow()?'split':'read')}
       close()
@@ -231,7 +274,8 @@ function App({caps, libraries, opened}: {caps:Capabilities,libraries:Library[],o
   const [libs,setLibs]=useState(libraries)
   const [selected,setSelected]=useState<string|undefined>(opened[0]?.libraryId)
   const [mode,setMode]=useState<AddMode>()
-  const [initial,setInitial]=useState<{first?:Note, warning?:string}>({})
+  const [initial,setInitial]=useState<{first?:Note, warning?:string,flow?:Begin}>({})
+  const [begin,setBegin]=useState<{sample?:boolean,goal?:string}>()
   const lib = libs.find(l=>l.id===selected) ?? libs[0]
   function select(id:string,first?:Note,warning?:string) {
     setInitial({first,warning})
@@ -239,7 +283,7 @@ function App({caps, libraries, opened}: {caps:Capabilities,libraries:Library[],o
   }
   return <>
     {lib ? <Workspace key={lib.id} lib={lib} libs={libs} select={select} add={setMode} initial={initial.first} warning={initial.warning}
-      recent={recent} changed={next=>{
+      recent={recent} flow={initial.flow} own={()=>setBegin({})} changed={next=>{
         if (next) setLibs(libs.map(l=>l.id===lib.id?next:l))
         else {
           setLibs(libs.filter(l=>l.id!==lib.id))
@@ -247,7 +291,19 @@ function App({caps, libraries, opened}: {caps:Capabilities,libraries:Library[],o
           setSelected(undefined)
           recent.delete(lib.id)
         }
-      }}/> : <Welcome add={setMode}/>}
+      }}/> : <Welcome add={setMode} start={(sample,goal)=>setBegin({sample,goal})}/>}
+    {begin && <StartWriting sample={begin.sample} initialGoal={begin.goal} close={created=>{
+        if (created && !libs.some(l=>l.id===created.id)) setLibs([...libs,created])
+        setBegin(undefined)
+      }}
+      lib={libs.find(l=>l.kind==='managed' && (begin.sample?l.sample:!l.sample && l.name==='我的笔记'))}
+      taken={libs.map(l=>l.name)}
+      open={(library,flow)=>{
+        if (!libs.some(l=>l.id===library.id)) setLibs([...libs,library])
+        setInitial({flow})
+        setSelected(library.id)
+        setBegin(undefined)
+      }}/>}
     {mode && <AddLibrary mode={mode} caps={caps} cancel={()=>setMode(undefined)} done={(item,first,warning)=>{
       setLibs([...libs,item]);select(item.id,first,warning);setMode(undefined)
     }}/>}

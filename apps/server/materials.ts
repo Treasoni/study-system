@@ -86,7 +86,7 @@ async function readPdf(data: Buffer, signal: AbortSignal): Promise<Pages> {
 
 // Match the CLI's normalized overlapping Chinese bigrams. Expansion is explicit:
 // searching "心跳 保活" recalls either word without inventing implicit synonyms.
-function termsFor(goal: string) {
+export function termsFor(goal: string) {
   const terms = new Set<string>()
   for (const word of goal.normalize('NFKC').toLowerCase().match(/[\u3400-\u9fff]+|[a-z0-9_]+/g) ?? []) {
     if (word.length === 1 || /^[a-z0-9_]/.test(word)) terms.add(word)
@@ -96,7 +96,7 @@ function termsFor(goal: string) {
   return [...terms]
 }
 
-function score(text: string, terms: string[]) {
+export function score(text: string, terms: string[]) {
   const content = text.normalize('NFKC').toLowerCase()
   return terms.reduce((n,term)=>n+Number(content.includes(term)),0)
 }
@@ -161,19 +161,26 @@ function collect(top:Ranked[], source:Omit<Excerpt,'text'|'location'>, content:s
   }
 }
 
-export async function extractMaterial(input:Material,goal:string,signal:AbortSignal): Promise<Result> {
+export async function extractMaterial(input:Material,goal:string,signal:AbortSignal,readingOrder=false): Promise<Result> {
   signal.throwIfAborted()
   const material = validateMaterial(input)
   const data = material.kind==='file' ? Buffer.from(material.base64,'base64') : Buffer.from(material.text)
   const source = {title:material.name, version:createHash('sha256').update(data).digest('hex')}
-  const terms = termsFor(goal)
+  // Equal scores retain document order when the user just wants to take notes.
+  const terms = readingOrder ? [] : termsFor(goal)
+  const limit = readingOrder ? 80 : 5
   const top:Ranked[] = []
   let gaps:string[] = []
   if (material.kind==='file' && /\.pdf$/i.test(material.name)) {
     const {pages,total,gaps:missing} = await readPdf(data,signal)
     gaps = missing.map(reason=>material.name+' · '+reason)
-    pages.forEach((text,i)=>collect(top,source,text,terms,5,true,`第 ${i+1} 页（共 ${total} 页）`))
-  } else collect(top,source,plainText(data),terms,5,true)
+    pages.forEach((text,i)=>collect(top,source,text,terms,limit+1,true,`第 ${i+1} 页（共 ${total} 页）`))
+  } else collect(top,source,plainText(data),terms,limit+1,true)
+  if (top.length>limit) {
+    top.pop()
+    gaps.push(readingOrder ? '已按原文顺序列出前 80 个片段，后续内容尚未覆盖。可以分段导入。'
+      : '仅列出相关度最高的 5 个片段，未覆盖全文。')
+  }
   if (!top.length && !gaps.length) gaps.push(material.name+' 中未找到可引用的正文。')
   return {excerpts:top.map(row=>row.excerpt), gaps}
 }

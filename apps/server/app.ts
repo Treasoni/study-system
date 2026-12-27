@@ -7,6 +7,8 @@ import type { JobAction } from '../../packages/contracts/index.ts'
 import { Libraries } from '../../packages/storage/libraries.ts'
 import { body, field, hash, invalid, registerAccess, type MountOptions } from './access.ts'
 import { openDatabase } from './database.ts'
+import { registerPreferences } from './preferences.ts'
+import { registerWriting } from './writing.ts'
 import { Jobs } from './jobs.ts'
 import { registerResearch, type ResearchOptions } from './research-api.ts'
 
@@ -28,7 +30,9 @@ export async function startApp(options: Options) {
   try {
     const libraries = new Libraries(db, dataDir)
     const {launch, resolveMount, authenticated} = registerAccess(app, instance, options)
-    const research = registerResearch(app,db,libraries,options)
+    const {tasks:research,profiles,tools} = registerResearch(app,db,libraries,options)
+    const preferences = registerPreferences(app,db,libraries)
+    const writing = registerWriting(app,db,libraries,preferences,research,profiles,tools)
     app.setErrorHandler((error, _req, res) => {
       if (error instanceof AppError) {
         return res.code(error.statusCode).send({code: error.code, message: error.message})
@@ -52,7 +56,7 @@ export async function startApp(options: Options) {
     function requestKey(req: FastifyRequest, job = false) {
       const key = field(req.headers['idempotency-key'])
       const table = job ? 'requests' : 'job_requests'
-      if (db.prepare('SELECT 1 FROM ' + table + ' WHERE key=? UNION ALL SELECT 1 FROM research_requests WHERE key=?').get(key,key)) throw conflict()
+      if (db.prepare('SELECT 1 FROM ' + table + ' WHERE key=? UNION ALL SELECT 1 FROM research_requests WHERE key=? UNION ALL SELECT 1 FROM writing_requests WHERE key=? UNION ALL SELECT 1 FROM preference_requests WHERE key=?').get(key,key,key,key)) throw conflict()
       return key
     }
     // No note content in the request ledger. Replays reauthorize the resource.
@@ -68,13 +72,17 @@ export async function startApp(options: Options) {
       db.prepare('INSERT INTO requests VALUES (?,?,?)').run(key, fingerprint, result.id)
       return result
     }
+    function listLibraries() {
+      const samples=new Set(db.prepare('SELECT libraryId FROM writing_examples').all().map(row=>row.libraryId))
+      return libraries.list().map(lib=>samples.has(lib.id)?{...lib,sample:true}:lib)
+    }
     function library(id: string) {
-      const selected = libraries.list().find(item => item.id === id)
+      const selected = listLibraries().find(item => item.id === id)
       if (!selected) throw new AppError(404, 'NOT_FOUND', '找不到这个知识库。')
       return selected
     }
 
-    app.get(api + '/libraries', () => libraries.list())
+    app.get(api + '/libraries', listLibraries)
     app.get(api + '/recent', () => db.prepare(`SELECT libraryId, noteId FROM last_opened r
       JOIN libraries l ON l.id=r.libraryId WHERE l.revokedAt IS NULL ORDER BY r.rowid DESC`).all())
     app.post(api + '/recent', req => {
@@ -89,24 +97,32 @@ export async function startApp(options: Options) {
     })
     app.post<Item>(api + '/libraries/:id/access', req => {
       const {id} = req.params
-      const {access} = body(req, ['access'])
+      const {access,revision} = body(req, ['access'], ['revision'])
       return once<{id:string}>(req, () => {
         if (access === 'write' || access === 'read') return libraries.setWritable(id, access === 'write')
         if (access !== 'disconnect') throw invalid()
         if (jobs.list(id).some(j => ['paused','queued','running'].includes(j.status)) ||
-            research.list(id).some(item=>item.status==='running'))
+            research.list(id).some(item=>item.status==='running') || writing.list(id).some(item=>item.status==='running'))
           throw new AppError(409, 'LIVE_JOBS', '还有未结束的任务，请先等待完成或取消任务。')
+        const impact=writing.impact(id)
+        if ((revision!==undefined || impact.pending || impact.drafts || impact.rules || impact.candidates || impact.learning || impact.muted) && revision!==impact.revision)
+          throw new AppError(409,'STALE_RECORDS','断开前请重新查看待续任务和本库写法。')
         libraries.disconnect(id)
         return {id}
       }, () => access === 'disconnect' ? {id} : library(id))
     })
     app.post(api + '/libraries', (req, res) => {
-      const data = body(req, ['name', 'kind'], ['mountId', 'writable'])
+      const data = body(req, ['name', 'kind'], ['mountId', 'writable', 'sample'])
       const result = once(req, () => {
         const name = field(data.name)
-        if (data.kind === 'managed' && data.mountId === undefined && data.writable === undefined)
-          return libraries.create(name)
-        if (data.kind !== 'connected' || data.writable !== undefined && typeof data.writable !== 'boolean') throw invalid()
+        if (data.kind === 'managed' && data.mountId === undefined && data.writable === undefined) {
+          if (data.sample === undefined) return libraries.create(name)
+          if (data.sample !== true) throw invalid()
+          const lib=libraries.create(name)
+          db.prepare('INSERT INTO writing_examples VALUES (?)').run(lib.id)
+          return {...lib,sample:true}
+        }
+        if (data.sample!==undefined || data.kind !== 'connected' || data.writable !== undefined && typeof data.writable !== 'boolean') throw invalid()
         return libraries.connect(name, resolveMount(field(data.mountId)), data.writable === true)
       }, library)
       return res.code(201).send(result)

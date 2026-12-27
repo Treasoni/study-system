@@ -5,6 +5,7 @@ export type Library = {
   id: string
   name: string
   kind: 'managed' | 'connected'
+  sample?:boolean
   writable: boolean
 }
 export type Entry = {

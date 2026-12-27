@@ -96,7 +96,8 @@ function ReviewDraft({item,act,busy}:{item:RecordData,act:Act,busy:boolean}) {
   </details>
 }
 
-function Report({item,back,settings,update,reload}:{
+function Report({item,back,settings,update,reload,write}:{
+  write:(item:RecordData)=>void,
   item:RecordData, back:()=>void, settings:(kind:ProviderKind)=>void,
   update:(item:RecordData)=>void, reload:()=>void
 }) {
@@ -127,7 +128,7 @@ function Report({item,back,settings,update,reload}:{
         <button className="icon" aria-label="删除研究记录" title="删除研究记录" disabled={busy} onClick={()=>setConfirm(true)}><Trash2/></button>}
     </div>
     {confirm && <Dialog title="删除研究记录？" close={()=>!busy && setConfirm(false)}>
-      <p>本次研究记录、材料副本和证据将从应用中删除。原始文件不会改动。</p>
+      <p>本次研究记录与证据将被删除。独立保存的写作草稿、摘录和原始文件仍保留。</p>
       {error && <p role="alert">{error}</p>}
       <footer><button disabled={busy} onClick={()=>setConfirm(false)}>取消</button>
         <button disabled={busy} className="primary" onClick={()=>act()}>确认删除</button></footer>
@@ -150,6 +151,10 @@ function Report({item,back,settings,update,reload}:{
     {item.status==='blocked' ? <fieldset disabled={busy}>
       <Resume key={item.version} item={item} act={act} settings={settings}/>
     </fieldset>:<p role="status">{item.message}</p>}
+    {item.status!=='running' && item.sources.length>0 && <div className="rs-inline">
+      <button className="primary" disabled={busy} onClick={()=>write(item)}><BookOpenText/>用选段写笔记</button>
+      <small>在本库创建独立草稿，下一步可勾选资料。此处不会调用模型。</small>
+    </div>}
     {item.gaps.length>0 && <section className="rs-gaps">
       <h4>证据缺口</h4>
       <ul>{item.gaps.map((gap,i)=><li key={i}>{gap}</li>)}</ul>
@@ -172,7 +177,8 @@ function Report({item,back,settings,update,reload}:{
   </div>
 }
 
-function Records({lib,record,select,settings}:{
+function Records({lib,record,select,settings,write}:{
+  write:(item:RecordData)=>void,
   lib:Library,record?:RecordData, select:(item?:RecordData)=>void,settings:(kind:ProviderKind)=>void
 }) {
   const [list,setList] = useState<ResearchSummary[]>()
@@ -213,7 +219,7 @@ function Records({lib,record,select,settings}:{
   }
   return <div className="rs-records" ref={container}>
     {error && <p role="alert">{error} <button onClick={()=>reload(v=>v+1)}>重试</button></p>}
-    {record ? <Report item={record} back={()=>{setList(undefined);select()}} settings={settings}
+    {record ? <Report item={record} write={write} back={()=>{setList(undefined);select()}} settings={settings}
       update={select} reload={()=>reload(v=>v+1)}/> :
       <>
         {list?.length===0 && <div className="rs-no-results"><BookOpenText/><h3>还没有研究记录</h3><p>创建研究后，可以在这里查看来源和继续任务。</p></div>}
@@ -229,15 +235,16 @@ function Records({lib,record,select,settings}:{
 
 const sections = {new:['新建研究',Plus],records:['研究记录',History],settings:['连接设置',Settings2]} as const
 type Page = keyof typeof sections
-export function Research({lib,entries,dirty,close}:{
+export function Research({lib,entries,dirty,close,write,initialGoal,initialRecord}:{
+  write:(item:RecordData)=>void,initialGoal?:string,initialRecord?:RecordData,
   lib:Library,entries:Entry[],dirty:boolean,close:()=>void
 }) {
-  const [page,setPage] = useState<Page>('new')
+  const [page,setPage] = useState<Page>(initialRecord?'records':'new')
   const [providers,setProviders] = useState<Provider[]>()
   const [revision,refresh] = useState(0)
   const [kind,setKind] = useState<ProviderKind>('openai')
   const [error,setError] = useState('')
-  const [record,setRecord] = useState<RecordData>()
+  const [record,setRecord] = useState<RecordData|undefined>(initialRecord)
   const [formId,setFormId] = useState(0)
   const [draft,setDraft] = useState(false)
   const [discard,setDiscard] = useState(false)
@@ -274,9 +281,9 @@ export function Research({lib,entries,dirty,close}:{
     </nav>
     {error && <p role="alert">{error} <button onClick={reloadProviders}>重新读取连接</button></p>}
     <div className="rs-draft" hidden={page!=='new'}>
-      <ResearchForm key={formId} {...{lib,entries,dirty,settings,submitted,reloadProviders}} providers={providers??[]} onDraft={setDraft}/>
+      <ResearchForm key={formId} initialGoal={formId?undefined:initialGoal} {...{lib,entries,dirty,settings,submitted,reloadProviders}} providers={providers??[]} onDraft={setDraft}/>
     </div>
-    {page==='records' && <Records lib={lib} record={record} select={setRecord} settings={settings}/>}
+    {page==='records' && <Records write={item=>{if (!draft || window.confirm('切换到写作会放弃尚未提交的研究表单，继续吗？')) write(item)}} lib={lib} record={record} select={setRecord} settings={settings}/>}
     {page==='settings' && !error && !providers && <p role="status" className="rs-no-results">正在读取连接…</p>}
     {page==='settings' && providers && <Connections initial={kind} providers={providers} onSaved={item=>{
       setProviders(old=>[item,...(old??[]).filter(p=>p.kind!==item.kind)])

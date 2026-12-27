@@ -1,0 +1,172 @@
+dialog.wr-dialog {
+  --wr-padding: clamp(18px, 2.5vw, 28px);
+  width: min(990px, 96vw);
+  height: min(780px, 94dvh);
+  max-height: 96dvh;
+  padding: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+dialog.wr-dialog[open] { display: flex; flex-direction: column }
+.wr-dialog>.dialog-title { margin: 0; padding: 18px var(--wr-padding) 12px }
+.wr-nav, .wr-row, .wr-tag, .wr-list .wr-record, .wr-paper h3, .wr-quiz h4, .wr-materials h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.wr-row { flex-wrap: wrap; margin: 10px 0 }
+.wr-nav {
+  padding: 0 var(--wr-padding) 10px;
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+}
+.wr-nav>span:first-of-type {
+  font-size: 13px;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  margin-right: auto;
+}
+.wr-nav>span:first-of-type svg { vertical-align: middle; width: 15px; margin-right: 6px }
+.wr-tag {
+  color: var(--green);
+  background: #edf5f0;
+  font-size: 12px;
+  padding: 3px 10px;
+  border-radius: 14px;
+  flex: none;
+}
+.wr-tag.blocked, .wr-tag.review { color: #805024; background: #fbf1e4 }
+.wr-tag.cancelled { color: var(--muted); background: var(--quiet) }
+.wr-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain }
+.wr-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) }
+.wr-reading, .wr-delivery .wr-columns { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr) }
+.wr-columns>*, .wr-preview {
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.wr-paper, .wr-materials { margin: 0; border: 0; padding: 22px var(--wr-padding); min-width: 0 }
+.wr-paper h3, .wr-materials h3, .wr-list h3 { font-size: 17px; line-height: 1.5; margin: 0 }
+.wr-paper h3 svg, .wr-materials h3 svg, .wr-quiz h4 svg, .wr-section summary svg { color: var(--green) }
+.wr-quiet { border-left: 1px solid var(--line); background: #f8faf8 }
+.wr-materials { border-right: 1px solid var(--line); background: #f7f9f6 }
+.wr-materials .wr-row { margin: -3px 0 10px }
+.wr-materials .wr-row small, .wr-list h3 { margin-right: auto }
+.wr-hint, .wr-dialog small { color: var(--muted); font-size: 13px; line-height: 1.65 }
+.wr-paper p { margin: 10px 0 }
+.wr-paper>label { margin: 15px 0 8px; min-width: 0 }
+.wr-paper .check { align-items: flex-start; line-height: 1.55 }
+.wr-dialog input[type=checkbox] { flex: none; margin-top: 3px }
+.wr-dialog textarea {
+  font: inherit;
+  color: inherit;
+  font-weight: 400;
+  padding: 10px 12px;
+  min-width: 0;
+  min-height: 64px;
+  width: 100%;
+  border: 1px solid #cfd9d3;
+  border-radius: 9px;
+  resize: vertical;
+}
+.wr-dialog textarea:focus-visible { outline: 2px solid #238773; outline-offset: 1px }
+.wr-dialog select, .wr-dialog input:not([type=checkbox]) { min-width: 0; text-overflow: ellipsis }
+.wr-break { border-top: 1px solid var(--line); margin: 18px 0 }
+.wr-passage {
+  padding: 12px 15px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  margin: 10px 0;
+}
+.wr-passage.wr-picked { border-color: #95b8aa; box-shadow: inset 3px 0 0 #51917f }
+.wr-passage label.check { align-items: flex-start; margin: 0 }
+.wr-passage p, .wr-section p { white-space: pre-wrap; line-height: 1.8; margin: 8px 0 0 }
+.wr-passage small { display: block; margin-top: 5px }
+.wr-location { color: var(--green); font-size: 13px }
+.wr-dialog .wr-link {
+  padding: 4px 5px;
+  font-size: 13px;
+  min-height: 30px;
+  color: var(--green);
+  font-weight: 550;
+}
+.wr-details, .wr-section { margin-top: 16px }
+.wr-details summary, .wr-section summary { color: var(--green); cursor: pointer; font-weight: 550; padding-block: 5px }
+.wr-dialog :is(ol,ul) { margin: 8px 0; padding-left: 22px }
+.wr-duplicates, .wr-update, .wr-warn { margin: 12px 0; padding: 12px 14px; border-radius: 9px; font-size: 14px }
+.wr-duplicates, .wr-update { color: var(--green); background: #edf6f0 }
+.wr-warn, .wr-warn summary { color: #784313; background: #fcf5e9 }
+.wr-error { flex-shrink: 0; max-height: 22dvh; overflow: auto; margin: 0 14px 6px }
+.wr-dialog>.wr-error { margin-top: 8px }
+dialog .wr-actions {
+  margin: 0;
+  padding: 14px var(--wr-padding,24px);
+  border-top: 1px solid var(--line);
+  align-items: center;
+  flex-shrink: 0;
+}
+.wr-actions small { margin-right: auto }
+.wr-actions button { min-height: 39px }
+.wr-list { padding: 14px var(--wr-padding) 26px }
+.wr-list .wr-record {
+  width: 100%;
+  gap: 12px;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  padding: 16px 10px;
+}
+.wr-record span:first-child { flex: 1; min-width: 0 }
+.wr-record b, .wr-record small { display: block; text-overflow: ellipsis; overflow: hidden }
+.wr-record small { margin-top: 5px }
+.wr-record svg { color: var(--muted) }
+.wr-section { border-top: 1px solid var(--line); padding-top: 16px }
+.wr-section summary { font-size: 16px; color: var(--ink) }
+.wr-section summary svg { vertical-align: middle; margin-left: 7px }
+.wr-section p { font-size: 15px }
+.wr-checkin { scroll-margin: 12px; outline-offset: 4px; outline-color: var(--green) }
+.wr-quiz { margin-top: 14px; padding: 14px 16px; background: var(--quiet); border-radius: 9px }
+.wr-quiz h4 { font-size: 15px; margin: 0 }
+.wr-quiz .wr-details { margin-top: 5px }
+.wr-quiz .wr-row { margin-bottom: 0 }
+.wr-quiz button[aria-pressed=true] { color: var(--green); border-color: #85b5a5; background: var(--wash) }
+.wr-steps li { padding-block: 3px; color: var(--muted) }
+.wr-steps li[aria-current=step] { color: var(--green); font-weight: 600 }
+dialog.wr-revision { width: min(675px,96vw) }
+.wr-revision>.dialog-title { border-bottom: 1px solid var(--line) }
+.wr-revision .wr-paper>.wr-details:first-child { margin-top: 0 }
+.wr-preview .md-preview { --md-inset: var(--wr-padding) }
+@media (max-width: 760px) {
+  dialog.wr-dialog {
+    --wr-padding: 16px;
+    width: 100vw;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+  }
+  .wr-dialog>.dialog-title { padding: 12px 16px 6px }
+  .wr-nav { gap: 4px; padding-bottom: 6px }
+  .wr-nav>span:first-of-type svg { display: none }
+  .wr-columns { display: block }
+  .wr-columns>* { overflow: visible }
+  .wr-materials, .wr-paper { padding-block: 18px; border: none }
+  .wr-materials { border-bottom: 1px solid var(--line) }
+  .wr-quiet { border-top: 1px solid var(--line) }
+  .wr-preview .md-preview { height: auto; overflow: visible }
+  .wr-preview .md-paper { padding-bottom: 18px }
+  dialog .wr-actions { gap: 6px; padding: 10px 12px max(10px,env(safe-area-inset-bottom)) }
+  .wr-actions small { width: 100%; font-size: 12px }
+  .wr-actions button, .wr-actions button.primary { padding: 8px; font-size: 13px; gap: 4px }
+  .wr-list .wr-record { gap: 4px; padding-inline: 0 }
+  .wr-dialog button:not(.icon) { white-space: normal }
+}
+@media (max-width: 405px) {
+  .wr-actions button svg { display: none }
+}

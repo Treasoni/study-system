@@ -1,0 +1,152 @@
+dialog.pref-dialog {
+  width:min(655px,94vw);
+  font-size:14px;
+  container-type:inline-size;
+  overflow-wrap:anywhere;
+  overscroll-behavior:contain;
+}
+.pref-dialog>.dialog-title { margin-bottom:8px }
+.pref-dialog .pref-lede { color:var(--muted); margin-bottom:16px }
+.pref-dialog fieldset, dialog fieldset.pref-inline {
+  min-width:0;
+  padding:0;
+  margin:0;
+  border:0;
+}
+.pref-dialog .pref-scopes {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  background:var(--quiet);
+  border-radius:10px;
+  padding:4px;
+}
+.pref-scopes button[aria-pressed=true] {
+  color:var(--green);
+  font-weight:600;
+  background:white;
+  box-shadow:0 1px 4px #324f4820;
+}
+.pref-dialog .pref-row { padding:15px 0; border-bottom:1px solid var(--line) }
+.pref-dialog .pref-row label, .pref-inline .pref-top label {
+  display:grid;
+  grid-template-columns:6em minmax(0,1fr);
+  align-items:center;
+  gap:5px;
+  min-width:0;
+  margin:0;
+}
+.pref-dialog .pref-row small {
+  display:block;
+  margin-top:5px;
+  padding-left:calc(6em + 18px);
+  font-size:12px;
+}
+.pref-dialog .pref-row .pref-actions { justify-content:flex-end; margin:6px 0 -8px }
+.pref-dialog .pref-row button:not(.primary) { color:var(--green); font-size:13px; padding:4px 8px; min-height:28px }
+.pref-dialog .pref-actions, .pref-inline .pref-actions {
+  display:flex;
+  flex-wrap:wrap;
+  gap:4px;
+}
+.pref-dialog .pref-actions button, .pref-inline .pref-actions button { white-space:normal }
+.pref-dialog .pref-confirm, .pref-dialog .pref-save {
+  margin-top:8px;
+  padding:12px;
+  border-radius:9px;
+  background:var(--quiet);
+}
+.pref-dialog .pref-save { justify-content:flex-end; margin-top:14px }
+.pref-dialog .pref-confirm { padding-bottom:16px }
+.pref-dialog .pref-learning { margin-top:16px }
+.pref-dialog .pref-learning .check { margin:0; font-weight:550 }
+.pref-dialog .pref-learning p, .pref-dialog .pref-import p, .pref-inline .pref-remember p {
+  color:var(--muted);
+  font-size:13px;
+  line-height:1.7;
+  margin:6px 0 10px;
+}
+.pref-dialog .pref-import { border-top:1px solid var(--line); margin-top:8px; padding-top:15px }
+.pref-dialog .pref-import input[type=file] { max-width:100%; margin:4px 0 12px }
+.pref-dialog .pref-import .check { margin:10px 0 }
+.pref-dialog input[type=checkbox] { flex-shrink:0 }
+.pref-dialog .pref-success, .pref-inline .pref-success, .pref-suggest b {
+  display:flex;
+  align-items:center;
+  gap:5px;
+  color:var(--green);
+  font-size:13px;
+  margin:8px 0;
+}
+.pref-dialog .pref-link, .pref-inline .pref-link {
+  color:var(--green);
+  background:none;
+  font-size:13px;
+  font-weight:550;
+  padding:3px 5px;
+  min-height:30px;
+  white-space:normal;
+  text-align:left;
+}
+.pref-dialog .pref-link:hover:not(:disabled), .pref-inline .pref-link:hover:not(:disabled) {
+  background:none;
+  text-decoration:underline;
+}
+.pref-dialog .pref-suggest, .pref-inline .pref-suggest {
+  margin:10px 0;
+  background:#edf6f0;
+  padding:12px;
+  border:1px solid #d9ebe0;
+  border-radius:10px;
+}
+.pref-suggest b { margin:0; font-size:14px }
+:is(.pref-inline,.pref-dialog) .pref-suggest p { margin:6px 0 10px; font-size:13px }
+dialog fieldset.pref-inline {
+  container-type:inline-size;
+  margin-block:14px;
+  font-size:14px;
+}
+.pref-inline .pref-top {
+  display:flex;
+  align-items:center;
+  gap:6px;
+  flex-wrap:wrap;
+  margin-bottom:8px;
+}
+.pref-inline .pref-top label { flex:1; min-width:min(225px,100%) }
+.pref-inline details summary, .pref-dialog .pref-import summary {
+  display:flex;
+  align-items:center;
+  gap:5px;
+  cursor:pointer;
+  color:var(--green);
+  font-weight:550;
+  list-style:none;
+  flex-wrap:wrap;
+  padding-block:4px;
+}
+.pref-inline details summary::-webkit-details-marker, .pref-import summary::-webkit-details-marker { display:none }
+:is(.pref-inline,.pref-dialog) details[open]>summary>.lucide-chevron-down { transform:rotate(180deg) }
+.pref-inline summary small { margin-left:auto; font-weight:400 }
+.pref-inline .pref-grid {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(175px,100%),1fr));
+  gap:10px;
+  margin:9px 0;
+}
+.pref-inline .pref-grid label { margin:0; gap:4px; min-width:0; font-size:13px }
+.pref-inline label select, .pref-dialog .pref-row select {
+  min-width:0;
+  text-overflow:ellipsis;
+  font-size:14px;
+  padding:8px 10px;
+}
+.pref-inline .pref-remember { margin-top:6px }
+@container (max-width:390px) {
+  .pref-dialog .pref-row label, .pref-inline .pref-top label { grid-template-columns:1fr }
+  .pref-dialog .pref-row small { padding:0 }
+  .pref-inline summary small { margin-left:0; display:block; width:100% }
+  .pref-scopes button { white-space:normal; padding-inline:5px }
+}
+
+.pref-preview[open] { margin:8px 0; padding:0 12px 6px; background:#f2f7f5; border-radius:10px }
+.pref-preview[open] p { margin:8px 0; font-size:14px; line-height:1.8; color:#24473e; overflow-wrap:anywhere }

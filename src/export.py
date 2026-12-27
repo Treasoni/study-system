@@ -15,6 +15,10 @@ docs/ai/architecture.md docs/ai/overview.md docs/phase0.md
 apps/phase0/server.mjs apps/phase0/library.mjs apps/phase0/model.mjs apps/phase0/sample.mjs
 apps/phase0/verify.mjs apps/phase0/web/index.html apps/phase0/web/app.js apps/phase0/web/style.css
 docs/phase1.md apps/package.json apps/package-lock.json apps/tsconfig.json
+docs/phase3.md packages/contracts/writing.ts packages/contracts/preferences.ts
+apps/server/writing.ts apps/server/preferences.ts apps/server/composition.ts
+apps/web/writing-e2e.mjs apps/web/src/Writing.tsx apps/web/src/writing.css apps/web/src/WritingDraft.tsx apps/web/src/WritingReview.tsx
+apps/web/src/Preferences.tsx apps/web/src/preferences.css apps/web/src/StartWriting.tsx
 docs/phase2.md packages/contracts/research.ts
 apps/server/connections.ts apps/server/materials.ts apps/server/pdf-worker.ts
 apps/server/providers.ts apps/server/transport.ts apps/server/research-api.ts apps/server/research.ts

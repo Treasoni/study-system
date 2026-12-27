@@ -16,6 +16,7 @@ export type ResearchInput = {
   modelConfigId?:string
   searchConfigId?:string
   query?:string
+  readingOrder?:boolean
   materials?:Material[]
   urls?:string[]
   scope?:Scope

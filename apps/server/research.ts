@@ -24,7 +24,7 @@ export const researchSchema = `
   ) STRICT;
 `
 
-type Step = {kind:'material',input:Material} | {kind:'library'} |
+type Step = {kind:'material',input:Material,readingOrder?:boolean} | {kind:'library'} |
   {kind:'page',url:string,source:SourceKind} | {kind:'search'} | {kind:'generate'}
 type State = {
   result:Research, steps:Step[], timeout:number, scope?:Scope,
@@ -199,7 +199,9 @@ export class ResearchQueue {
     if (!search && input.query!==undefined) throw invalid()
     const query = search ? shortText(input.query,120) : undefined
     const baselines = this.snapshot(libraryId,scope)
-    const steps:Step[] = materials.map(m=>({kind:'material',input:validateMaterial(m)}))
+    if (input.readingOrder!==undefined && (input.readingOrder!==true || mode!=='selected' || model || search ||
+        scope || materials.length!==1 || urls.length || allowWeb || shareWithModel)) throw invalid()
+    const steps:Step[] = materials.map(m=>({kind:'material',input:validateMaterial(m),readingOrder:input.readingOrder}))
     if (scope) steps.push({kind:'library'})
     for (const url of new Set(urls.map(u=>publicURL(shortText(u,2048)).href)))
       steps.push({kind:'page',url,source:'url'})
@@ -339,7 +341,7 @@ export class ResearchQueue {
     switch (step.kind) {
       case 'material': {
         progress('正在读取指定材料')
-        const result=await extractMaterial(step.input,r.goal,signal)
+        const result=await extractMaterial(step.input,r.goal,signal,step.readingOrder)
         addEvidence(r,'material',result.excerpts,result.gaps)
         break
       }

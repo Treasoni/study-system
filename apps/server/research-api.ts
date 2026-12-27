@@ -25,7 +25,7 @@ export function registerResearch(app:FastifyInstance, db:DatabaseSync, libraries
 
   function key(req:FastifyRequest) {
     const key=field(req.headers['idempotency-key'])
-    if (db.prepare('SELECT key FROM requests WHERE key=? UNION ALL SELECT key FROM job_requests WHERE key=?').get(key,key))
+    if (db.prepare('SELECT key FROM requests WHERE key=? UNION ALL SELECT key FROM job_requests WHERE key=? UNION ALL SELECT key FROM writing_requests WHERE key=? UNION ALL SELECT key FROM preference_requests WHERE key=?').get(key,key,key,key))
       throw new AppError(409,'KEY_CONFLICT','请求编号已用于其他操作。')
     return key
   }
@@ -57,7 +57,7 @@ export function registerResearch(app:FastifyInstance, db:DatabaseSync, libraries
 
   app.post(api+'/research',{bodyLimit:14*1024*1024},(req,res)=>{
     const input=body(req,['libraryId','goal','mode','maxCalls','timeoutMs','allowWeb','shareWithModel'],
-      ['scope','model','materials','urls','search','query','searchConfigId','modelConfigId'])
+      ['scope','model','readingOrder','materials','urls','search','query','searchConfigId','modelConfigId'])
     const result=tasks.create(input as ResearchInput,key(req))
     return res.code(202).send(result)
   })
@@ -71,5 +71,5 @@ export function registerResearch(app:FastifyInstance, db:DatabaseSync, libraries
     tasks.remove(req.params.id,body(req,['version']).version)
     return {ok:true}
   })
-  return tasks
+  return {tasks,profiles,tools}
 }

@@ -5,6 +5,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import test, { type TestContext } from 'node:test'
+import type { Writing, LibraryRecords } from '../../packages/contracts/writing.ts'
+import type { PreferenceInfo } from '../../packages/contracts/preferences.ts'
+import type { Research } from '../../packages/contracts/research.ts'
 import { startApp } from '../../apps/server/app.ts'
 import { api, type Capabilities, type Entry, type Library, type Note, type Revision } from '../../packages/contracts/index.ts'
 
@@ -192,4 +195,88 @@ test('database permits only one service and refuses unknown future schema versio
   const before = fs.readFileSync(file)
   await assert.rejects(start(), /版本不兼容/)
   assert.deepEqual(fs.readFileSync(file), before)
+})
+
+test('a library with only suggestions enabled stays visible for confirmed cleanup after disconnect',async t=>{
+  const {start}=fixture(t)
+  const {login,request}=await start()
+  await login()
+  const {mounts}=await request<Capabilities>(200,'/capabilities')
+  const lib=await request<Library>(201,'/libraries','POST',{kind:'connected',name:'练习',mountId:mounts[0].id})
+  const path='/libraries/'+lib.id
+  const {revision}=await request<PreferenceInfo>(200,path+'/preferences')
+  await request(200,path+'/preferences','POST',{revision,operation:{action:'learn',enabled:true}})
+  const impact=await request<LibraryRecords>(200,path+'/impact')
+  assert.equal(impact.learning,true)
+  assert.equal(impact.muted+impact.candidates+impact.rules+impact.research+impact.drafts,0)
+  await request(409,path+'/access','POST',{access:'disconnect'})
+  await request(200,path+'/access','POST',{access:'disconnect',revision:impact.revision})
+  const [retained]=await request<LibraryRecords[]>(200,'/retained')
+  assert.equal(retained.id,lib.id)
+  assert.equal(retained.learning,true)
+  await request(200,path+'/clear-records','POST',{groups:['preferences'],revision:retained.revision,confirm:true})
+  assert.deepEqual(await request(200,'/retained'),[])
+})
+
+test('disconnect checks the current impact and allows separate cleanup without reauthorizing an old library',async t=>{
+  const {start,mount}=fixture(t)
+  const {login,request,send}=await start()
+  await login()
+  const {mounts}=await request<Capabilities>(200,'/capabilities')
+  const link={kind:'connected',name:'摄影',mountId:mounts[0].id}
+  const lib=await request<Library>(201,'/libraries','POST',link)
+  const path='/libraries/'+lib.id
+  const before=await request<LibraryRecords>(200,path+'/impact')
+  const config=await request<PreferenceInfo>(200,path+'/preferences')
+  await request(200,path+'/preferences','POST',{revision:config.revision,operation:{
+    action:'save',scope:'library',choices:{opening:'theory'}
+  }})
+  const input={libraryId:lib.id,goal:'摄影实验',mode:'selected',maxCalls:1,timeoutMs:5000,
+    allowWeb:false,shareWithModel:false,readingOrder:true,
+    materials:[{kind:'text',name:'讲义',text:'未公开的临时样例'}]}
+  await request(422,'/research','POST',{...input,allowWeb:true})
+  let record=await request<Research>(202,'/research','POST',input)
+  for (let i=0;i<100 && record.status==='running';i++) {
+    await new Promise(resolve=>setTimeout(resolve,10))
+    record=await request<Research>(200,'/research/'+record.id)
+  }
+  assert.equal(record.status,'completed')
+  const w=await request<Writing>(201,'/writing','POST',{
+    libraryId:lib.id,researchId:record.id,researchVersion:record.version
+  })
+  const endpoint='/writing/'+w.id
+  await request(403,endpoint+'/actions','POST',{action:'save',version:w.version,name:'试写',confirm:true})
+  assert.deepEqual(fs.readdirSync(mount),[])
+  const download=endpoint+'/markdown?version='+w.version
+  const file=await send(download)
+  assert.match(file.headers.get('content-disposition')!,/^attachment;/)
+  assert.equal(await file.text(),w.markdown)
+  await request(409,endpoint+'/markdown?version=0')
+  await request(409,path+'/access','POST',{access:'disconnect',revision:before.revision})
+  await request(409,path+'/access','POST',{access:'disconnect'})
+  const impact=await request<LibraryRecords>(200,path+'/impact')
+  assert.equal(impact.drafts,1)
+  assert.equal(impact.rules,1)
+  assert.equal(impact.research,1)
+  await request(200,path+'/access','POST',{access:'disconnect',revision:impact.revision})
+  await request(404,download)
+  await request(404,endpoint)
+  await request(404,path+'/impact')
+  const [retained]=await request<LibraryRecords[]>(200,'/retained')
+  assert.ok(retained.revokedAt)
+  assert.doesNotMatch(JSON.stringify(retained),/未公开|讲义|摄影实验|theory/)
+  const next=await request<Library>(201,'/libraries','POST',link)
+  assert.notEqual(next.id,lib.id)
+  assert.deepEqual(await request(200,'/writing?libraryId='+next.id),[])
+  assert.deepEqual((await request<PreferenceInfo>(200,'/libraries/'+next.id+'/preferences')).rules,[])
+  const clear={groups:['writing'],confirm:true,revision:retained.revision}
+  await request(422,path+'/clear-records','POST',{...clear,confirm:false})
+  const rest=await request<LibraryRecords>(200,path+'/clear-records','POST',clear)
+  assert.equal(rest.drafts,0)
+  assert.equal(rest.research,1)
+  assert.equal(rest.rules,1)
+  await request(409,path+'/clear-records','POST',clear)
+  await request(200,path+'/clear-records','POST',{...clear,groups:['research','preferences'],revision:rest.revision})
+  assert.deepEqual(await request(200,'/retained'),[])
+  assert.deepEqual(fs.readdirSync(mount),[])
 })

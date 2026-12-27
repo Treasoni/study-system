@@ -6,7 +6,7 @@ import { loopback, publicURL, transport, type NetworkRequest, type Transport } f
 
 type Link = {title: string, url: string}
 export type Services = {
-  generate(config: Connection, key: string, system: string, prompt: string, signal: AbortSignal):
+  generate(config: Connection, key: string, system: string, prompt: string, signal: AbortSignal, outputLimit?:number):
     Promise<{text: string, tokens: number | null}>
   search(config: Connection, key: string, query: string, signal: AbortSignal):
     Promise<{links: Link[], tokens: number | null}>
@@ -199,12 +199,12 @@ function extract(url: URL, bytes: Buffer, type: string): Excerpt {
 
 export function createServices(network: Transport): Services {
   return {
-    async generate(input,key,system,prompt,signal) {
+    async generate(input,key,system,prompt,signal,outputLimit=1024) {
       const config = normalizeConnection(input)
       if (config.kind === 'brave' || config.kind === 'searxng') throw invalid('请先选择生成模型。')
       const result = await json(network,config,key,new URL(config.endpoint),signal,{
         model:config.model, stream:false,
-        ...(config.kind === 'openai' ? {max_completion_tokens:1024, store:false} : {max_tokens:1024}),
+        ...(config.kind === 'openai' ? {max_completion_tokens:outputLimit, store:false} : {max_tokens:outputLimit}),
         messages:[{role:'system',content:system},{role:'user',content:prompt}]
       })
       const choice = result.choices?.[0]

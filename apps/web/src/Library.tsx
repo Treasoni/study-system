@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, type ReactNode } from 'react'
-import { ArrowRight, BookOpen, BookOpenText, Check, ChevronRight, ChevronsUpDown, CirclePlus, FilePlus2, FileSearch, FileText, Folder, FolderOpen, FolderPlus, Image, ListChecks, Monitor, PanelLeftClose, Plus, RefreshCw, Search, X } from 'lucide-react'
+import { NotebookPen, PenLine, SlidersHorizontal, ArrowRight, BookOpen, BookOpenText, Check, ChevronRight, ChevronsUpDown, CirclePlus, FilePlus2, FileSearch, FileText, Folder, FolderOpen, FolderPlus, Image, ListChecks, Monitor, PanelLeftClose, Plus, RefreshCw, Search, X } from 'lucide-react'
 import { api, type Capabilities, type Entry, type Library, type Note } from '../../../packages/contracts/index.ts'
+import type { Cleanup, LibraryRecords, WritingSummary } from '../../../packages/contracts/writing.ts'
 import { problem, request } from './client.ts'
 
 export function Brand() {
@@ -49,15 +50,27 @@ function Bookplate() {
 }
 
 export type AddMode = 'managed' | 'connected'
-export function Welcome({add}: {add:(mode:AddMode)=>void}) {
+export function Welcome({add,start}: {add:(mode:AddMode)=>void,start:(sample:boolean,goal?:string)=>void}) {
+  const [goal,setGoal]=useState('')
   return <div className="welcome">
     <header><Brand/><span className="location"><Monitor/> 本机运行</span></header>
     <main>
       <div className="welcome-copy">
-        <h1>从一个知识库开始</h1>
-        <p>把笔记保存在自己的电脑上。可以从空白开始，<br className="desktop-only"/>也可以打开已有的 Markdown 或 Obsidian 文件夹。</p>
-        <button className="primary" onClick={()=>add('managed')}><Plus/>新建知识库<ArrowRight className="go"/></button>
-        <button className="outline" onClick={()=>add('connected')}><FolderOpen/>连接已有目录</button>
+        <h1>今天想学什么？</h1>
+        <p>从一个问题或一份讲义开始。笔记留在电脑上，<br className="desktop-only"/>需要 AI 讲解时再连接模型。</p>
+        <form className="topic" onSubmit={e=>{e.preventDefault();start(false,goal.trim())}}>
+          <input aria-label="学习问题" maxLength={500} value={goal} onChange={e=>setGoal(e.target.value)} placeholder="例如，为什么夜景总是拍糊？"/>
+          <button type="submit" className="primary" aria-label="开始学习"><ArrowRight/></button>
+        </form>
+        <div className="first-actions">
+          <button className="primary" onClick={()=>start(false,goal.trim())}><NotebookPen/>用我的讲义开始</button>
+          <button className="outline" onClick={()=>start(true)}>先试示例</button>
+        </div>
+        <div className="first-more">
+          <button onClick={()=>add('connected')}><FolderOpen/>连接已有目录</button>
+          <button onClick={()=>add('managed')}><Plus/>新建知识库</button>
+        </div>
+        <Retained/>
       </div>
       <Bookplate/>
     </main>
@@ -160,11 +173,12 @@ export function NewNote({entries,lib,cancel,done,copy}: {
 export const title = (entry:Entry) => entry.path.split('/').pop()!.replace(/\.md$/i,'')
 
 type SideProps = {
+  begin:()=>void, writing:(id?:string)=>void, latest?:WritingSummary, sameTopic:boolean, preferences:()=>void,
   libs: Library[], lib: Library, entries: Entry[], note?: Note, active:number,
   select:(id:string)=>void, open:(id:string)=>void, add:(mode:AddMode)=>void,
   refresh:()=>void, create:()=>void, jobs:()=>void, hide:()=>void, access:()=>void, research:()=>void
 }
-export function Sidebar({libs,lib,entries,note,active,select,open,add,refresh,create,jobs,hide,access,research}:SideProps) {
+export function Sidebar({libs,lib,entries,note,active,select,open,add,refresh,create,jobs,hide,access,research,begin,writing,latest,sameTopic,preferences}:SideProps) {
   const [menu,setMenu]=useState(false)
   const [query,setQuery]=useState('')
   const [closed,setClosed]=useState(new Set<string>())
@@ -188,7 +202,11 @@ export function Sidebar({libs,lib,entries,note,active,select,open,add,refresh,cr
         <hr/>
         <button onClick={()=>{setMenu(false);add('managed')}}><CirclePlus/>新建知识库</button>
         <button onClick={()=>{setMenu(false);add('connected')}}><FolderPlus/>连接已有目录</button>
+        <Retained/>
       </div></>}
+    <button className="primary start-link" onClick={begin}><PenLine/>写笔记</button>
+    {latest && <button className="latest-link" title={latest.message} onClick={()=>writing(latest.id)}>
+      <span>{sameTopic?'选择草稿':latest.retryCount?'待复习 '+latest.retryCount+' 题':'继续'} · {latest.title}</span><ArrowRight/></button>}
     <label className="search"><Search/><input type="search" aria-label="查找文件" placeholder="查找文件" value={query} onChange={e=>setQuery(e.target.value)}/></label>
     <div className="side-section">文件<button className="icon" onClick={refresh} aria-label="刷新文件列表"><RefreshCw/></button>
       {lib.writable && <button className="icon" onClick={create} aria-label="新建笔记"><FilePlus2/></button>}</div>
@@ -210,6 +228,8 @@ export function Sidebar({libs,lib,entries,note,active,select,open,add,refresh,cr
         </button>
       })}
     </nav>
+    <button className="jobs-link" onClick={()=>writing()}><NotebookPen/>写作记录</button>
+    <button className="jobs-link" onClick={preferences}><SlidersHorizontal/>我的写法</button>
     <button className="jobs-link research-link" onClick={research}><FileSearch/>资料研究</button>
     <button className="jobs-link" onClick={jobs}><ListChecks/>任务列表{active>0 && <b>{active}</b>}</button>
     <div className="side-foot"><Monitor/>{lib.kind==='managed'?'本机知识库':'已连接目录'}
@@ -221,11 +241,21 @@ export function Access({lib,close,changed}: {lib:Library,close:()=>void,changed:
   const [busy,setBusy] = useState(false)
   const [error,setError] = useState('')
   const [disconnect,setDisconnect] = useState(false)
+  const [impact,setImpact]=useState<LibraryRecords>()
+  useEffect(()=>{
+    if (!disconnect) return
+    let active=true
+    setError('')
+    setImpact(undefined)
+    request<LibraryRecords>('/libraries/'+lib.id+'/impact')
+      .then(value=>{if(active)setImpact(value)}).catch(e=>{if(active)setError(problem(e))})
+    return ()=>{active=false}
+  },[lib.id,disconnect])
   async function apply() {
     setBusy(true)
     try {
       const result = await request<Library>('/libraries/'+lib.id+'/access',
-        {access:disconnect?'disconnect':lib.writable?'read':'write'})
+        {access:disconnect?'disconnect':lib.writable?'read':'write',revision:disconnect?impact?.revision:undefined})
       changed(disconnect ? undefined : result)
     } catch (e) {setError(problem(e));setBusy(false)}
   }
@@ -234,8 +264,85 @@ export function Access({lib,close,changed}: {lib:Library,close:()=>void,changed:
     <p className="help">{disconnect?'原目录和备份会保留。断开后将无法在应用内查看旧历史和任务，重新连接会作为新库打开。'
       :lib.writable?'这个目录允许创建和保存笔记。改为只读后，仍然可以浏览原文与历史。':'这个目录当前只读。允许编辑后，保存会写回原文件，应用会先保留历史版本。'}</p>
     {error && <p role="alert">{error}</p>}
+    {disconnect && impact && <>
+      <p className="help">还有 {impact.unfinished} 份未另存草稿、{impact.pending} 项待续研究。需要保留的内容请先返回写作记录，下载 Markdown 或另存笔记。断开不会删除本机记录。</p>
+      <ClearRecords item={impact} updated={setImpact}/>
+    </>}
     <footer><button disabled={busy} onClick={()=>setDisconnect(!disconnect)}>{disconnect?'返回':'断开连接'}</button>
-      <button disabled={busy} className="primary" onClick={apply}>{disconnect?'确认断开':lib.writable?'改为只读':'允许编辑原目录'}</button>
+      <button disabled={busy||disconnect&&!impact} className="primary" onClick={apply}>{disconnect?'确认断开':lib.writable?'改为只读':'允许编辑原目录'}</button>
     </footer>
   </Dialog>
+}
+
+function hasPreferences(item:LibraryRecords) {
+  return item.learning || item.muted>0 || item.rules>0 || item.candidates>0
+}
+
+function ClearRecords({item,updated}:{item:LibraryRecords,updated:(value:LibraryRecords)=>void}) {
+  const [groups,setGroups]=useState<Cleanup[]>([])
+  const [confirm,setConfirm]=useState(false)
+  const [busy,setBusy]=useState(false)
+  const [error,setError]=useState('')
+  const labels:Record<Cleanup,string>={
+    writing:'写作记录与自测（'+item.drafts+' 份，含选段和未保存草稿）',
+    research:'研究与证据（'+item.research+' 项）',
+    preferences:[
+      '本库写法（'+item.rules+' 条）','候选选择（'+item.candidates+' 次）',
+      item.learning && '本库建议开关（将关闭）',item.muted>0 && '不再建议的设置（'+item.muted+' 项）'
+    ].filter(Boolean).join('、')
+  }
+  const alsoChoices=groups.includes('writing') && !groups.includes('preferences') && item.candidates>0
+    ? <p>删除写作记录也会清除关联的 {item.candidates} 条候选选择。已保存的写法和建议设置会保留。</p>
+    : null
+  async function clear() {
+    setBusy(true)
+    try {
+      const next=await request<LibraryRecords>('/libraries/'+item.id+'/clear-records',{groups,revision:item.revision,confirm:true})
+      setGroups([])
+      setConfirm(false)
+      updated(next)
+    } catch(e) {setError(problem(e))}
+    finally {setBusy(false)}
+  }
+  return <section className="retained">
+    {item.running ? <p>有任务运行中，请先等待完成或取消。</p> :
+      <>{(['writing','research','preferences'] as const).map((group,i)=>
+        <label key={group} className="check">
+          <input type="checkbox" checked={groups.includes(group)}
+            disabled={![item.drafts,item.research,hasPreferences(item)][i]}
+            onChange={e=>setGroups(e.target.checked?[...groups,group]:groups.filter(g=>g!==group))}/>
+          {labels[group]}
+        </label>)}
+        {alsoChoices}
+        <button className="outline" disabled={!groups.length} onClick={()=>{setError('');setConfirm(true)}}>清理所选记录</button>
+      </>}
+    {confirm && <Dialog title="永久清理所选记录？" close={()=>!busy&&setConfirm(false)}>
+      <p>将从本机清除「{item.name}」的{groups.map(g=>labels[g]).join('、')}。此操作无法撤销。已保存的文件、备份和通用写法保持不变。</p>
+      {alsoChoices}
+      {error && <p role="alert">{error}</p>}
+      <footer><button disabled={busy} onClick={()=>setConfirm(false)}>取消</button>
+        <button className="primary" disabled={busy} onClick={clear}>确认清理</button></footer>
+    </Dialog>}
+  </section>
+}
+
+function Retained() {
+  const [items,setItems]=useState<LibraryRecords[]>([])
+  const [open,setOpen]=useState(false)
+  useEffect(()=>{
+    void request<LibraryRecords[]>('/retained').then(setItems).catch(()=>{})
+  },[])
+  if (!items.length && !open) return null
+  return <>
+    <button onClick={()=>setOpen(true)}>管理已断开的目录记录</button>
+    {open && <Dialog title="已断开的目录" close={()=>setOpen(false)}>
+      <p className="help">此处只能清理本机记录，无法重新读取原目录。勾选项目后单独确认。</p>
+      {!items.length && <p>没有剩余记录。</p>}
+      {items.map(r=><div key={r.id}>
+        <b>{r.name}</b> · {new Date(r.revokedAt!).toLocaleString()}
+        <ClearRecords item={r} updated={next=>setItems(current=>current.map(item=>item.id===r.id?next:item)
+          .filter(item=>hasPreferences(item) || item.drafts+item.research>0))}/>
+      </div>)}
+    </Dialog>}
+  </>
 }

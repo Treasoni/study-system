@@ -88,7 +88,7 @@ function localSession(origin) {
   })
   local.on('will-download', (event, item) => {
     const url = new URL(item.getURL())
-    if (item.getInitiatorOrigin() !== origin || url.origin !== origin || !/^\/api\/v1\/assets\/[\w-]+$/.test(url.pathname))
+    if (item.getInitiatorOrigin() !== origin || url.origin !== origin || !/^\/api\/v1\/(?:assets\/[\w-]+|writing\/[\w-]+\/markdown)$/.test(url.pathname))
       event.preventDefault()
   })
   return local
@@ -148,7 +148,14 @@ async function open() {
         })
         for (let step=0; step<60; step++) {
           const record = await fetch('/api/v1/research/'+study.id).then(r=>r.json())
-          if (record.status==='completed' && record.sourceCount===1 && record.usage.calls===0) break
+          if (record.status==='completed' && record.sourceCount===1 && record.usage.calls===0) {
+            const draft=await post('writing',{libraryId:library.id,researchId:record.id,researchVersion:record.version})
+            const saved=await post('writing/'+draft.id+'/actions',{action:'save',version:draft.version,confirm:true,name:'观测摘录'})
+            const note=await fetch('/api/v1/notes/'+saved.noteId).then(r=>r.json())
+            const md=await fetch('/api/v1/writing/'+draft.id+'/markdown?version='+saved.version).then(r=>r.text())
+            if (md!==note.text || !md.includes('课堂笔记 · 第 1 行') || draft.calls) throw Error('离线摘录校验失败')
+            break
+          }
           if (record.status!=='running' || step===59) throw Error('指定资料取证失败')
           await new Promise(resolve=>setTimeout(resolve,100))
         }

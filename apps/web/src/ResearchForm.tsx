@@ -5,7 +5,7 @@ import type { Material, ModelKind, Provider, ProviderKind, Research, ResearchInp
 import { models, providerNames, providerReady, searches } from './Connections.tsx'
 import { problem, request } from './client.ts'
 
-function readFile(file:File):Promise<Material> {
+export function readFile(file:File):Promise<Material> {
   return new Promise((resolve,reject)=>{
     const reader = new FileReader()
     reader.onerror = () => reject(new AppError(400,'FILE_READ','无法读取文件，请重新选择。'))
@@ -15,6 +15,7 @@ function readFile(file:File):Promise<Material> {
 }
 
 type FormProps = {
+  initialGoal?:string
   lib:Library
   entries:Entry[]
   dirty:boolean
@@ -25,11 +26,11 @@ type FormProps = {
   onDraft:(value:boolean)=>void
 }
 
-export function ResearchForm({lib,entries,dirty,providers,settings,submitted,onDraft,reloadProviders}:FormProps) {
+export function ResearchForm({lib,entries,dirty,providers,settings,submitted,onDraft,reloadProviders,initialGoal}:FormProps) {
   const picker = useRef<HTMLInputElement>(null)
   const retry = useRef<{fingerprint:string,key:string} | undefined>(undefined)
-  const [goal,setGoal] = useState('')
-  const [mode,setMode] = useState<ResearchInput['mode']>('selected')
+  const [goal,setGoal] = useState(initialGoal ?? '')
+  const [mode,setMode] = useState<ResearchInput['mode']>(initialGoal?'auto':'selected')
   const [paste,setPaste] = useState('')
   const [files,setFiles] = useState<File[]>([])
   const [links,setLinks] = useState('')
