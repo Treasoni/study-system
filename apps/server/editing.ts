@@ -190,7 +190,7 @@ export function registerEditing(app:FastifyInstance,db:DatabaseSync,libraries:Li
       task.message='正在逐段核对，原文件保持不变。'
       persist(task)
       const signal=AbortSignal.any([c.signal,AbortSignal.timeout(90000)])
-      const result=await tools.generate(config,token,system,prompt,signal,4096)
+      const result=await tools.generate(config,token,system,prompt,signal,4096,'editing')
       if (c.signal.aborted) return
       signal.throwIfAborted()
       if (result.tokens!==null) task.tokens=(task.tokens??0)+result.tokens
@@ -202,7 +202,9 @@ export function registerEditing(app:FastifyInstance,db:DatabaseSync,libraries:Li
       setPlan(task,plan)
       task.advice=advice
       task.status='preview'
-      task.message='已生成建议。请核对改动和依据，再决定是否写回。'
+      task.message=plan.updates?.every(row=>row.status==='uncertain')
+        ? '所选依据不足，已保留原文。请补充明确版本或日期的原文后再核对。'
+        : '已生成建议。请核对改动和依据，再决定是否写回。'
       persist(task)
     } catch (error) {
       if (!c.signal.aborted) block(task,error)

@@ -6,11 +6,11 @@ import { searchEndpoint, loopback, publicURL, transport, type NetworkRequest, ty
 
 type Link = {title: string, url: string}
 export type Services = {
-  generate(config: Connection, key: string, system: string, prompt: string, signal: AbortSignal, outputLimit?:number):
+  generate(config: Connection, key: string, system: string, prompt: string, signal: AbortSignal, outputLimit?:number, task?:'writing'|'editing'):
     Promise<{text: string, tokens: number | null}>
   search(config: Connection, key: string, query: string, signal: AbortSignal):
     Promise<{links: Link[], tokens: number | null}>
-  page(url: string, signal: AbortSignal): Promise<Excerpt>
+  page(url: string, signal: AbortSignal, dnsRetry?:boolean): Promise<Excerpt>
 }
 
 const endpoints = {
@@ -199,11 +199,12 @@ function extract(url: URL, bytes: Buffer, type: string): Excerpt {
 
 export function createServices(network: Transport, sharedSearch=false): Services {
   return {
-    async generate(input,key,system,prompt,signal,outputLimit=1024) {
+    async generate(input,key,system,prompt,signal,outputLimit=1024,task) {
       const config = normalizeConnection(input)
       if (config.kind === 'brave' || config.kind === 'searxng') throw invalid('请先选择生成模型。')
       const result = await json(network,config,key,new URL(config.endpoint),signal,{
         model:config.model, stream:false,
+        ...(config.kind==='local' && task ? {temperature:0} : {}),
         ...(config.kind === 'openai' ? {max_completion_tokens:outputLimit, store:false} : {max_tokens:outputLimit}),
         messages:[{role:'system',content:system},{role:'user',content:prompt}]
       })
@@ -247,12 +248,18 @@ export function createServices(network: Transport, sharedSearch=false): Services
       const result = await json(network,config,key,url,signal)
       const rows = config.kind === 'brave' ? result.web?.results : result.results
       if (!Array.isArray(rows)) throw malformed()
+      // SearXNG may return HTTP 200 while its upstream engines are suspended.
+      // Keep this search resumable. Do not expose provider details or retry it
+      // without permission, and still accept usable results from other engines.
+      if (config.kind==='searxng' && !rows.length && Array.isArray(result.unresponsive_engines) &&
+          result.unresponsive_engines.length)
+        throw new AppError(503,'SEARCH_UNAVAILABLE','搜索上游暂时不可用或已限流，本次未取得候选。请稍后继续，或改用指定网址。')
       return {links:searchLinks(rows), tokens:null}
     },
-    async page(input,signal) {
+    async page(input,signal,dnsRetry) {
       let url = publicURL(input)
       for (let hops=0; hops<=3; hops++) {
-        const reply = await send(network,{url,signal,purpose:'page'})
+        const reply = await send(network,{url,signal,purpose:'page',dnsRetry})
         if ([301,302,303,307,308].includes(reply.status)) {
           const dest = reply.headers.location && URL.parse(reply.headers.location, url)
           if (!dest || dest.hostname !== url.hostname || (url.protocol === 'https:' && dest.protocol !== 'https:'))

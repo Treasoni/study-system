@@ -25,7 +25,7 @@ export const researchSchema = `
 `
 
 type Step = {kind:'material',input:Material,readingOrder?:boolean} | {kind:'library'} |
-  {kind:'page',url:string,source:SourceKind} | {kind:'search'} | {kind:'generate'}
+  {kind:'page',url:string,source:SourceKind,alternatives?:string[]} | {kind:'search',candidateLimit?:number} | {kind:'generate'}
 type State = {
   result:Research, steps:Step[], timeout:number, scope?:Scope,
   visited:string[], baselines:Record<string,string>
@@ -66,6 +66,16 @@ function addEvidence(r:Research, kind:SourceKind, excerpts:Excerpt[], gaps:strin
   }
   r.gaps = [...new Set(r.gaps)]
   r.sourceCount = r.sources.length
+}
+
+// A search authorizes a bounded list of candidate pages, never their snippets.
+// Keep the unused URLs in the queued step so resuming does not repeat a search.
+function advancePage(state:State,step:Extract<Step,{kind:'page'}>) {
+  const next=step.alternatives?.shift()
+  if (!next || step.source==='url' || state.result.mode!=='auto') throw invalid()
+  state.visited.push(step.url)
+  state.result.gaps.push(new URL(step.url).hostname+' 的候选页未能读取，已换用其他候选。')
+  step.url=next
 }
 
 const system = [
@@ -196,7 +206,9 @@ export class ResearchQueue {
       throw new AppError(403,'SELECTION_ONLY','指定资料模式只接受选中的文件、正文或网址。')
     if ((urls.length || search) && !allowWeb) throw new AppError(403,'NO_WEB','请先允许访问指定网址或搜索服务。')
     if (model && !shareWithModel) throw new AppError(403,'MODEL_CONSENT_REQUIRED','请先确认允许将问题和证据交给此模型。')
-    if (!search && input.query!==undefined) throw invalid()
+    const {candidateLimit}=input
+    if (!search && (input.query!==undefined || candidateLimit!==undefined)) throw invalid()
+    if (candidateLimit!==undefined && (!Number.isInteger(candidateLimit) || candidateLimit<1 || candidateLimit>5)) throw invalid()
     const query = search ? shortText(input.query,120) : undefined
     const baselines = this.snapshot(libraryId,scope)
     if (input.readingOrder!==undefined && (input.readingOrder!==true || mode!=='selected' || model || search ||
@@ -205,7 +217,7 @@ export class ResearchQueue {
     if (scope) steps.push({kind:'library'})
     for (const url of new Set(urls.map(u=>publicURL(shortText(u,2048)).href)))
       steps.push({kind:'page',url,source:'url'})
-    if (search) steps.push({kind:'search'})
+    if (search) steps.push({kind:'search',candidateLimit})
     if (!steps.length) throw insufficient()
     if (model) steps.push({kind:'generate'})
     const now=Date.now()
@@ -233,10 +245,21 @@ export class ResearchQueue {
     if (prior) return prior
     const state=this.load(id), r=state.result
     if (r.version!==data.version) throw new AppError(409,'STALE','任务进度已变化，请刷新后重试。')
+    const current=state.steps[0]
+    if (data.skipSearch!==undefined && (data.skipSearch!==true || data.action!=='resume' ||
+        r.errorCode!=='SEARCH_UNAVAILABLE' || current?.kind!=='search')) throw invalid()
+    if (data.nextPage!==undefined || data.dnsRetry!==undefined) {
+      if (data.action!=='resume' || r.errorCode!=='PAGE_FAILED' || current?.kind!=='page' ||
+          current.url!==r.failedPage?.url || data.skipFailed) throw invalid()
+      if (data.dnsRetry!==undefined) {
+        if (data.dnsRetry!==true || !r.failedPage.proxyDNS || data.nextPage!==undefined) throw invalid()
+      } else if (data.nextPage!==true || !current.alternatives?.length) throw invalid()
+    }
     if (data.action==='cancel' && ['running','blocked'].includes(r.status)) {
       this.active.get(id)?.abort()
       this.active.delete(id)
       state.steps=[]
+      delete r.failedPage
       r.status='cancelled'
       r.message='已取消。已取得的证据仍可查看。'
       delete r.errorCode
@@ -266,6 +289,9 @@ export class ResearchQueue {
       if (budget(data.maxCalls)<r.maxCalls) throw invalid()
       r.maxCalls=data.maxCalls
     }
+    if (r.usage.calls>=r.maxCalls && (r.errorCode==='PAGE_FAILED' && !data.skipFailed ||
+        r.errorCode==='SEARCH_UNAVAILABLE' && !data.skipSearch))
+      throw new AppError(409,'LIMIT_EXCEEDED','请增加调用上限或跳过失败的来源。')
     if (r.errorCode==='DOC_CHANGED') {
       if (data.acceptChanges!==true || !state.scope) throw changed()
       state.baselines=this.snapshot(r.libraryId,state.scope)
@@ -277,6 +303,11 @@ export class ResearchQueue {
       state.steps.unshift({kind:'library'})
       if (r.model) state.steps.push({kind:'generate'})
     }
+    if (data.skipSearch) {
+      state.steps.shift()
+      r.gaps.push('已按要求跳过暂时不可用的搜索，未用搜索摘要作为依据。')
+    }
+    if (data.nextPage && current.kind==='page') advancePage(state,current)
     if (data.skipFailed===true) {
       if (r.errorCode!=='PAGE_FAILED' || state.steps[0]?.kind!=='page') throw invalid()
       state.visited.push(state.steps[0].url)
@@ -290,9 +321,11 @@ export class ResearchQueue {
       })})
     }
     delete r.errorCode
+    delete r.failedPage
     r.message='从已保存的步骤继续'
     r.status='running'
-    this.launch(state,request)
+    // Do not persist or transfer one-off DNS consent to another URL or a later resume.
+    this.launch(state,request,data.dnsRetry && current.kind==='page' ? current.url : undefined)
     return r
   }
 
@@ -311,15 +344,15 @@ export class ResearchQueue {
     this.active.clear()
   }
 
-  private launch(state:State,request:Request) {
+  private launch(state:State,request:Request,dnsRetryUrl?:string) {
     if (this.active.size>=2) throw new AppError(409,'BUSY','已有两项研究正在运行，请稍后重试。')
     this.persist(state,request)
     const controller=new AbortController()
     this.active.set(state.result.id,controller)
-    queueMicrotask(()=>void this.execute(state,controller))
+    queueMicrotask(()=>void this.execute(state,controller,dnsRetryUrl))
   }
 
-  private async runStep(state:State,step:Step,signal:AbortSignal) {
+  private async runStep(state:State,step:Step,signal:AbortSignal,dnsRetryUrl?:string) {
     const r=state.result
     const progress=(message:string)=>{
       signal.throwIfAborted()
@@ -372,8 +405,17 @@ export class ResearchQueue {
         }
         tokens(result.tokens)
         // A search result is only a lead. Require the underlying page.
-        const next=result.links.map(l=>publicURL(l.url).href).find(url=>!state.visited.includes(url))
-        if (next) state.steps.splice(1,0,{kind:'page',url:next,source:r.search})
+        const urls=new Set<string>()
+        for (const link of result.links) {
+          try {
+            const url=publicURL(link.url).href
+            if (!state.visited.includes(url)) urls.add(url)
+          } catch { continue }
+          // Existing queues were created with permission for a single result.
+          if (urls.size===(step.candidateLimit ?? 1)) break
+        }
+        const [next,...alternatives]=urls
+        if (next) state.steps.splice(1,0,{kind:'page',url:next,source:r.search,alternatives})
         else r.gaps.push('没有找到新的可核实网页。未将搜索摘要计作证据。')
         break
       }
@@ -381,11 +423,15 @@ export class ResearchQueue {
         if (!r.allowWeb || (r.mode==='selected' && step.source!=='url')) throw invalid()
         charge('正在读取公开网页正文')
         try {
-          const excerpt=await this.services.page(step.url,signal)
+          const excerpt=await this.services.page(step.url,signal,step.url===dnsRetryUrl)
+          signal.throwIfAborted()
           addEvidence(r,step.source,[excerpt],[])
           state.visited.push(step.url)
+          if (excerpt.url && excerpt.url!==step.url) state.visited.push(excerpt.url)
         } catch (err) {
-          const message=err instanceof AppError ? err.message : '网页暂时不可用。'
+          const proxyDNS=err instanceof AppError && ['PROXY_DNS','DNS_FAILED'].includes(err.code)
+          const message=signal.aborted ? '网页读取超时。' : err instanceof AppError ? err.message : '网页暂时不可用。'
+          r.failedPage={url:step.url,next:step.alternatives?.[0],proxyDNS}
           throw new AppError(502,'PAGE_FAILED',new URL(step.url).hostname+' · '+message)
         }
         break
@@ -418,7 +464,7 @@ export class ResearchQueue {
     this.persist(state,request)
   }
 
-  private async execute(state:State,controller:AbortController) {
+  private async execute(state:State,controller:AbortController,dnsRetryUrl?:string) {
     const r=state.result
     let signal=controller.signal
     try {
@@ -426,8 +472,21 @@ export class ResearchQueue {
         controller.signal.throwIfAborted()
         this.checkVersions(state)
         signal=AbortSignal.any([controller.signal,AbortSignal.timeout(state.timeout)])
-        await this.runStep(state,state.steps[0],signal)
-        signal.throwIfAborted()
+        const step=state.steps[0]
+        try {
+          await this.runStep(state,step,signal,dnsRetryUrl)
+          signal.throwIfAborted()
+        } catch (err) {
+          // Give users a choice on synthetic DNS. Other failed search hits
+          // may fall through, reserving a call for the requested model.
+          if (controller.signal.aborted || step.kind!=='page' || !step.alternatives?.length ||
+              !(err instanceof AppError && err.code==='PAGE_FAILED') || r.failedPage?.proxyDNS ||
+              r.usage.calls+Number(!!r.model)>=r.maxCalls) throw err
+          advancePage(state,step)
+          delete r.failedPage
+          this.persist(state)
+          continue
+        }
         state.steps.shift()
         this.persist(state)
       }

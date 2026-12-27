@@ -256,6 +256,7 @@ test('a missing source is retained for manual correction, and reaching a budget 
   const blocked=await wait(await act(w,{...await connect(),maxCalls:1}))
   assert.equal(blocked.status,'blocked')
   assert.equal(blocked.errorCode,'INVALID_DRAFT')
+  assert.match(blocked.message,/建议补充/)
   assert.ok(blocked.rejected?.includes('没有引用'))
   assert.doesNotMatch(blocked.markdown,/没有引用/)
   const corrected={titles,sample:'逐句核对原文。'.repeat(48)+'[S1]'}
@@ -457,4 +458,34 @@ test('the example library stays separate from a personal library with the exampl
   const items=await next.request<Library[]>('/libraries')
   assert.equal(items.find(l=>l.id===personal)?.sample,undefined)
   assert.equal(items.find(l=>l.id===example.id)?.sample,true)
+})
+
+test('auto writing pauses on a copied sample with its budget intact and permits explicit correction',async t=>{
+  const {open,services,prompts}=fixture(t)
+  const {act,wait,library,draft,connect}=await open()
+  const w=await draft(await library())
+  const original=services.generate
+  let sample=''
+  services.generate=async(...args)=>{
+    const reply=await original(...args)
+    const value=JSON.parse(reply.text)
+    if (value.sample) sample=value.sample
+    else if(value.title===titles[0]) reply.text=JSON.stringify({...value,text:sample})
+    return reply
+  }
+  const blocked=await wait(await act(w,{...await connect(),maxCalls:4}))
+  assert.equal(blocked.status,'blocked')
+  assert.equal(blocked.errorCode,'INVALID_DRAFT')
+  assert.match(blocked.message,/样稿/)
+  assert.equal(blocked.calls,2)
+  assert.equal(blocked.tokens,16)
+  assert.equal(blocked.outline?.sample,sample)
+  assert.equal(blocked.chapters.length,0)
+  assert.equal(JSON.parse(blocked.rejected!).text,sample)
+  const corrected=await act(blocked,{action:'correct',chapter:{title:titles[0],text:'先固定，再比较照片里的静物轮廓。[S1]'}})
+  assert.equal(corrected.calls,2)
+  const ready=await wait(await act(corrected,{action:'approve',confirm:true}))
+  assert.equal(ready.status,'ready')
+  assert.deepEqual(prompts.map(item=>item.step),['outline','chapter','chapter','review'])
+  assert.equal(ready.calls,4)
 })

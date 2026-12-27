@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
 import { startApp } from '../server/app.ts'
+import { services } from '../server/providers.ts'
+import { AppError } from '../../packages/contracts/index.ts'
 
 const root = mkdtempSync(join(tmpdir(),'Study 资料研究-'))
 const inbound = [], blocked = [], failures = []
@@ -25,7 +27,17 @@ let browser, service
 try {
   model.listen(0,'127.0.0.1')
   await once(model,'listening')
-  service = await startApp({dataDir:join(root,'data'),port:0})
+  const reads=[]
+  const publicPage='https://docs.example.org/reference'
+  service = await startApp({dataDir:join(root,'data'),port:0,services:{
+    ...services,
+    async page(url,_signal,retry) {
+      assert.equal(url,publicPage)
+      reads.push(!!retry)
+      if (!retry) throw new AppError(403,'PROXY_DNS','代理返回保留地址。')
+      return {text:passage,title:'潮位记录',url,location:'正文',version:'a'.repeat(64)}
+    }
+  }})
   browser = await chromium.launch({channel:existsSync(chromium.executablePath())?'chromium':'chrome'})
   const page = await browser.newPage({viewport:{width:1360,height:900},locale:'zh-CN',serviceWorkers:'block'})
   page.setDefaultTimeout(9000)
@@ -112,9 +124,34 @@ try {
   await report.getByText('人工核对的回答',{exact:true}).waitFor()
   await report.getByText('这次记录的时间差为 12 小时 25 分钟。[S1]',{exact:true}).waitFor()
   assert.equal(inbound.length,3)
+  await button('新建研究').click()
+  await field('研究问题').fill(question)
+  await field('指定网址').fill(publicPage)
+  await field('允许联网').check()
+  await button('开始研究').click()
+  await report.locator('.rs-state.blocked').waitFor()
+  assert.deepEqual(reads,[false])
+  const recovery=field('网页读取失败后')
+  assert.equal(await recovery.inputValue(),'retry')
+  await recovery.selectOption('dns')
+  await report.getByText(/仅将此网页域名发给 Cloudflare/).waitFor()
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  await button('继续研究').click()
+  await report.locator('.rs-state.completed').waitFor()
+  await report.locator('details.rs-evidence summary').click()
+  assert.equal(await report.locator('.rs-quote').textContent(),passage)
+  assert.deepEqual(reads,[false,true])
+  await button('连接设置').click()
+  await button('网页抓取').click()
+  await field('测试网址').fill(publicPage)
+  await button('测试抓取').click()
+  await button('仅此页使用加密 DNS 重试').click()
+  await page.getByText('已读取公开网页正文',{exact:true}).waitFor()
+  assert.deepEqual(reads,[false,true,false,true])
+  assert.equal(inbound.length,3)
   assert.deepEqual(blocked,[])
   assert.deepEqual(failures,[])
-  console.log('Research UI OK: local evidence, loopback model, consent, citations, history and deletion')
+  console.log('Research UI OK: local evidence, loopback model, consent, citations, history, deletion and one-page DNS retry')
 } catch (error) {
   if (!service) throw error
   throw Error(String(error.stack ?? error).replaceAll(service.launch,'[redacted]'))

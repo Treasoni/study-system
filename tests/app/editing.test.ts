@@ -6,6 +6,9 @@ import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { startApp } from '../../apps/server/app.ts'
+import { editPrompt, parseAdvice } from '../../apps/server/edit-advice.ts'
+import { analyze, applyPlan } from '../../apps/server/edit-engine.ts'
+import { defaults } from '../../packages/contracts/preferences.ts'
 import type { Services } from '../../apps/server/providers.ts'
 import { api, type Capabilities, type Library, type Note, type Revision } from '../../packages/contracts/index.ts'
 import type { EditTask, EditAction, EditMode } from '../../packages/contracts/editing.ts'
@@ -23,6 +26,51 @@ const from=original.indexOf(old)
 const part={from,to:from+order.length}
 const full={from:0,to:original.length}
 const material='版本 2.1 的说明记录了 demo setup 命令。'
+
+function updateTask(source:string) {
+  const original='实验温室每隔三十分钟记录一次湿度。'
+  const range={from:0,to:original.length}
+  return {mode:'update',original,range,instruction:'依据 S3 核实间隔，版本号写 2.1。',
+    ...analyze(original,range,'update'),preferences:{values:defaults},
+    sources:[{id:'S3',text:source,title:'不发送的私有标题',version:'不发送的文件哈希',kind:'material'}]} as EditTask
+}
+
+test('model updates use the selected evidence and retain version spelling even in numeric JSON',()=>{
+  const task=updateTask('观测规范 2.10 版规定：实验温室每隔十五分钟记录一次湿度。')
+  const {system,prompt}=editPrompt(task)
+  assert.doesNotMatch(system+prompt,/不发送的/)
+  const raw='{"updates":[{"id":"1","status":"change","reason":"规范调整间隔","after":"实验温室每隔十五分钟记录一次湿度。","sourceIds":["[S3]"],"version":2.10}]}'
+  const {plan}=parseAdvice(task,raw)
+  const [update]=plan.updates!
+  assert.equal(update.version,'2.10')
+  assert.deepEqual(update.sourceIds,['S3'])
+  assert.equal(update.before,task.original)
+  assert.equal(applyPlan(task.original,task.range,'update',plan,task.sources),'实验温室每隔十五分钟记录一次湿度。')
+})
+
+test('only cited evidence can support model version claims and no model reply can authorize a write',()=>{
+  const task=updateTask('使用规范 2.10 版。')
+  task.sources.push({...task.sources[0],id:'S4',text:'修订说明 2.1 版。'})
+  const row={id:1,status:'keep',reason:'已对照规范',sourceIds:['S3'],version:'2.10'}
+  const parse=(patch:object)=>parseAdvice(task,JSON.stringify({updates:[{...row,...patch}]}))
+  assert.equal(parse({}).plan.updates![0].status,'keep')
+  for (const patch of [{version:'2.1'},{version:'2'},{version:'不发送的文件哈希'},{version:''},{version:'。'},{confirm:true},
+    {sourceIds:['S9']},{sourceIds:['[S3]','S3']},{id:'01'},{enabled:true},{after:'改写原稿'}]) {
+    assert.throws(()=>parse(patch),{code:'INVALID_ADVICE'})
+  }
+  task.sources[0].publishedAt='2026-05-03'
+  assert.equal(parse({version:'2026-05-03'}).plan.updates![0].version,'2026-05-03')
+  task.sources[0].text='使用 v2.10。'
+  assert.equal(parse({}).plan.updates![0].version,'2.10')
+  task.sources[0].text='使用规范第 2 版，每隔 15 分钟记录一次湿度。'
+  assert.equal(parse({version:'2'}).plan.updates![0].version,'2')
+  for (const version of ['15','湿度','使用规范']) assert.throws(()=>parse({version}),{code:'INVALID_ADVICE'})
+  const noVersion=updateTask('实验温室每隔十五分钟记录一次湿度。')
+  assert.doesNotMatch(editPrompt(noVersion).system,/"version":/)
+  assert.throws(()=>parseAdvice(noVersion,JSON.stringify({updates:[{...row,version:'2.1'}]})),{code:'INVALID_ADVICE'})
+  const result=parseAdvice(noVersion,'{"updates":[{"id":1,"status":"uncertain","reason":"材料未标明适用日期。"}]}')
+  assert.equal(applyPlan(noVersion.original,noVersion.range,'update',result.plan,noVersion.sources),noVersion.original)
+})
 
 function fixture(t:TestContext,writable=true) {
   const temp=mkdtempDisposableSync(join(tmpdir(),'study-edit-'))
@@ -183,6 +231,38 @@ test('bad model input cannot alter a prior plan or authorize its own write',asyn
   const fail=await f.wait(await f.act(w,input))
   assert.equal(fail.errorCode,'INVALID_ADVICE')
   assert.equal(fail.draft,w.draft)
+  assert.equal(read(),original)
+  assert.deepEqual(await f.history(),[])
+})
+
+test('a failed model update preserves the prior preview and needs fresh consent to retry',async t=>{
+  const {open,read,services,prompts}=fixture(t)
+  const f=await open()
+  const {configId}=await f.request<Provider>('/providers',{kind:'local',endpoint:'http://127.0.0.1:11434/v1/chat/completions',model:'sample'})
+  const task=await f.act(await f.create('update',part),await f.research())
+  const input={action:'generate',model:'local',modelConfigId:configId,expectedPreferences:task.preferences.values,shareWithModel:true} as const
+  const prior=await f.wait(await f.act(task,input))
+  assert.equal(prior.draft,original.replace(old,latest))
+  services.generate=async(_c,_k,_s,prompt,_signal,_limit,purpose)=>{
+    prompts.push(prompt)
+    assert.equal(purpose,'editing')
+    return {text:JSON.stringify({updates:[
+      {id:1,status:'change',reason:'改动',after:latest,sourceIds:['S1'],version:'9.9'},
+      {id:2,status:'uncertain',reason:'无依据'}
+    ]}),tokens:42}
+  }
+  const key=randomUUID()
+  const failed=await f.wait(await f.act(prior,input,200,key))
+  assert.equal(failed.status,'blocked')
+  assert.equal(failed.errorCode,'INVALID_ADVICE')
+  assert.match(failed.message,/版本或日期/)
+  assert.deepEqual(failed.plan,prior.plan)
+  assert.equal(failed.draft,prior.draft)
+  assert.equal(failed.tokens,65)
+  assert.equal(failed.calls,2)
+  assert.deepEqual(await f.act(prior,input,200,key),failed)
+  await f.act(failed,{...input,shareWithModel:false},403)
+  assert.equal(prompts.length,2)
   assert.equal(read(),original)
   assert.deepEqual(await f.history(),[])
 })

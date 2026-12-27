@@ -35,10 +35,11 @@ export function registerResearch(app:FastifyInstance, db:DatabaseSync, libraries
     return profiles.save(input as ProviderInput)
   })
   app.post(api+'/providers/test',async(req):Promise<CheckResult>=>{
-    const {kind,url,query,configId}=body(req,['kind'],['url','query','configId'])
+    const {kind,url,query,configId,dnsRetry}=body(req,['kind'],['url','query','configId','dnsRetry'])
+    if (dnsRetry!==undefined && (kind!=='page' || dnsRetry!==true)) throw invalid()
     const signal=AbortSignal.any([shutdown.signal,AbortSignal.timeout(30000)])
     if (kind==='page') {
-      const page=await tools.page(publicURL(shortText(url,2048)).href,signal)
+      const page=await tools.page(publicURL(shortText(url,2048)).href,signal,dnsRetry===true)
       return {message:'已读取公开网页正文',preview:page.title+' · '+page.location+'\n'+page.text.slice(0,240)}
     }
     const type=field(kind)
@@ -56,14 +57,14 @@ export function registerResearch(app:FastifyInstance, db:DatabaseSync, libraries
 
   app.post(api+'/research',{bodyLimit:14*1024*1024},(req,res)=>{
     const input=body(req,['libraryId','goal','mode','maxCalls','timeoutMs','allowWeb','shareWithModel'],
-      ['scope','model','readingOrder','materials','urls','search','query','searchConfigId','modelConfigId'])
+      ['scope','model','readingOrder','materials','urls','search','candidateLimit','query','searchConfigId','modelConfigId'])
     const result=tasks.create(input as ResearchInput,key(req))
     return res.code(202).send(result)
   })
   app.get<{Querystring:{libraryId:string}}>(api+'/research',req=>tasks.list(field(req.query.libraryId)))
   app.get<Item>(api+'/research/:id',req=>tasks.get(req.params.id))
   app.post<Item>(api+'/research/:id/actions',req=>{
-    const action=body(req,['action','version'],['maxCalls','acceptChanges','skipFailed','supplement','reviewedAnswer'])
+    const action=body(req,['action','version'],['maxCalls','acceptChanges','skipFailed','skipSearch','nextPage','dnsRetry','supplement','reviewedAnswer'])
     return tasks.action(req.params.id,action as ResearchAction,key(req))
   })
   app.post<Item>(api+'/research/:id/delete',req=>{

@@ -13,6 +13,7 @@ export type ResearchInput = {
   mode:'selected'|'auto'
   model?:ModelKind
   search?:SearchKind
+  candidateLimit?:number
   modelConfigId?:string
   searchConfigId?:string
   query?:string
@@ -64,6 +65,7 @@ export type Research = ResearchSummary & {
   sources:Source[]
   gaps:string[]
   errorCode?:string
+  failedPage?:{url:string, next?:string, proxyDNS:boolean}
   unverifiedDraft?:string
   reviewedAt?:number
   answer?:string
@@ -74,6 +76,9 @@ export type ResearchAction = {
   maxCalls?:number
   acceptChanges?:boolean
   skipFailed?:boolean
+  skipSearch?:true
+  nextPage?:true
+  dnsRetry?:true
   supplement?:string
   reviewedAnswer?:string
 }

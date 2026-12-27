@@ -176,6 +176,7 @@ export function ModelSetup({item,lib,busy,act,providers,settings,changed,error,b
         <div className="wr-break"/>
         <p>本次发送学习目标、我的理解、补充要求、写法选项和勾选的 {sources.length} 个片段（{chars.toLocaleString()} 字）。后续步骤还会使用大纲、样稿和章节。</p>
         <p className="wr-hint">不会额外搜索或发送本库查重结果。</p>
+        {chars<300 && <p className="wr-hint">所选原文较短。样稿需要 300 至 500 字，建议补充有出处的例子或规则。只需简短答案时可以用「资料研究」。</p>}
         {over && <p role="alert">选段合计超过 16,000 字，请返回摘录减少片段。</p>}
         <Evidence item={item}/>
         <Gaps item={item}/>

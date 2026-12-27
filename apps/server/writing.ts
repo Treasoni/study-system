@@ -86,8 +86,8 @@ function checkDuplicates(w:Writing,libraries:Libraries) {
   w.duplicates=hits.sort((a,b)=>b.rank-a.rank).slice(0,10).map(h=>h.path)
 }
 
-function assignOutput(w:Writing,text:string) {
-  const value=parseOutput(w,text)
+function assignOutput(w:Writing,text:string,kind:'model'|'manual') {
+  const value=parseOutput(w,text,kind)
   // Commit the replacement only after validation. Timeouts, pauses and invalid
   // model replies must leave the original Markdown and self-test intact.
   if (w.rewriting==='ready') {
@@ -249,16 +249,19 @@ export function registerWriting(app:FastifyInstance, db:DatabaseSync, libraries:
         w.message=w.step==='outline'?'正在起草大纲和样稿':w.step==='review'?'正在复核章节并准备自测':'正在写第 '+(w.approved+1)+' 章'
         persist(w)
         const signal=AbortSignal.any([c.signal,AbortSignal.timeout(90000)])
-        const response=await tools.generate(config,token,system,prompt,signal,4096)
+        const response=await tools.generate(config,token,system,prompt,signal,4096,'writing')
         if (c.signal.aborted) return
         signal.throwIfAborted()
         if (response.tokens!==null) w.tokens=(w.tokens ?? 0)+response.tokens
         profiles.confirmed(w.model!,w.modelConfigId)
         checkSources(w,libraries)
         w.preferences=prefs.recheck(w.libraryId,w.preferences)
-        try {assignOutput(w,response.text)}
+        try {assignOutput(w,response.text,'model')}
         catch (e) {
           w.rejected=response.text.slice(0,50000)
+          if (e instanceof AppError && e.code==='INVALID_DRAFT' && w.step==='outline' &&
+              w.sources.filter(s=>w.selected.includes(s.id)).reduce((n,s)=>n+s.text.trim().length,0)<300)
+            throw new AppError(422,e.code,e.message+'所选原文较短，建议补充有出处的例子或规则后重新起草，也可以手动修改。')
           throw e
         }
         if (w.reviewMode==='auto') {
@@ -443,7 +446,7 @@ export function registerWriting(app:FastifyInstance, db:DatabaseSync, libraries:
         if (action==='correct') {
           const output=w.step==='outline'?d.outline:w.step==='chapter'?d.chapter:d.evaluation
           if (!output) throw invalid()
-          assignOutput(w,JSON.stringify(output))
+          assignOutput(w,JSON.stringify(output),'manual')
         } else w.status='running'
         break
       }

@@ -35,11 +35,15 @@ function Resume({item,act,settings}:{item:RecordData,act:Act,settings:(kind:Prov
   const [maxCalls,setMaxCalls] = useState(item.maxCalls)
   const [supplement,setSupplement] = useState('')
   const [accept,setAccept] = useState(false)
-  const [skip,setSkip] = useState(false)
+  const [pageAction,setPageAction] = useState('retry')
+  const [skipSearch,setSkipSearch] = useState(false)
   const changed = item.errorCode==='DOC_CHANGED'
-  const budget = item.errorCode==='LIMIT_EXCEEDED'
-  const needMore = budget && maxCalls<=item.maxCalls
   const page = item.errorCode==='PAGE_FAILED'
+  const failure = page ? item.failedPage : undefined
+  const searchUnavailable = item.errorCode==='SEARCH_UNAVAILABLE'
+  const retrying = page && pageAction!=='skip' || searchUnavailable && !skipSearch
+  const budget = item.errorCode==='LIMIT_EXCEEDED' || (retrying && item.usage.calls>=item.maxCalls)
+  const needMore = budget && maxCalls<=item.maxCalls
   const provider = item.search==='builtin'?'openai':item.search
   return <section className="rs-blocked">
     <h4>处理后继续</h4>
@@ -49,7 +53,23 @@ function Resume({item,act,settings}:{item:RecordData,act:Act,settings:(kind:Prov
       {item.model && <button className="rs-link" onClick={()=>settings(item.model!)}><Settings2/>检查模型连接</button>}
     </div>}
     {changed && <label className="check"><input type="checkbox" checked={accept} onChange={e=>setAccept(e.target.checked)}/>重新读取当前版本</label>}
-    {page && <label className="check"><input type="checkbox" checked={skip} onChange={e=>setSkip(e.target.checked)}/>跳过失败的网页，保留证据缺口</label>}
+    {searchUnavailable && <label className="check">
+      <input type="checkbox" checked={skipSearch} onChange={e=>setSkipSearch(e.target.checked)}/>
+      跳过此次搜索，使用已有证据或补充资料
+    </label>}
+    {page && <>
+      {failure && <p className="rs-url" dir="ltr">{failure.url}</p>}
+      <label>网页读取失败后
+        <select aria-label="网页读取失败后" value={pageAction} onChange={e=>setPageAction(e.target.value)}>
+          <option value="retry">重试当前网页</option>
+          {failure?.proxyDNS && <option value="dns">仅此页使用 Cloudflare 加密 DNS 重试</option>}
+          {failure?.next && <option value="next">换下一个候选网页（{new URL(failure.next).hostname}）</option>}
+          <option value="skip">跳过失败的网页，保留证据缺口</option>
+        </select>
+      </label>
+      {pageAction==='dns' && <p className="rs-help">若代理仍返回保留地址，仅将此网页域名发给 Cloudflare。不会发送网址路径、检索词或笔记。重试计一次网页读取。</p>}
+      {pageAction==='skip' && <p className="rs-help">将跳过本页和这组剩余候选。可以在下方粘贴正文，作为你补充的材料。</p>}
+    </>}
     {budget && (item.maxCalls<10 ? <label>增加调用上限
       <select value={maxCalls} onChange={e=>setMaxCalls(Number(e.target.value))}>
         <option value={item.maxCalls}>请选择新上限</option>
@@ -64,7 +84,9 @@ function Resume({item,act,settings}:{item:RecordData,act:Act,settings:(kind:Prov
       {item.modelConfig && item.shareWithModel && '新读取和补充的证据也会发给 '+item.modelConfig.model+'（'+item.modelConfig.endpoint+'）。'}</p>
     <div className="rs-inline">
       <button className="primary" disabled={changed && !accept || needMore} onClick={()=>act({
-        action:'resume',version:item.version, acceptChanges:accept||undefined, skipFailed:skip||undefined,
+        action:'resume',version:item.version, acceptChanges:accept||undefined, skipFailed:pageAction==='skip'||undefined,
+        nextPage:pageAction==='next'||undefined, dnsRetry:pageAction==='dns'||undefined,
+        skipSearch:skipSearch||undefined,
         maxCalls:maxCalls!==item.maxCalls?maxCalls:undefined, supplement:supplement.trim()?supplement:undefined
       })}><RefreshCw/>继续研究</button>
       <button onClick={()=>act({action:'cancel',version:item.version})}>取消研究</button>

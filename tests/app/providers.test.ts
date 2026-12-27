@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { createServices, normalizeConnection, services } from '../../apps/server/providers.ts'
 import { DatabaseSync } from 'node:sqlite'
 import { connectionSchema, Connections } from '../../apps/server/connections.ts'
-import { publicURL, searchEndpoint, transport, type NetworkRequest } from '../../apps/server/transport.ts'
+import { dnsAddresses, pageAddress, publicURL, searchEndpoint, transport, type NetworkRequest } from '../../apps/server/transport.ts'
 import { AppError } from '../../packages/contracts/index.ts'
 
 const openai = normalizeConnection({kind:'openai', model:'test-model'})
@@ -100,6 +100,9 @@ test('Brave and SearXNG send only the chosen query and use distinct authenticati
     assert.deepEqual(result,{links:[link],tokens:null})
   }
   await assert.rejects(createServices(async()=>json({results:[]})).search(searxng,'','词',signal), {code:'NO_RESULTS'})
+  const upstream = (results:unknown[])=>createServices(async()=>json({results,unresponsive_engines:[['upstream','suspended']] }))
+  await assert.rejects(upstream([]).search(searxng,'','词',signal),{code:'SEARCH_UNAVAILABLE'})
+  assert.deepEqual((await upstream([link]).search(searxng,'','词',signal)).links,[link])
 })
 
 test('web reading extracts static evidence, follows only same-host redirects and excludes unrelated text', async () => {
@@ -224,4 +227,61 @@ test('server search preset stays isolated from saved settings and public page fe
     await assert.rejects(transport({url:new URL(searchEndpoint),signal,purpose:'configured'}),{code:'URL_DENIED'})
     await assert.rejects(createServices(async()=>json({},302),true).search(config,'','光圈',signal),{code:'PROVIDER_INVALID'})
   } finally {db.close()}
+})
+
+test('only local writing and editing use deterministic sampling without changing the provider contract',async()=>{
+  const requests:Record<string,unknown>[]=[]
+  const mock=createServices(async req=>{requests.push(JSON.parse(req.body!));return json(answer)})
+  for (const kind of [local,custom,deepseek,openai]) {
+    for (const task of [undefined,'writing','editing'] as const) {
+      await mock.generate(kind,key,'规则','内容',signal,4096,task)
+      const body=requests.at(-1)!
+      assert.equal(body.temperature,kind===local && task ? 0 : undefined)
+      assert.equal(body.response_format,undefined)
+      assert.equal(body.task,undefined)
+    }
+  }
+  assert.equal(requests.length,12)
+})
+
+test('page DNS retry is opt-in, limited to synthetic HTTPS answers and revalidates the entire answer set',async()=>{
+  const host=new URL('https://docs.example.org/manual?chapter=1')
+  const queries:string[]=[]
+  const resolve=async (name:string)=>{queries.push(name);return ['93.184.216.34']}
+  const proxy=['198.18.0.8','198.19.255.254']
+  await assert.rejects(pageAddress(host,proxy,signal,false,resolve),{code:'PROXY_DNS'})
+  for (const ips of [[],['127.0.0.1'],['10.1.2.3'],['::1'],['169.254.169.254'],['192.0.2.3'],
+    ['198.18.1.2','172.16.0.1'],['93.184.216.34','198.19.1.1'],['198.18.1.1','fc00::1']])
+    await assert.rejects(pageAddress(host,ips,signal,true,resolve),{code:'URL_DENIED'})
+  await assert.rejects(pageAddress(new URL('http://docs.example.org/'),proxy,signal,true,resolve),{code:'URL_DENIED'})
+  await assert.rejects(pageAddress(new URL('https://198.18.0.2/'),proxy,signal,true,resolve),{code:'URL_DENIED'})
+  assert.equal(await pageAddress(host,['93.184.216.34'],signal,true,resolve),'93.184.216.34')
+  assert.deepEqual(queries,[])
+  assert.equal(await pageAddress(host,proxy,signal,true,resolve),'93.184.216.34')
+  assert.deepEqual(queries,['docs.example.org'])
+  for(const ips of [[],['198.18.1.1'],['93.184.216.34','::ffff:127.0.0.1'],['10.1.1.1'],['invalid']])
+    await assert.rejects(pageAddress(host,proxy,signal,true,async()=>ips),{code:'URL_DENIED'})
+  const stop=new AbortController()
+  await assert.rejects(pageAddress(host,proxy,stop.signal,true,async()=>{
+    stop.abort()
+    return ['93.184.216.34']
+  }),{name:'AbortError'})
+})
+
+
+test('encrypted DNS accepts only A records for the exact question or its complete CNAME chain',()=>{
+  const host='docs.example.org', alias='edge.example.org'
+  const a={name:host,type:1,data:'93.184.216.34'}
+  const edge={...a,name:alias}
+  const cname={name:host,type:5,data:alias+'.'}
+  const read=(Answer:object[],patch:object={})=>dnsAddresses(host,JSON.stringify({
+    Status:0,TC:false,Question:[{name:host.toUpperCase()+'.',type:1}],Answer,...patch
+  }))
+  assert.deepEqual(read([a]),[a.data])
+  assert.deepEqual(read([edge,cname,{...edge,data:'1.1.1.1'}]),[a.data,'1.1.1.1'])
+  for (const bad of [[],[edge],[edge,a],[cname,a],[cname,cname,edge],[a,{...cname,name:alias,data:host}],
+     [edge,cname,{...cname,name:alias,data:host}],[a,{...a,data:'invalid'}],[{...a,type:28}],[{}]])
+    assert.throws(()=>read(bad),{code:'URL_DENIED'})
+  for(const patch of [{TC:true},{Status:undefined},{Status:2},{Question:[]},{Question:[{name:alias,type:1}]}])
+    assert.throws(()=>read([a],patch),{code:'URL_DENIED'})
 })

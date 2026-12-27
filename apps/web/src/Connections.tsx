@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { AppError } from '../../../packages/contracts/index.ts'
 import { Check, CircleCheck, Globe, KeyRound, LoaderCircle, Plug, ScanText } from 'lucide-react'
 import type { CheckResult, Provider, ProviderInput, ProviderKind, SearchKind } from '../../../packages/contracts/research.ts'
 import { onServer, problem, request } from './client.ts'
@@ -42,6 +43,7 @@ function SettingsForm({kind,provider,onSaved}:{
   const [result,setResult] = useState<CheckResult>()
   const [error,setError] = useState('')
   const [busy,setBusy] = useState(false)
+  const [canRetryDNS,setCanRetryDNS] = useState(false)
   const page = kind==='page'
   const modelService = kind!=='brave' && kind!=='searxng' && !page
   const ownEndpoint = kind==='local' || kind==='custom' || kind==='searxng'
@@ -56,6 +58,7 @@ function SettingsForm({kind,provider,onSaved}:{
   const canTest = !busy && (page || (!changed && providerReady(provider)))
 
   function reset() {
+    setCanRetryDNS(false)
     setError('')
     setResult(undefined)
   }
@@ -78,17 +81,19 @@ function SettingsForm({kind,provider,onSaved}:{
     } catch(e) {setError(problem(e))}
     finally { setKey('');setBusy(false) }
   }
-  async function test(search=false) {
+  async function test(search=false,dnsRetry=false) {
     if (!canTest) return
     reset()
     setBusy(true)
     try {
-      const data = page ? {kind,url:query.trim()} : {
+      const data = page ? {kind,url:query.trim(),dnsRetry:dnsRetry||undefined} : {
         kind:search && kind==='openai'?'builtin':kind,configId:provider?.configId,query:search?query.trim():undefined
       }
       setResult(await request<CheckResult>('/providers/test',data))
-    } catch(e) {setError(problem(e))}
-    finally {setBusy(false)}
+    } catch(e) {
+      setCanRetryDNS(page && e instanceof AppError && ['PROXY_DNS','DNS_FAILED'].includes(e.code))
+      setError(problem(e))
+    } finally {setBusy(false)}
   }
 
   return <section className="rs-connection-form">
@@ -134,6 +139,10 @@ function SettingsForm({kind,provider,onSaved}:{
     </fieldset>
     {busy && <p role="status" className="rs-help"><LoaderCircle className="rs-spin"/>正在请求服务…</p>}
     {error && <p role="alert">{error}</p>}
+    {canRetryDNS && <div>
+      <p className="rs-help">若代理仍返回保留地址，可仅将此网页域名发给 Cloudflare 解析。不会发送路径或笔记。</p>
+      <button className="outline" type="button" disabled={busy} onClick={()=>test(true,true)}>仅此页使用加密 DNS 重试</button>
+    </div>}
     {result && <div role="status" className="rs-response">
       <b><CircleCheck/>{result.message}</b>
       {result.preview && <p>{result.preview}</p>}

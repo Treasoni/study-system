@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import { tmpdir } from 'node:os'
+import { DatabaseSync } from 'node:sqlite'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -82,7 +83,7 @@ function fixture(t:TestContext) {
     async function close() { await server.close(); servers.delete(server) }
     return {request,provider,managed,create,get,wait,action,close}
   }
-  return {start,mount,services,searches,pages,prompts}
+  return {start,mount,services,searches,pages,prompts,database:join(base,'数据库','app.sqlite')}
 }
 
 test('selected lecture remains local, blocks unapproved tools and replays only identical requests',async t=>{
@@ -371,4 +372,137 @@ test('manual citation review requires evidence, rejects changed notes and never 
   assert.equal(conflict.errorCode,'DOC_CHANGED')
   assert.equal(conflict.answer,undefined)
   assert.equal(calls,2)
+})
+
+test('search skips unsafe, duplicate and unreadable hits, stops at the first body and never sends snippets',async t=>{
+  const {start,services,pages,prompts}=fixture(t)
+  const {provider,managed,create,wait}=await start()
+  await provider({kind:'brave',key:randomUUID()})
+  await provider({kind:'local',endpoint:'http://localhost:11434/v1/chat/completions',model:'example'})
+  const page=services.page
+  services.search=async()=>({links:['http://127.0.0.1/',reference,reference+'#second',source,source+'/more']
+    .map(url=>({url,title:'搜索摘要不得用作正文'})),tokens:null})
+  services.page=async(url,signal)=>{
+    if(url===reference){ pages.push(url);throw new AppError(502,'FETCH_FAILED','不可读') }
+    return page(url,signal)
+  }
+  const r=await wait(await create(await managed(),{mode:'auto',allowWeb:true,search:'brave',query,
+    candidateLimit:5,maxCalls:4,model:'local',shareWithModel:true}))
+  assert.equal(r.status,'completed')
+  assert.deepEqual(pages,[reference,source])
+  assert.deepEqual(r.sources.map(s=>s.url),[source])
+  assert.ok(r.gaps.some(g=>g.includes('候选页未能读取')))
+  assert.equal(r.failedPage,undefined)
+  assert.equal(r.usage.calls,4)
+  assert.equal(r.usage.fetches,2)
+  assert.equal(r.usage.searches,1)
+  assert.doesNotMatch(prompts[0].prompt,/搜索摘要/)
+})
+
+test('candidate switching survives restart and explicitly increased budget without a second search',async t=>{
+  const {start,services,pages,searches}=fixture(t)
+  const first=await start()
+  await first.provider({kind:'brave',key:randomUUID()})
+  const search=services.search, page=services.page
+  services.search=async(...args)=>{const s=await search(...args);s.links.push({url:source,title:'第二项'});return s}
+  services.page=async(url,signal)=>{
+    if(url===reference){pages.push(url);throw Error('不可读取')}
+    return page(url,signal)
+  }
+  const blocked=await first.wait(await first.create(await first.managed(),{
+    mode:'auto',allowWeb:true,search:'brave',query,candidateLimit:5,maxCalls:2}))
+  assert.equal(blocked.errorCode,'PAGE_FAILED')
+  assert.equal(blocked.failedPage?.next,source)
+  assert.equal(blocked.usage.calls,2)
+  await first.action(blocked,{action:'resume',dnsRetry:true},422)
+  await first.action(blocked,{action:'resume',nextPage:true},409)
+  await first.close()
+  const second=await start()
+  const saved=await second.get(blocked.id)
+  assert.deepEqual(saved,blocked)
+  const done=await second.wait(await second.action(saved,{action:'resume',maxCalls:3,nextPage:true}))
+  assert.equal(done.status,'completed')
+  assert.equal(searches.length,1)
+  assert.deepEqual(pages,[reference,source])
+  assert.equal(done.sources[0].url,source)
+  assert.equal(done.usage.calls,3)
+})
+
+test('encrypted DNS consent is bound to the blocked page and cannot reach the next page',async t=>{
+  const {start,services,pages}=fixture(t)
+  const {managed,create,action,wait}=await start()
+  const page=services.page, dns:boolean[]=[]
+  services.page=async(url,signal,retry)=>{
+    dns.push(!!retry)
+    if(url===reference && !retry) throw new AppError(403,'PROXY_DNS','代理返回保留地址。')
+    return page(url,signal)
+  }
+  const input={allowWeb:true,urls:[reference,source]}
+  const id=await managed()
+  await create(id,{...input,dnsRetry:true} as Partial<ResearchInput>,422)
+  const blocked=await wait(await create(id,input))
+  assert.deepEqual(blocked.failedPage,{url:reference,proxyDNS:true})
+  assert.equal(blocked.sources.length,0)
+  await action(blocked,{action:'resume',nextPage:true},422)
+  await action(blocked,{action:'resume',dnsRetry:true,skipFailed:true},422)
+  const done=await wait(await action(blocked,{action:'resume',dnsRetry:true}))
+  assert.equal(done.status,'completed')
+  assert.deepEqual(dns,[false,true,false])
+  assert.deepEqual(pages,[reference,source])
+  assert.equal(done.usage.fetches,3)
+  assert.equal(done.failedPage,undefined)
+})
+
+test('all failed search pages retain a gap, stop at five and respect an explicit skip',async t=>{
+  const {start,services,pages}=fixture(t)
+  const {provider,managed,create,wait,action}=await start()
+  await provider({kind:'brave',key:randomUUID()})
+  services.search=async()=>({links:Array.from({length:7},(_,i)=>({url:reference+i,title:'未验证摘要'})),tokens:null})
+  services.page=async url=>{pages.push(url);throw Error('未验证摘要')}
+  const failed=await wait(await create(await managed(),{
+    mode:'auto',allowWeb:true,search:'brave',query,candidateLimit:5,maxCalls:10,materials:[lecture]}))
+  assert.equal(failed.errorCode,'PAGE_FAILED')
+  assert.equal(failed.usage.calls,6)
+  assert.deepEqual(pages,[0,1,2,3,4].map(i=>reference+i))
+  assert.equal(failed.failedPage?.next,undefined)
+  const done=await wait(await action(failed,{action:'resume',skipFailed:true}))
+  assert.deepEqual(done.sources.map(s=>s.text),[lecture.text])
+  assert.doesNotMatch(JSON.stringify(done),/未验证摘要/)
+  assert.equal(done.status,'completed')
+})
+
+
+test('suspended upstream can be skipped without charging again, and old queued searches keep their one-page limit',async t=>{
+  const {start,database,services,pages}=fixture(t)
+  const first=await start()
+  const id=await first.managed()
+  const config={kind:'searxng',endpoint:'http://127.0.0.1:8080/search'} as const
+  await first.provider(config)
+  let calls=0
+  services.search=async()=>{
+    calls++
+    throw new AppError(503,'SEARCH_UNAVAILABLE','暂时不可用。')
+  }
+  const input={mode:'auto',search:'searxng',query,allowWeb:true} as const
+  const blocked=await first.wait(await first.create(id,{...input,maxCalls:1}))
+  const done=await first.wait(await first.action(blocked,{action:'resume',skipSearch:true,supplement:lecture.text}))
+  assert.equal(calls,1)
+  assert.equal(done.status,'completed')
+  assert.equal(done.usage.calls,1)
+  assert.deepEqual(done.sources.map(s=>s.text),[lecture.text])
+  await first.create(id,{...input,candidateLimit:6},422)
+  await first.create(id,{urls:[reference],allowWeb:true,candidateLimit:5},422)
+  const legacy=await first.wait(await first.create(id,{...input,candidateLimit:5}))
+  await first.close()
+  const db=new DatabaseSync(database)
+  try {
+    db.prepare("UPDATE research SET state=json_remove(state,'$.steps[0].candidateLimit') WHERE id=?").run(legacy.id)
+  } finally { db.close() }
+  services.search=async()=>({links:[reference,source].map(url=>({url,title:'候选'})),tokens:null})
+  services.page=async url=>{pages.push(url);throw Error('拒绝')}
+  const second=await start()
+  const failed=await second.wait(await second.action(legacy,{action:'resume'}))
+  assert.equal(failed.errorCode,'PAGE_FAILED')
+  assert.equal(failed.failedPage?.next,undefined)
+  assert.deepEqual(pages,[reference])
 })

@@ -95,7 +95,7 @@ export function ResearchForm({lib,entries,dirty,providers,settings,submitted,onD
       const input:ResearchInput = {
         libraryId:lib.id, goal:goal.trim(), mode, scope, model, search,
         modelConfigId:model?modelInfo?.configId:undefined, searchConfigId:search?searchInfo?.configId:undefined,
-        query:search?query.trim():undefined, materials:materials.length ? materials : undefined,
+        query:search?query.trim():undefined, candidateLimit:search?5:undefined, materials:materials.length ? materials : undefined,
         urls:urls.length ? urls : undefined, allowWeb:online && allowWeb, shareWithModel:!!model && share,
         maxCalls, timeoutMs:timeout*1000
       }
@@ -233,7 +233,7 @@ export function ResearchForm({lib,entries,dirty,providers,settings,submitted,onD
         {online && <label className="check rs-consent">
           <input type="checkbox" aria-label="允许联网" checked={allowWeb} disabled={!!search && !providerReady(searchInfo)} onChange={e=>setAllowWeb(e.target.checked)}/>
           <span>允许联网{search && <>，将检索词发送给 {search==='builtin'?'OpenAI 内置搜索':providerNames[search]}
-            {searchInfo && '（'+[searchInfo.model,search==='builtin'?new URL(searchInfo.endpoint).origin:searchInfo.endpoint].filter(Boolean).join(' · ')+'）'} 并读取搜索结果网页</>}{urls.length?'，访问指定网址':''}。
+            {searchInfo && '（'+[searchInfo.model,search==='builtin'?new URL(searchInfo.endpoint).origin:searchInfo.endpoint].filter(Boolean).join(' · ')+'）'}，依次尝试最多 5 个候选，每次读取都计入上限，取得一页正文即停</>}{urls.length?'，访问指定网址':''}。
             {search && search!=='searxng' && '搜索服务可能收费。'}</span>
         </label>}
         {model && <label className="check rs-consent">

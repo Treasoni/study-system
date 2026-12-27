@@ -12,6 +12,7 @@ export type NetworkRequest = {
   purpose: 'page' | 'public' | 'configured' | 'sidecar'
   headers?: Record<string, string>
   body?: string
+  dnsRetry?: boolean
 }
 type Reply = {status: number, body: Buffer, headers: IncomingHttpHeaders}
 export type Transport = (req: NetworkRequest) => Promise<Reply>
@@ -46,6 +47,72 @@ export function publicURL(input: string) {
   return url
 }
 
+const deniedDNS = () => new AppError(403,'URL_DENIED','域名未解析到可验证的公网地址，已停止访问。请检查网络或代理的 DNS 设置。')
+const isProxyAddress = (ip:string) => isIP(ip)===4 && /^198\.1[89]\./.test(ip)
+
+// A records must all belong to the requested name or to the last name in
+// its CNAME chain. Records may arrive in any order. Only the socket layer
+// selects an address, after it has checked every answer for public routing.
+export function dnsAddresses(host:string,body:string):string[] {
+  const name=(value:unknown)=>{
+    if (typeof value!=='string' || !value || value==='.') throw deniedDNS()
+    return value.toLowerCase().replace(/\.$/,'')
+  }
+  let response
+  try { response=JSON.parse(body) } catch { throw deniedDNS() }
+  if (response?.Status!==0 || response.TC!==false || !Array.isArray(response.Question) ||
+      response.Question.length!==1 || response.Question[0]?.type!==1 ||
+      name(response.Question[0].name)!==host || !Array.isArray(response.Answer)) throw deniedDNS()
+  const aliases=new Map<string,string>()
+  const ips:string[]=[]
+  let owner:string|undefined
+  for (const rr of response.Answer) {
+    const from=name(rr?.name)
+    if (rr.type===5 && !aliases.has(from)) aliases.set(from,name(rr.data))
+    else if (rr.type===1 && typeof rr.data==='string' && isIP(rr.data)===4 && (!owner || owner===from)) {
+      owner=from
+      ips.push(rr.data)
+    } else throw deniedDNS()
+  }
+  let target=host
+  for (let i=0;i<aliases.size;i++) {
+    const next=aliases.get(target)
+    if (!next) throw deniedDNS()
+    target=next
+  }
+  if (aliases.has(target) || target!==owner) throw deniedDNS()
+  return ips
+}
+
+// Only an explicit retry of this HTTPS page can send its hostname to the
+// resolver. The resolver gets no query terms, paths, service keys or cookies.
+async function publicLookup(host:string, signal:AbortSignal) {
+  const url = new URL('https://cloudflare-dns.com/dns-query')
+  url.searchParams.set('name',host)
+  url.searchParams.set('type','A')
+  try {
+    const reply = await download({url,signal,purpose:'public',headers:{Accept:'application/dns-json'}},'1.1.1.1')
+    if (reply.status!==200 || reply.headers['content-type']?.split(';')[0].trim()!=='application/dns-json') throw deniedDNS()
+    return dnsAddresses(host,reply.body.toString('utf8'))
+  } catch {
+    signal.throwIfAborted()
+    throw new AppError(502,'DNS_FAILED','加密 DNS 查询失败。请检查网络、改用其他候选或粘贴网页正文。')
+  }
+}
+
+export async function pageAddress(url:URL, addresses:string[], signal:AbortSignal, retry=false, lookupPublic=publicLookup) {
+  const host=hostname(publicURL(url.href)).replace(/\.$/,'')
+  signal.throwIfAborted()
+  // Never substitute private/mixed answers, IP literals or plain HTTP.
+  if (url.protocol==='https:' && !isIP(host) && addresses.length && addresses.every(isProxyAddress)) {
+    if (!retry) throw new AppError(403,'PROXY_DNS','代理为网页分配了保留地址，已停止访问。可检查系统 DNS 设置或手动重试。')
+    addresses=await lookupPublic(host,signal)
+    signal.throwIfAborted()
+  }
+  if (!addresses.length || !addresses.every(publicAddress)) throw deniedDNS()
+  return addresses.find(a=>isIP(a)===4) ?? addresses[0]
+}
+
 async function resolve(req: NetworkRequest) {
   const {url, purpose, signal} = req
   if (purpose === 'page') publicURL(url.href)
@@ -58,8 +125,8 @@ async function resolve(req: NetworkRequest) {
   if (privateService && host === 'localhost') return '127.0.0.1'
   const addresses = isIP(host) ? [host] : (await lookup(host, {all:true})).map(row=>row.address)
   signal.throwIfAborted()
-  if (!addresses.length || !privateService && !addresses.every(publicAddress))
-    throw new AppError(403,'URL_DENIED','域名未解析到可验证的公网地址，已停止访问。请检查网络或代理的 DNS 设置。')
+  if (purpose==='page') return pageAddress(url,addresses,signal,req.dnsRetry)
+  if (!addresses.length || !privateService && !addresses.every(publicAddress)) throw deniedDNS()
   return addresses.find(a=>isIP(a) === 4) ?? addresses[0]
 }
 

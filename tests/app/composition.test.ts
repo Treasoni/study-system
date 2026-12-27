@@ -4,7 +4,7 @@ import { promptFor, parseOutput, markdownFor } from '../../apps/server/compositi
 import { markdownRenderer } from '../../apps/web/src/render.ts'
 import { defaults } from '../../packages/contracts/preferences.ts'
 import type { Source } from '../../packages/contracts/research.ts'
-import type { Writing } from '../../packages/contracts/writing.ts'
+import { repeatedPassages, type Writing } from '../../packages/contracts/writing.ts'
 
 const plan = {titles:['手抖的线索','怎样做对照'],sample:'先看一张夜景照片。'.repeat(36)+'[S2]'}
 const chapters = [
@@ -207,4 +207,93 @@ test('headings, separators, lists and code cannot lend a citation to another Mar
     '正文。[S2]\n\n|线索|证据|\n|---|---|\n|甲|乙 [S2]|\n|丙|丁 [S2]|',
     '跨行的正文\n仍属于同一段。[S2]\n\n~~~js\n// [S9]\n~~~~'
   ]) assert.deepEqual(check(text),{...chapters[1],text})
+})
+
+test('literal newlines inside a quoted reply recover without adding text or accepting a malformed object',()=>{
+  const w=task('chapter')
+  const text='先拍下对照照片。[S2]\n\n在相同条件下比较边缘。[S2]'
+  const raw=JSON.stringify({title:chapters[1].title,text}).replaceAll('\\n','\n')
+  assert.deepEqual(parseOutput(w,raw),{...chapters[1],text})
+  for (const invalid of [
+    raw.slice(0,-2),raw+' 后记',raw+raw,
+    raw.replace('[S2]','[S3]'),raw.replace('[S2]',''),
+    raw.replace('对照','"对照"'),raw.replace('对照','\0'),
+    raw.replace(/}$/,',"approval":true}')
+  ]) assert.throws(()=>parseOutput(w,invalid),bad)
+})
+
+test('drafting distinguishes new exposition from repeating a sample, another chapter or a review verbatim',()=>{
+  const w=task('chapter')
+  const long='先把手机固定在支架上，留意照片里没有移动的物体。观察边缘的变化，才知道在同一场景中固定手机这一步产生了什么影响。比较时还要检查光线和距离是否变化。[S2]'
+  const current=(text:string)=>read(w,{...chapters[1],text})
+  w.chapters[0].text=long
+  assert.throws(()=>current(plan.sample),/样稿/)
+  assert.throws(()=>current(long.replaceAll('。','！ ')),/前文/)
+  assert.throws(()=>current('下面是一次对照。'+long),/前文/)
+  assert.deepEqual(current(chapters[1].text),chapters[1])
+  const reviewed=task('review')
+  reviewed.chapters[0]={...reviewed.chapters[0],text:long}
+  assert.throws(()=>read(reviewed,{...report,summary:long}),/复核/)
+  assert.throws(()=>read(reviewed,{...report,summary:plan.sample}),/复核/)
+  assert.deepEqual(read(reviewed,report),report)
+})
+
+test('local single-source structured replies use an explicit citation, never inferred from the only selected item',()=>{
+  const w=task()
+  w.model='local'
+  const input=JSON.parse(promptFor(w).prompt)
+  assert.doesNotMatch(JSON.stringify(input),/未选|被拒|私有|规则编号|来源版本|内部讲义/)
+  const schema=JSON.parse(input.instruction.slice(input.instruction.indexOf('{')))
+  const keys=Object.keys(schema.sample)
+  assert.equal(schema.sourceId,'S2')
+  assert.equal(keys.length,8)
+  const sample=Object.fromEntries(keys.map((key,i)=>[key,'对照步骤'+i+'。固定手机后，再比较同一静物轮廓。核对变化前是否保持拍摄条件相同。']))
+  const response={titles:plan.titles,sourceId:'S2',sample}
+  const outline=read(w,response)
+  assert.ok('sample' in outline)
+  assert.equal(outline.sample.split('\n\n').length,keys.length)
+  assert.ok(outline.sample.split('\n\n').every(s=>s.endsWith('[S2]')))
+  for(const value of [
+    {...response,sourceId:'S1'}, {...response,sourceId:undefined}, {...response,approval:true},
+    {...response,sample:{...sample,hidden:'x'}}, {...response,sample:{...sample,[keys[0]]:undefined}},
+    {...response,sample:{...sample,[keys[0]]:'未知来源。[S99]'}},
+    {...response,sample:{...sample,[keys[0]]:'[S2]'}},
+    {...response,sample:{...sample,[keys[0]]:sample[keys[1]]}},
+    {...response,sample:{...sample,[keys[0]]:sample[keys[1]].replaceAll('。','！ ')+'[S2]'}},
+    {...response,sample:{...sample,[keys[0]]:'额外一段\n\n来源'}},
+    {...response,sample:{...sample,[keys[0]]:'![[外链]]'}},
+    {...response,sample:Object.fromEntries(keys.map(k=>[k,'太短']))}
+  ]) assert.throws(()=>read(w,value),bad)
+  assert.throws(()=>parseOutput(w,JSON.stringify(response),'manual'),bad)
+  assert.throws(()=>read({...w,model:'custom'},response),bad)
+  assert.throws(()=>read({...w,selected:['S1','S2']},response),bad)
+  const longExcerpt={...w,sources:[{...source,text:'甲'.repeat(501)}]}
+  assert.equal(JSON.parse(promptFor(longExcerpt).prompt).instruction,undefined)
+  assert.throws(()=>read(longExcerpt,response),bad)
+  assert.deepEqual(read(w,plan),plan)
+  const chapter=task('chapter')
+  chapter.model='local'
+  chapter.preferences.values.style='formal'
+  assert.match(JSON.parse(promptFor(chapter).prompt).instruction,/严谨正式/)
+  assert.deepEqual(read(chapter,{title:chapters[1].title,text:'对比静物。',sourceId:'S2'}),
+    {title:chapters[1].title,text:'对比静物。[S2]'})
+  const review=task('review')
+  review.model='local'
+  assert.deepEqual(read(review,{...report,sourceId:'S2'}),report)
+  assert.throws(()=>read(review,{...report,summary:'误用来源。[S3]',sourceId:'S2'}),bad)
+})
+
+test('partial repetition identifies the earlier passage without altering the saved draft',()=>{
+  const w=task('done')
+  const line='先用三脚架固定相机，在相同位置使用相同曝光时间拍两张照片，对比静止物体的边缘。'
+  const other='在比较照片前先确认两次拍摄时的光线、构图和其他条件一致，再检查移动物体的边缘。'
+  w.outline={...plan,sample:line+'[S2]'}
+  w.chapters=[{...chapters[0],text:'第一步。'+line.replace('，','！')+'[S2]'},
+    {...chapters[1],text:other+'[S2]'}]
+  w.evaluation={summary:'小结。'+other+'[S2]',quiz:[]}
+  const before=markdownFor(w)
+  assert.deepEqual(repeatedPassages(w),{chapters:['样稿',undefined],summary:'第 2 章'})
+  assert.equal(markdownFor(w),before)
+  w.evaluation.summary='先确认两组照片的拍摄条件一致。[S2]'
+  assert.equal(repeatedPassages(w).summary,undefined)
 })

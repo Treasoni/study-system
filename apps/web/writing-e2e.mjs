@@ -9,13 +9,15 @@ import { startApp } from '../server/app.ts'
 
 const dir=mkdtempDisposableSync(join(tmpdir(),'study-writing-ui-'))
 const prompts=[],errors=[]
+const recovery=process.argv.includes('--recovery')
 const sample='先固定手机，再对比招牌的边缘。'.repeat(23)+'[S2]'
 function respond(input) {
     if (input==='请仅用中文回复“连接成功”。') return {text:'连接成功',tokens:2}
     const p=JSON.parse(input)
     prompts.push(p)
-    const result=p.step==='outline'?{titles:['固定手机','观察边缘'],sample}
-      :p.step==='chapter'?{title:p.currentTitle,text:p.currentTitle+'是本次实验的一步。[S2]'}
+    const result=p.step==='outline'?{titles:['固定手机','观察边缘'],...(recovery?
+      {sample:{'观察什么？':'招牌边缘。','怎样对照？':'固定手机。'},sourceId:'S2'}:{sample})}
+      :p.step==='chapter'?{title:p.currentTitle,text:(recovery && p.currentTitle==='固定手机'?sample.slice(0,46):'')+p.currentTitle+'是本次实验的一步。[S2]'}
       :{summary:'对比固定手机后的照片。[S2]',quiz:[{question:'应观察什么？',answer:'招牌边缘。[S2]'}]}
     return {text:JSON.stringify(result),tokens:9}
 }
@@ -106,14 +108,18 @@ try {
   await button('记在这个库').click()
   await page.getByText(/已记在当前知识库/).waitFor()
   assert.equal(await button('开始写作').isDisabled(),true)
+  await page.getByText(/所选原文较短。样稿需要/).waitFor()
   await input('允许发送写作材料').check()
   await shot('choices')
   await button('开始写作').click()
   await button('手动修改').click()
-  await page.getByRole('textbox',{name:'样稿'}).fill('先解释原理。'+sample)
+  const draft=page.getByRole('textbox',{name:'样稿'})
+  assert.equal(await draft.inputValue(),recovery?'观察什么？ 招牌边缘。[S2]\n\n怎样对照？ 固定手机。[S2]':sample)
+  await draft.fill('先解释原理。'+sample)
   await button('保存修正').click()
   await button('确认并继续').click()
   await page.getByText(/第 1 章等待核对/).waitFor()
+  if (recovery) await page.getByText(/本章与样稿有较长的相同表述/).waitFor()
   await shot('review')
   await page.reload()
   await page.getByRole('button',{name:/继续 · 夜景观察/}).click()

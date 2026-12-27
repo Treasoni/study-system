@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { BookOpenCheck, Check, CircleHelp, CircleStop, Download, NotebookPen, Pause, PenLine, Play, RefreshCw, Settings2 } from 'lucide-react'
-import type { Quiz, Writing } from '../../../packages/contracts/writing.ts'
+import { parseDraftJSON, repeatedPassages, shortExcerpt, type Quiz, type Writing } from '../../../packages/contracts/writing.ts'
 import { optionLabel } from '../../../packages/contracts/preferences.ts'
 import { Dialog } from './Library.tsx'
 import { WritingChoices } from './Preferences.tsx'
@@ -17,11 +17,31 @@ function label(item:Writing,index?:number) {
 
 // Restore just the editable fields from a failed generation, never interpret
 // the response as markup or treat it as a checked chapter.
-function rejected(raw?:string): Record<string,unknown> {
+function rejected(item:Writing): Record<string,unknown> {
+  const raw=item.rejected
   if (!raw) return {}
   try {
-    const value:unknown=JSON.parse(raw.replace(/^\s*`{3}(?:json)?\s*|\s*`{3}\s*$/gi,''))
-    if (value && typeof value==='object' && !Array.isArray(value)) return value as Record<string,unknown>
+    const value=parseDraftJSON(raw)
+    if (!value || typeof value!=='object' || Array.isArray(value)) return {}
+    const fields=value as Record<string,unknown>
+    if (shortExcerpt(item,selectedSources(item))) {
+      const id=fields.sourceId
+      const mark=(input:unknown)=>{
+        const text=string(input).trim()
+        if (!text || id!==item.selected[0] || /[\r\n]|\[\s*s\s*\d/i.test(text)) return text
+        return text+'['+id+']'
+      }
+      const sample=fields.sample
+      if (sample && typeof sample==='object' && !Array.isArray(sample)) {
+        fields.sample=Object.entries(sample).map(([q,a])=>q+' '+mark(a)).join('\n\n')
+      }
+      fields.text=mark(fields.text)
+      fields.summary=mark(fields.summary)
+      if (Array.isArray(fields.quiz)) {
+        fields.quiz=fields.quiz.map(q=>({question:string(q?.question),answer:mark(q?.answer)}))
+      }
+    }
+    return fields
   } catch { /* The original response remains visible next to the form. */ }
   return {}
 }
@@ -34,7 +54,7 @@ function Revision(props:RevisionProps) {
   const chapter=ready?index!==undefined && index>=0:item.step==='chapter'
   const pos=ready?index??0:item.approved
   const practice=item.preferences.values.practice==='yes'
-  const [parsed]=useState(()=>rejected(item.rejected))
+  const [parsed]=useState(()=>rejected(item))
   const [titles,setTitles]=useState(()=>(item.outline?.titles ??
     (Array.isArray(parsed.titles)?parsed.titles.map(string):[])).join('\n'))
   const [text,setText]=useState(()=>outline?item.outline?.sample??string(parsed.sample):
@@ -167,6 +187,7 @@ export function Review(props:Controls & {research:()=>void}) {
   const [stop,setStop]=useState(false)
   const [revision,setRevision]=useState<Target>()
   const quiz=useRef<HTMLDivElement>(null)
+  const overlap=useMemo(()=>repeatedPassages(item),[item])
   const completed=Object.values(item.mastery).filter(m=>m==='done').length
   const retryCount=Object.values(item.mastery).filter(m=>m==='retry').length
   const questions=item.evaluation?.quiz.length??0
@@ -220,11 +241,13 @@ export function Review(props:Controls & {research:()=>void}) {
         </details>}
         {item.chapters.map((ch,i)=><details key={i} className="wr-section" open={ready||step==='review'||i===item.approved}>
           <summary>第 {i+1} 章　{ch.title}{i<item.approved && <Check/>}</summary>
+          {overlap.chapters[i] && <p className="wr-warn">本章与{overlap.chapters[i]}有较长的相同表述，请核对是否需要保留。</p>}
           <p>{ch.text}</p>
           {ready && actions(i)}
         </details>)}
         {item.evaluation && <section className="wr-section">
           <h3><BookOpenCheck/>回顾与待核实项</h3>
+          {overlap.summary && <p className="wr-warn">回顾与{overlap.summary}有较长的相同表述，建议提炼结论和待核实项。</p>}
           <p>{item.evaluation.summary}</p>
           {questions>0 && <div ref={quiz} tabIndex={-1} className="wr-checkin"><QuizList {...props}/></div>}
           {ready && actions()}
