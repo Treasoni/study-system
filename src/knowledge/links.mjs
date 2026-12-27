@@ -2,8 +2,7 @@
 // Paths in both views are vault-relative, with forward slashes on every OS.
 import fs from 'node:fs'
 import { posix as path } from 'node:path'
-import MarkdownIt from 'markdown-it'
-import { maskComments, rewriteReferences } from '../markdown/references.mjs'
+import { MarkdownIt, maskComments, rewriteReferences } from '../markdown/references.mjs'
 import { child, digest, ensure, key, sha } from '../migration/storage.mjs'
 
 const parser = new MarkdownIt()
@@ -37,7 +36,7 @@ function anchors(body) {
   return counts
 }
 
-function inventory(vault) {
+function inventory(vault,inspect) {
   const paths = new Map(), names = new Map()
   function walk(dir,prefix) {
     for (const f of fs.readdirSync(dir,{withFileTypes:true})) {
@@ -46,6 +45,7 @@ function inventory(vault) {
       ensure(!f.isSymbolicLink(),'库内链接目录或文件需要单独核对 '+name)
       if (f.isDirectory()) walk(child(vault,name),name+'/')
       if (!f.isFile()) continue
+      inspect(name)
       ensure(!paths.has(key(name)),'库内文件名大小写或规范化冲突 '+name)
       paths.set(key(name),name)
       const k = key(f.name)
@@ -84,8 +84,8 @@ function destination(from,to,fragment,query,wiki) {
 
 // routes maps only main/archived notes. An ordinary neighbour is never
 // a merge candidate, even if it has a reference to one of these notes.
-export function linkPlan(vault,routes,drafts) {
-  const {files,candidates} = inventory(vault)
+export function linkPlan(vault,routes,drafts,inspect=(_name)=>{}) {
+  const {files,candidates} = inventory(vault,inspect)
   const dependencies = new Map(), changes = [], headingCache = new Map()
   const changedLinks = [], requiredAssets = new Map(), usedAssets = new Map()
   const watched = new Set([...routes.keys()].map(p=>key(stem(path.basename(p)))))

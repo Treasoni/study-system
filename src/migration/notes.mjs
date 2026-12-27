@@ -1,9 +1,8 @@
-import { dump, load } from 'js-yaml'
-import MarkdownIt from 'markdown-it'
-import { rewriteReferences } from '../markdown/references.mjs'
+import { loadDependency, MarkdownIt, rewriteReferences } from '../markdown/references.mjs'
 import { posix as path } from 'node:path'
 import { key } from './storage.mjs'
 
+const { dump, load } = loadDependency('js-yaml')
 const parser = new MarkdownIt()
 const project = file => file.match(/^workspace\/([^/]+)\//i)?.[1]
 const withoutExt = name => name.replace(/\.md$/i,'')
@@ -83,7 +82,7 @@ export function indexLinks(items,type='vault',onMatch) {
 export function normalize(text, item, project, lookup) {
   const {body,yaml,fields,tokens,h1,title} = properties(text,item.from)
   const issues = new Set()
-  const rewritten = rewriteReferences(body,(url,{wiki})=>lookup(item,url,wiki,issues),{tokens,addLanguage:true})
+  const rewritten = rewriteReferences(body,(url,{wiki,embed})=>lookup(item,url,wiki,issues,embed),{tokens,addLanguage:true})
   const date = item.modified.slice(0,10)
   const add = {title,tags:['旧笔记'],created:date,updated:date,status:'draft',
     source_project:project,source_note_path:item.from}

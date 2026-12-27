@@ -10,7 +10,7 @@ export const secret = () => randomBytes(32).toString('hex')
 export const hash = (text: string) => createHash('sha256').update(text).digest('hex')
 export const invalid = () => new AppError(422, 'INVALID_INPUT', '请检查输入内容。')
 // Request keys are unique across the instance, even across task families.
-const requestTables=['requests','job_requests','research_requests','preference_requests','writing_requests','edit_requests'] as const
+const requestTables=['requests','job_requests','research_requests','preference_requests','writing_requests','edit_requests','management_requests'] as const
 export function checkKey(db:DatabaseSync,key:string,owner:typeof requestTables[number]) {
   const others=requestTables.filter(table=>table!==owner)
   const query=others.map(table=>'SELECT 1 FROM '+table+' WHERE key=?').join(' UNION ALL ')

@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, type ReactNode } from 'react'
-import { NotebookPen, PenLine, SlidersHorizontal, ArrowRight, BookOpen, BookOpenText, Check, ChevronRight, ChevronsUpDown, CirclePlus, FilePlus2, FileSearch, FileText, Folder, FolderOpen, FolderPlus, Image, ListChecks, Monitor, PanelLeftClose, Plus, RefreshCw, Search, X } from 'lucide-react'
+import { LibraryBig, NotebookPen, PenLine, SlidersHorizontal, ArrowRight, BookOpen, BookOpenText, Check, ChevronRight, ChevronsUpDown, CirclePlus, FilePlus2, FileSearch, FileText, Folder, FolderOpen, FolderPlus, Image, ListChecks, Monitor, PanelLeftClose, Plus, RefreshCw, Search, X } from 'lucide-react'
 import { api, type Capabilities, type Entry, type Library, type Note } from '../../../packages/contracts/index.ts'
 import type { Cleanup, LibraryRecords, WritingSummary } from '../../../packages/contracts/writing.ts'
 import { problem, request } from './client.ts'
@@ -173,12 +173,12 @@ export function NewNote({entries,lib,cancel,done,copy}: {
 export const title = (entry:Entry) => entry.path.split('/').pop()!.replace(/\.md$/i,'')
 
 type SideProps = {
-  begin:()=>void, writing:(id?:string)=>void, latest?:WritingSummary, sameTopic:boolean, preferences:()=>void,
+  manage:()=>void, begin:()=>void, writing:(id?:string)=>void, latest?:WritingSummary, sameTopic:boolean, preferences:()=>void,
   libs: Library[], lib: Library, entries: Entry[], note?: Note, active:number,
   select:(id:string)=>void, open:(id:string)=>void, add:(mode:AddMode)=>void,
   refresh:()=>void, create:()=>void, jobs:()=>void, hide:()=>void, access:()=>void, research:()=>void
 }
-export function Sidebar({libs,lib,entries,note,active,select,open,add,refresh,create,jobs,hide,access,research,begin,writing,latest,sameTopic,preferences}:SideProps) {
+export function Sidebar({libs,lib,entries,note,active,select,open,add,refresh,create,jobs,hide,access,research,begin,writing,latest,sameTopic,preferences,manage}:SideProps) {
   const [menu,setMenu]=useState(false)
   const [query,setQuery]=useState('')
   const [closed,setClosed]=useState(new Set<string>())
@@ -231,6 +231,7 @@ export function Sidebar({libs,lib,entries,note,active,select,open,add,refresh,cr
     <button className="jobs-link" onClick={()=>writing()}><NotebookPen/>写作记录</button>
     <button className="jobs-link" onClick={preferences}><SlidersHorizontal/>我的写法</button>
     <button className="jobs-link research-link" onClick={research}><FileSearch/>资料研究</button>
+    <button className="jobs-link" onClick={manage}><LibraryBig/>知识库管理</button>
     <button className="jobs-link" onClick={jobs}><ListChecks/>任务列表{active>0 && <b>{active}</b>}</button>
     <div className="side-foot"><Monitor/>{lib.kind==='managed'?'本机知识库':'已连接目录'}
       {lib.kind==='connected'?<button onClick={access} aria-label="管理目录权限">{lib.writable?'可编辑':'只读'} · 管理</button>:<span>可编辑</span>}</div>
@@ -266,6 +267,7 @@ export function Access({lib,close,changed}: {lib:Library,close:()=>void,changed:
     {error && <p role="alert">{error}</p>}
     {disconnect && impact && <>
       <p className="help">还有 {impact.unfinished} 份未另存草稿、{impact.pending} 项待续研究和 {impact.edits} 份单篇改稿记录。需要保留的内容请先返回对应工作台，下载 Markdown 或另存笔记。断开不会删除本机记录。</p>
+      {impact.batches>0 && <p className="help">有 {impact.batches} 批管理记录涉及这个库。断开后无法再从这些记录继续或恢复。若有待恢复的归档，请先返回知识库管理。</p>}
       <ClearRecords item={impact} updated={setImpact}/>
     </>}
     <footer><button disabled={busy} onClick={()=>setDisconnect(!disconnect)}>{disconnect?'返回':'断开连接'}</button>
@@ -284,6 +286,7 @@ function ClearRecords({item,updated}:{item:LibraryRecords,updated:(value:Library
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
   const labels:Record<Cleanup,string>={
+    batches:'知识库管理（'+item.batches+' 批，含从此库导入的记录。清理后不能继续或恢复，不删除库外备份）',
     edits:'单篇改稿记录（'+item.edits+' 份，含原稿、草稿和依据，不删除历史备份）',
     writing:'写作记录与自测（'+item.drafts+' 份，含选段和未保存草稿）',
     research:'研究与证据（'+item.research+' 项）',
@@ -307,10 +310,10 @@ function ClearRecords({item,updated}:{item:LibraryRecords,updated:(value:Library
   }
   return <section className="retained">
     {item.running ? <p>有任务运行中，请先等待完成或取消。</p> :
-      <>{(['writing','research','preferences','edits'] as const).map((group,i)=>
+      <>{(['writing','research','preferences','edits','batches'] as const).map((group,i)=>
         <label key={group} className="check">
           <input type="checkbox" checked={groups.includes(group)}
-            disabled={![item.drafts,item.research,hasPreferences(item),item.edits][i]}
+            disabled={![item.drafts,item.research,hasPreferences(item),item.edits,item.batches][i]}
             onChange={e=>setGroups(e.target.checked?[...groups,group]:groups.filter(g=>g!==group))}/>
           {labels[group]}
         </label>)}
@@ -342,7 +345,7 @@ function Retained() {
       {items.map(r=><div key={r.id}>
         <b>{r.name}</b> · {new Date(r.revokedAt!).toLocaleString()}
         <ClearRecords item={r} updated={next=>setItems(current=>current.map(item=>item.id===r.id?next:item)
-          .filter(item=>hasPreferences(item) || item.drafts+item.research+item.edits>0))}/>
+          .filter(item=>hasPreferences(item) || item.drafts+item.research+item.edits+item.batches>0))}/>
       </div>)}
     </Dialog>}
   </>

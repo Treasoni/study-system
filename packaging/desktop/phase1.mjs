@@ -33,7 +33,10 @@ const sources = [
   'apps/server/editing.ts', 'apps/server/edit-advice.ts', 'apps/server/edit-engine.ts',
   'apps/shared/references.ts', 'packages/contracts/editing.ts',
   'apps/server/jobs.ts', 'packages/contracts/index.ts', 'packages/storage/libraries.ts',
-  'src/migration/storage.mjs', 'src/publishing/atomic.mjs'
+  'apps/server/management.ts', 'apps/server/catalog.ts', 'apps/server/importing.ts', 'apps/server/merging.ts',
+  'packages/contracts/management.ts', 'packages/storage/merging.ts',
+  'src/markdown/references.mjs', 'src/knowledge/links.mjs', 'src/knowledge/archive.mjs',
+  'src/migration/notes.mjs', 'src/migration/storage.mjs', 'src/publishing/atomic.mjs'
 ]
 
 function copy(file, target) {

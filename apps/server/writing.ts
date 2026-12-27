@@ -528,33 +528,36 @@ export function registerWriting(app:FastifyInstance, db:DatabaseSync, libraries:
     if (!lib) throw lost()
     const summaries=(table:'writing'|'research'|'edits')=>db.prepare('SELECT summary FROM '+table+' WHERE libraryId=? ORDER BY rowid')
       .all(id).map(row=>JSON.parse(String(row.summary)))
+    const batches=db.prepare('SELECT summary FROM management WHERE libraryId=? OR sourceId=? ORDER BY rowid')
+      .all(id,id).map(row=>JSON.parse(String(row.summary)))
     const edits=summaries('edits')
     const studies=summaries('research')
     const drafts=summaries('writing')
     const counts=prefs.impact(id)
     const revisions=db.prepare('SELECT revision FROM preference_state WHERE owner=?').get(id)
-    const revision=hash(JSON.stringify([id,lib.revokedAt,edits,drafts,studies,counts,revisions]))
+    const revision=hash(JSON.stringify([id,lib.revokedAt,batches,edits,drafts,studies,counts,revisions]))
     return {id,name:String(lib.name),revokedAt:lib.revokedAt===null?null:Number(lib.revokedAt),revision,...counts,
       drafts:drafts.length,unfinished:drafts.filter(w=>!w.noteId && w.status!=='cancelled').length,
       research:studies.length,pending:studies.filter(s=>s.status==='blocked').length,
-      edits:edits.length,running:[...edits,...drafts,...studies].some(s=>s.status==='running')}
+      batches:batches.length,edits:edits.length,running:[...batches,...edits,...drafts,...studies].some(s=>s.status==='running')}
   }
   app.get<Item>(api+'/libraries/:id/impact',req=>{
     authorized(req.params.id)
     return impact(req.params.id)
   })
   app.get(api+'/retained',()=>db.prepare('SELECT id FROM libraries WHERE revokedAt IS NOT NULL ORDER BY revokedAt DESC')
-    .all().map(row=>impact(String(row.id))).filter(r=>r.learning || r.muted+r.rules+r.candidates+r.research+r.drafts+r.edits>0))
+    .all().map(row=>impact(String(row.id))).filter(r=>r.learning || r.muted+r.rules+r.candidates+r.research+r.drafts+r.edits+r.batches>0))
   app.post<Item>(api+'/libraries/:id/clear-records',req=>{
     const {revision,confirm,groups}=body(req,['revision','confirm','groups'])
     const id=field(req.params.id)
     const current=impact(id)
-    const valid:Cleanup[]=['preferences','research','writing','edits']
+    const valid:Cleanup[]=['preferences','research','writing','edits','batches']
     if (confirm!==true || !Array.isArray(groups) || !groups.length || groups.some(s=>!valid.includes(s))) throw invalid()
     if (current.revision!==revision || current.running)
       throw new AppError(409,'STALE_RECORDS','任务仍在运行或记录已变化，请返回重新查看清单。')
     transaction(()=>{
       if (groups.includes('preferences')) prefs.clear(id)
+      if (groups.includes('batches')) db.prepare('DELETE FROM management WHERE libraryId=? OR sourceId=?').run(id,id)
       if (groups.includes('edits')) db.prepare('DELETE FROM edits WHERE libraryId=?').run(id)
       if (groups.includes('research')) db.prepare('DELETE FROM research WHERE libraryId=?').run(id)
       if (groups.includes('writing')) {

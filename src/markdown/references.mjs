@@ -1,4 +1,9 @@
-import MarkdownIt from 'markdown-it'
+import { createRequire } from 'node:module'
+
+// The CLI installs markdown-it in the project root. The standalone desktop
+// bundle ships the same parser under apps and has no root node_modules.
+export const loadDependency = createRequire(new URL('../../apps/server/package.json',import.meta.url))
+export const MarkdownIt = loadDependency('markdown-it')
 
 const parser = new MarkdownIt().disable('strip_references')
 

@@ -359,4 +359,32 @@ export function registerEditing(app:FastifyInstance,db:DatabaseSync,libraries:Li
     active.delete(task.id)
     return task
   })
+
+  // A batch can select a reviewed update, never supply a draft or borrow a
+  // receipt. Use the same version, asset, evidence and backup guards as a
+  // single-note save so the original workbench also offers restoration.
+  function updateFor(libraryId:string,noteId:string,id?:string,version?:number) {
+    if (!id) {
+      const summaries=db.prepare('SELECT summary FROM edits WHERE libraryId=? AND noteId=? ORDER BY rowid DESC')
+        .all(libraryId,noteId).map(r=>JSON.parse(String(r.summary)) as EditSummary)
+        .sort((a,b)=>b.updatedAt-a.updatedAt)
+      id=summaries.find(item=>item.mode==='update' && ['blocked','preview'].includes(item.status))?.id
+    }
+    if (!id) return
+    const task=load(id)
+    if (task.libraryId!==libraryId || task.noteId!==noteId || task.mode!=='update' ||
+        !['preview','blocked'].includes(task.status) || version!==undefined && task.version!==version) throw stale()
+    checkOriginal(task)
+    checkSources(task)
+    if (draftFor(task,task.plan)!==task.draft) throw stale()
+    return task
+  }
+  return {updateFor, saveUpdate(libraryId:string,noteId:string,id:string,version:number) {
+    const task=updateFor(libraryId,noteId,id,version)
+    if (!task) throw stale()
+    deliver(task,{action:'save',version,confirm:true},{key:randomUUID(),fingerprint:hash(id+':'+version)})
+    return task.receipt!
+  }}
 }
+
+export type EditService = ReturnType<typeof registerEditing>

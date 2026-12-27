@@ -33,6 +33,6 @@ export type WritingAction = {
 
 export type LibraryRecords = {
   id:string, name:string, revokedAt:number|null, revision:string, rules:number, candidates:number, learning:boolean, muted:number,
-  edits:number, research:number, pending:number, drafts:number, unfinished:number, running:boolean
+  batches:number, edits:number, research:number, pending:number, drafts:number, unfinished:number, running:boolean
 }
-export type Cleanup = 'preferences'|'research'|'writing'|'edits'
+export type Cleanup = 'preferences'|'research'|'writing'|'edits'|'batches'

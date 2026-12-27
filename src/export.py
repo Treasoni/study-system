@@ -15,6 +15,10 @@ docs/ai/architecture.md docs/ai/overview.md docs/phase0.md
 apps/phase0/server.mjs apps/phase0/library.mjs apps/phase0/model.mjs apps/phase0/sample.mjs
 apps/phase0/verify.mjs apps/phase0/web/index.html apps/phase0/web/app.js apps/phase0/web/style.css
 docs/phase1.md apps/package.json apps/package-lock.json apps/tsconfig.json
+docs/phase5.md packages/contracts/management.ts packages/storage/merging.ts
+apps/server/management.ts apps/server/catalog.ts apps/server/importing.ts apps/server/merging.ts
+apps/web/management-e2e.mjs apps/web/src/Management.tsx apps/web/src/ManagementForm.tsx
+apps/web/src/ManagementPreview.tsx apps/web/src/management.css
 docs/phase4.md packages/contracts/editing.ts apps/server/editing.ts apps/server/edit-advice.ts apps/server/edit-engine.ts
 apps/shared/references.ts apps/web/editing-e2e.mjs apps/web/src/Editing.tsx apps/web/src/editing.css
 apps/web/src/EditOptions.tsx apps/web/src/EditPreview.tsx apps/web/src/EditDiff.tsx apps/web/src/edit-diff.ts

@@ -228,6 +228,13 @@ export class Libraries {
     return lib
   }
 
+  // Internal use only. Recheck the grant and directory identities before
+  // every batch operation. Absolute paths must stay out of API responses.
+  mergeRoots(libraryId: string, write = false) {
+    const lib = this.library(libraryId, write)
+    return {vault: lib.root, work: this.work(libraryId)}
+  }
+
   private entry(id: string, kind: Entry['kind']) {
     const item = this.db.prepare(`SELECT e.* FROM entries e JOIN libraries l ON l.id = e.libraryId
       WHERE e.id = ? AND e.kind = ? AND l.revokedAt IS NULL`).get(id, kind) as Entry | undefined

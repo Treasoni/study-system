@@ -9,7 +9,7 @@ import { problem, request } from './client.ts'
 import './editing.css'
 
 type Props={
-  lib:Library, note:Note, entries:Entry[], selection?:EditRange, resumeId?:string,
+  lib:Library, note:Note, entries:Entry[], selection?:EditRange, resumeId?:string, batchGoal?:string,
   close:()=>void, saved:(next:Note)=>void, research:(resumeId:string)=>void
 }
 const modes={
@@ -35,10 +35,10 @@ function download(item:EditTask) {
   a.click()
 }
 
-export function Editing({lib,note,entries,selection,resumeId,close,saved,research}:Props) {
-  const [mode,setMode]=useState<EditMode>('organize')
+export function Editing({lib,note,entries,selection,resumeId,batchGoal,close,saved,research}:Props) {
+  const [mode,setMode]=useState<EditMode>(batchGoal?'update':'organize')
   const [selected,setSelected]=useState(!!selection)
-  const [instruction,setInstruction]=useState('')
+  const [instruction,setInstruction]=useState(batchGoal??'')
   const [list,setList]=useState<EditSummary[]>()
   const [target,setTarget]=useState(resumeId)
   const [item,setItem]=useState<EditTask>()
@@ -54,7 +54,7 @@ export function Editing({lib,note,entries,selection,resumeId,close,saved,researc
   const range=selected&&selection?selection:{from:0,to:note.text.length}
   const sample=note.text.slice(range.from,range.to)
   const kind=modes[mode]
-  const dirty=item ? !!edits : !!instruction
+  const dirty=item ? !!edits : !!instruction && instruction!==batchGoal
   const running=item?.status==='running'
   const canEdit=item&&adjustable(item)
   const changed=item&&item.original!==item.draft
@@ -234,6 +234,7 @@ export function Editing({lib,note,entries,selection,resumeId,close,saved,researc
       <div className="ed-body ed-columns">
         <fieldset className="ed-paper" disabled={busy}>
           <h3>想怎样处理这篇笔记？</h3>
+          {batchGoal && <p className="ed-hint">暂存核对结果后关闭工作台，即可回到批量更新清单。批量执行前请保留草稿，暂不写回。</p>}
           <div className="ed-modes">
             {(Object.keys(modes) as EditMode[]).map(m=>{
               const {title,summary,icon:Icon}=modes[m]

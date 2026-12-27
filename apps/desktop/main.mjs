@@ -170,6 +170,20 @@ async function open() {
         const reread=await fetch('/api/v1/notes/'+target.id).then(r=>r.json())
         if(!written.receipt.revisionId || original.status!=='restored' || reread.text!==raw)
           throw Error('改稿备份或恢复失败')
+        const indexPage=await post('libraries/'+library.id+'/notes',{name:'目录',text:'# 目录\\n'})
+        const scope={libraryId:library.id,mode:'index',indexId:indexPage.id,items:[{noteId:target.id}]}
+        const batch=await post('management',scope)
+        if(batch.rows[0].added.length!==1) throw Error('目录预览失败')
+        const step='management/'+batch.id
+        let applying=await post(step+'/actions',{action:'start',version:batch.version,ids:[batch.rows[0].id],confirm:true})
+        for(let n=0;applying.status==='running'&&n<50;n++){
+          await new Promise(resolve=>setTimeout(resolve,100))
+          applying=await fetch('/api/v1/'+step).then(r=>r.json())
+        }
+        if(applying.status!=='completed'||!applying.rows[0].receipt?.revisionId||
+          (await post('management',scope)).rows[0].status!=='skipped') throw Error('目录更新回执或去重检查失败')
+        const copied=await post('management',{mode:'import',libraryId:library.id,items:[{noteId:target.id}]})
+        if(copied.rows[0].status!=='ready'||!copied.rows[0].draft) throw Error('导入预览失败')
         return (await post('jobs', {kind:'demo',libraryId:library.id})).id
       })()`)
       if (!/^[a-f0-9-]{36}$/.test(id)) throw Error('无效的任务编号')

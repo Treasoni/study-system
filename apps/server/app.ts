@@ -8,6 +8,7 @@ import { Libraries } from '../../packages/storage/libraries.ts'
 import { body, checkKey, field, hash, invalid, registerAccess, type MountOptions } from './access.ts'
 import { openDatabase } from './database.ts'
 import { registerPreferences } from './preferences.ts'
+import { registerManagement } from './management.ts'
 import { registerEditing } from './editing.ts'
 import { registerWriting } from './writing.ts'
 import { Jobs } from './jobs.ts'
@@ -34,7 +35,8 @@ export async function startApp(options: Options) {
     const {tasks:research,profiles,tools} = registerResearch(app,db,libraries,options)
     const preferences = registerPreferences(app,db,libraries)
     const writing = registerWriting(app,db,libraries,preferences,research,profiles,tools)
-    registerEditing(app,db,libraries,preferences,research,profiles,tools)
+    const editing=registerEditing(app,db,libraries,preferences,research,profiles,tools)
+    registerManagement(app,db,libraries,editing)
     app.setErrorHandler((error, _req, res) => {
       if (error instanceof AppError) {
         return res.code(error.statusCode).send({code: error.code, message: error.message})
@@ -107,7 +109,7 @@ export async function startApp(options: Options) {
           throw new AppError(409, 'LIVE_JOBS', '还有未结束的任务，请先等待完成或取消任务。')
         const impact=writing.impact(id)
         if (impact.running) throw new AppError(409, 'LIVE_JOBS', '笔记工作台仍在生成建议，请先等待或停止。')
-        if ((revision!==undefined || impact.edits || impact.pending || impact.drafts || impact.rules || impact.candidates || impact.learning || impact.muted) && revision!==impact.revision)
+        if ((revision!==undefined || impact.batches || impact.edits || impact.pending || impact.drafts || impact.rules || impact.candidates || impact.learning || impact.muted) && revision!==impact.revision)
           throw new AppError(409,'STALE_RECORDS','断开前请重新查看待续任务和本库写法。')
         libraries.disconnect(id)
         return {id}

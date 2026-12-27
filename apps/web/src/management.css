@@ -1,0 +1,119 @@
+/* The management dialog shares the notebook workbench's typography and controls. */
+dialog.mg-dialog { width:min(1110px,96vw); height:min(830px,94dvh) }
+.mg-nav { flex-wrap:wrap; gap:5px 16px }
+.mg-nav .ed-name { min-width:7em; flex:1 }
+.mg-nav .ed-link svg { width:15px }
+.mg-dialog button span { white-space:normal; overflow-wrap:anywhere; min-width:0 }
+.mg-dialog .mg-form { display:flex; flex-direction:column; flex:1; min-height:0; margin:0 }
+.mg-modes { flex:none; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:9px; padding:16px var(--ed-pad) }
+.mg-modes button { text-align:left; justify-content:flex-start; border:1px solid var(--line); gap:11px; padding:14px; border-radius:11px }
+.mg-modes button svg { width:21px; height:21px; color:var(--green) }
+.mg-modes b { display:block; font-size:15px; margin-bottom:3px }
+.mg-modes button[aria-pressed=true] { color:#105941; border-color:#508f80; box-shadow:inset 0 0 0 1px #508f80; background:#edf6f1 }
+.mg-modes button[aria-pressed=true] small { color:#477766 }
+.mg-columns { display:grid; grid-template-columns:minmax(0,1.45fr) minmax(325px,1fr); border-top:1px solid var(--line) }
+.mg-dialog .mg-title { display:flex; align-items:center; justify-content:space-between; gap:7px; flex-wrap:wrap }
+.mg-dialog .mg-title small { font-weight:400 }
+.mg-dialog .mg-rows { padding:0; margin:12px 0; list-style:none }
+.mg-dialog .mg-file { display:flex; flex-direction:row; align-items:flex-start; gap:9px; margin:0; padding:10px 4px; font-weight:400; cursor:pointer; border-bottom:1px solid var(--line) }
+.mg-dialog .mg-file:hover { background:var(--quiet) }
+.mg-dialog .mg-file input { margin-top:4px }
+.mg-dialog .mg-file svg { color:var(--muted); margin-top:3px }
+.mg-dialog .mg-file>span { flex:1; min-width:0 }
+.mg-dialog .mg-file small { display:block; font-weight:400 }
+.mg-dialog .mg-tools { display:flex; align-items:center; gap:4px 14px; flex-wrap:wrap; margin:8px 0 }
+.mg-tools small:first-child { margin-right:auto }
+.mg-dialog .mg-search { display:flex; align-items:center; gap:7px; border:1px solid #cfd9d3; background:white; border-radius:9px; padding-left:11px; margin-top:14px; color:var(--muted) }
+.mg-dialog .mg-search:focus-within { outline:2px solid #238773; outline-offset:2px }
+.mg-dialog .mg-search input[type=search] { border:none; outline:none; padding-left:0; color:var(--ink) }
+.mg-dialog .mg-stack { display:grid; gap:10px }
+.mg-dialog .mg-section { padding:16px 0; border-bottom:1px solid var(--line) }
+.mg-dialog .mg-section h4 { margin-top:0 }
+.mg-dialog .mg-section label:last-child { margin-bottom:0 }
+.mg-dialog .mg-card { background:white; border:1px solid var(--line); border-radius:11px; padding:14px; min-width:0 }
+.mg-dialog .mg-card h4 { margin:0 }
+.mg-dialog .mg-card p { margin:6px 0 }
+.mg-dialog .mg-card small { display:block }
+.mg-dialog .mg-empty { padding:20px 0; color:var(--muted); line-height:1.8 }
+.mg-dialog .mg-danger { color:#903c29 }
+.mg-dialog .mg-info { display:flex; gap:8px; align-items:flex-start; padding:12px 14px; background:var(--wash); border-radius:10px; color:#1c5d4d; font-size:13px }
+.mg-dialog .mg-info svg { margin-top:2px }
+.mg-dialog .mg-expand { border-top:1px solid var(--line) }
+.mg-dialog .mg-expand[open] { padding-bottom:10px }
+.mg-dialog .mg-wrap { overflow-wrap:anywhere; word-break:normal; min-width:0 }
+.mg-dialog .mg-back { display:none }
+
+.mg-dialog .mg-pair { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.2fr); gap:10px }
+.mg-dialog .mg-pair label { margin:8px 0 0 }
+.mg-dialog .mg-pair select { padding-inline:7px }
+.mg-dialog .mg-card input,.mg-dialog .mg-card select { font-size:13px }
+.mg-dialog .mg-card>details:not([open]) summary { padding:6px 0 0 }
+.mg-dialog .mg-card>details[open] label { margin-top:0 }
+.mg-dialog .mg-review { display:grid; grid-template-columns:minmax(278px,1fr) minmax(0,1.7fr) }
+.mg-dialog .mg-overview { border:0; border-right:1px solid var(--line) }
+.mg-dialog .mg-row { display:flex; align-items:center; gap:8px; background:white; border-radius:10px; border:1px solid var(--line); margin:9px 0; padding-left:11px }
+.mg-dialog .mg-row.is-active { color:var(--green); background:#edf6f1; border-color:#508f80 }
+.mg-dialog .mg-row input { margin:0 }
+.mg-dialog .mg-row button { flex:1; min-width:0; padding:12px 8px 12px 0; justify-content:space-between; text-align:left; gap:8px }
+.mg-dialog .mg-row button:hover { background:transparent; color:var(--green) }
+.mg-dialog .mg-row button small { display:block; margin-top:5px }
+.mg-dialog .mg-row button b,.mg-dialog .mg-card>.mg-title b { min-width:0; font-weight:550 }
+.mg-dialog .mg-card>.mg-title b { flex:1 }
+.mg-dialog .mg-overview h4 { margin:12px 0 8px }
+.mg-dialog .mg-detail .mg-title>h3 { flex:1; min-width:120px }
+.mg-dialog .mg-state { padding:4px 10px; border-radius:16px; background:var(--wash); color:var(--green); font-size:13px }
+.mg-dialog .mg-state.mg-failed,.mg-dialog .mg-state.mg-blocked,.mg-dialog .mg-state.mg-uncertain { background:#ffece1; color:#953924 }
+.mg-dialog .mg-state.mg-skipped { background:#f2f3ee; color:#5f6865 }
+.mg-dialog .mg-destination,.mg-dialog .mg-repair { border-left:3px solid #bad7cc; margin:6px 0 12px; padding:6px 12px }
+.mg-dialog .mg-destination p { margin:3px 0; font-size:14px }
+.mg-dialog .mg-impact { margin-top:16px; padding-top:4px }
+.mg-dialog .mg-impact h3 { margin-bottom:10px }
+.mg-dialog .mg-repair { border:none; margin:0 0 8px; padding:0 }
+.mg-dialog .mg-repair :is(ins,del) { display:block; white-space:pre-wrap; padding:5px 8px; font:13px/1.65 ui-monospace,monospace; text-decoration:none }
+.mg-dialog .mg-repair ins { background:#e1f4e9; color:#145741 }
+.mg-dialog .mg-repair del { background:#fff0ea; color:#8c352a }
+.mg-dialog .mg-repair ins::before { content:'+ ' }
+.mg-dialog .mg-repair del::before { content:'− ' }
+.mg-dialog .mg-text { padding-top:14px; border-top:1px solid var(--line) }
+.mg-dialog .mg-text pre.ed-text { background:var(--quiet); border-radius:10px; padding:16px; font-size:14px }
+.mg-dialog .ed-result small { display:block }
+.mg-dialog .mg-review .ed-result .ed-link { margin-top:4px }
+.mg-list { overflow-wrap:anywhere; white-space:pre-wrap; padding-left:20px; margin:4px 0; line-height:1.7 }
+.mg-list li+li { margin-top:6px }
+.mg-confirm { max-height:35dvh; overflow:auto; background:var(--quiet); border-radius:8px; padding:12px 16px 12px 32px; font-size:14px }
+.mg-history .ed-record { display:flex; width:100%; align-items:center; justify-content:space-between; gap:14px; text-align:left; border:1px solid var(--line); border-radius:10px; padding:13px 16px; margin-bottom:8px }
+.mg-history .ed-record span { white-space:normal; overflow-wrap:anywhere }
+.mg-history .ed-record small { display:block; margin-top:4px }
+.mg-history .ed-record svg { color:var(--green) }
+@media(max-width:990px) {
+  .mg-modes button { padding-inline:9px; justify-content:center; text-align:center; gap:7px }
+  .mg-modes button small { display:none }
+  .mg-modes b { margin:0; font-size:14px }
+}
+@media(max-width:760px) {
+  dialog.mg-dialog { width:100vw; height:100dvh }
+  .mg-dialog .mg-columns,.mg-dialog .mg-review { display:block }
+  .mg-dialog .mg-back { display:inline-flex; margin-bottom:10px }
+  .mg-dialog .mg-overview { border:0; border-bottom:1px solid var(--line) }
+  .mg-dialog .mg-settings { border:0; border-top:1px solid var(--line) }
+  .mg-dialog .mg-settings .mg-section { padding:8px 0 16px }
+  .mg-dialog .mg-settings .mg-card { padding:9px 11px }
+  .mg-dialog .mg-nav { gap:3px 9px }
+  .mg-nav .ed-name { min-width:5em }
+  .mg-dialog .mg-nav .icon { min-width:27px; min-height:27px; padding:5px }
+  .mg-dialog .mg-nav .ed-link { gap:4px }
+  .mg-dialog .mg-nav .ed-link svg { display:none }
+  .mg-dialog .mg-nav .ed-badge { font-size:12px; padding:3px 6px }
+  .mg-modes { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; padding:10px var(--ed-pad) }
+  .mg-modes button { padding:10px 4px; gap:6px }
+  .mg-modes button svg { width:17px; height:17px }
+  .mg-dialog .mg-columns .mg-rows { max-height:36dvh; overflow:auto }
+  .mg-dialog .mg-text pre.ed-text { padding:12px }
+  .mg-dialog .mg-detail h3 { font-size:15px }
+}
+@media(max-height:580px) {
+  .mg-modes { display:flex; overflow:auto; gap:6px; padding:6px var(--ed-pad); scrollbar-width:thin }
+  .mg-modes button { padding:7px 10px; flex:none }
+  .mg-modes button svg,.mg-modes button small { display:none }
+  .mg-dialog .ed-actions { padding-block:6px; gap:4px }
+}

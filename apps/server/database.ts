@@ -6,6 +6,7 @@ import { librarySchema, permissionSchema } from '../../packages/storage/librarie
 import { jobSchema } from './jobs.ts'
 import { connectionSchema } from './connections.ts'
 import { preferenceSchema } from './preferences.ts'
+import { managementSchema } from './management.ts'
 import { editingSchema } from './editing.ts'
 import { writingSchema } from './writing.ts'
 import { researchSchema } from './research.ts'
@@ -25,7 +26,8 @@ const migrations = [
   connectionSchema,
   researchSchema,
   writingSchema + preferenceSchema,
-  editingSchema
+  editingSchema,
+  managementSchema
 ]
 
 export function openDatabase(directory: string) {

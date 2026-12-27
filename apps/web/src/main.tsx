@@ -11,6 +11,8 @@ import { StartWriting, type Begin } from './StartWriting.tsx'
 import { Writing } from './Writing.tsx'
 import type { WritingSummary } from '../../../packages/contracts/writing.ts'
 import { Preferences } from './Preferences.tsx'
+import { Management } from './Management.tsx'
+import type { ManageStart } from '../../../packages/contracts/management.ts'
 import { Editing } from './Editing.tsx'
 import type { EditRange } from '../../../packages/contracts/editing.ts'
 import { Research } from './Research.tsx'
@@ -18,7 +20,7 @@ import { Research } from './Research.tsx'
 const narrow = () => matchMedia('(max-width: 760px)').matches
 const modes = {edit:['编辑', PenLine], split:['分栏', Columns2], read:['阅读', BookOpen]} as const
 type Mode = keyof typeof modes
-type Panel = 'editing'|'beforeEdit'|'start'|'writing'|'preferences'|'new'|'history'|'tasks'|'conflict'|'copy'|'access'|'research'
+type Panel = 'management'|'beforeManage'|'editing'|'beforeEdit'|'start'|'writing'|'preferences'|'new'|'history'|'tasks'|'conflict'|'copy'|'access'|'research'
 
 function HistoryView({note, close, restore}: {note:Note, close:()=>void, restore?:(text:string)=>void}) {
   const [revisions,setRevisions] = useState<Revision[]>()
@@ -67,6 +69,9 @@ function Workspace({lib,libs,select,add,initial,flow,own,warning,changed,recent}
   const [start,setStart]=useState<Begin>(flow ?? {})
   const [selection,setSelection]=useState<EditRange>()
   const [resumeId,setResumeId]=useState<string>()
+  const [batch,setBatch]=useState<ManageStart>()
+  const [include,setInclude]=useState<string>()
+  const [published,setPublished]=useState<string>()
   const [latest,setLatest]=useState<WritingSummary>()
   const [sameTopic,setSameTopic]=useState(false)
   function resume(id?:string) {writing(sameTopic?{}:{id})}
@@ -114,6 +119,7 @@ function Workspace({lib,libs,select,add,initial,flow,own,warning,changed,recent}
     remember(item.id)
     setSelection(undefined)
     setNote(item)
+    setPublished(undefined)
     setDraft(item.text)
     setMessage('')
     setCurrent(undefined)
@@ -168,7 +174,7 @@ function Workspace({lib,libs,select,add,initial,flow,own,warning,changed,recent}
       const saved = await request<Note>('/notes/'+note.id, {text:draft}, note.version)
       setNote(saved)
       setMessage('已保存')
-      if (thenEdit) setPanel('editing')
+      if (thenEdit) setPanel(panel==='beforeManage'?'management':'editing')
     } catch(e) {
       if (e instanceof AppError && [412,404].includes(e.statusCode)) {
         setCurrent(undefined)
@@ -200,6 +206,42 @@ function Workspace({lib,libs,select,add,initial,flow,own,warning,changed,recent}
     close()
     void refresh().catch(e=>setError(problem(e)))
   }
+  function manage(includeId?:string) {
+    if (locked.current) return
+    setError('')
+    setResumeId(undefined)
+    setBatch(undefined)
+    setInclude(includeId)
+    setPanel(dirty?'beforeManage':'management')
+  }
+  async function leaveManagement(id?:string,work?:ManageStart) {
+    if (locked.current) return
+    locked.current=true
+    setMoving(true)
+    setError('')
+    close()
+    setBatch(undefined)
+    try {
+      const tree=await refresh()
+      const target=id??note?.id
+      if (target && tree.some(e=>e.id===target && e.kind==='note')) {
+        load(await request<Note>('/notes/'+target))
+        if (work) {
+          setBatch({...work,items:work.items.map(i=>i.noteId===id?{...i,editId:undefined,editVersion:undefined}:i)})
+          setResumeId(undefined)
+          setPanel('editing')
+        }
+      } else if (target) {
+        setSelection(undefined)
+        setNote(undefined)
+        setDraft('')
+        remember()
+        if (id) setError('笔记不在当前库中，文件列表已刷新。')
+      }
+      if (narrow()) setSide(!target)
+    } catch(e) {setError(problem(e))}
+    finally {locked.current=false;setMoving(false)}
+  }
   const create = ()=>guard(()=>setPanel('new'))
   const switchLib = (id:string)=>{if (id!==lib.id) guard(()=>select(id))}
   const edit = (text:string)=>{setDraft(text); setMessage('')}
@@ -209,7 +251,7 @@ function Workspace({lib,libs,select,add,initial,flow,own,warning,changed,recent}
       <Sidebar {...{lib,libs,entries,note,open,create}} select={switchLib} add={mode=>guard(()=>add(mode))}
         hide={()=>setSide(false)} jobs={()=>setPanel('tasks')} active={tasks.jobs.filter(live).length}
         research={()=>research()} begin={begin} writing={id=>guard(()=>resume(id))} latest={latest} sameTopic={sameTopic}
-        preferences={()=>setPanel('preferences')}
+        manage={()=>manage()} preferences={()=>setPanel('preferences')}
         access={()=>guard(()=>setPanel('access'))}
         refresh={()=>{setError(''); void refresh().then(()=>setMessage('已刷新文件列表')).catch(e=>setError(problem(e)))}}/>
     </>}
@@ -231,6 +273,10 @@ function Workspace({lib,libs,select,add,initial,flow,own,warning,changed,recent}
           {lib.writable && <button className="primary" disabled={!dirty||saving} onClick={()=>save()} aria-label="保存"><Save/><span>{saving?'保存中':'保存'}</span></button>}
         </>}
       </header>
+      {note && published===note.id && !dirty && <div className="catalog-offer">
+        <Check/><span>笔记已保存</span><button onClick={()=>manage(note.id)}>收录到目录</button>
+        <button className="icon" aria-label="关闭收录提示" onClick={()=>setPublished(undefined)}><X/></button>
+      </div>}
       {error && <div role="alert" className="notice"><AlertCircle/>{error}<button aria-label="关闭提示" onClick={()=>setError('')}><X/></button></div>}
       {note ? <>
         <div className={'panes '+mode}>
@@ -249,17 +295,20 @@ function Workspace({lib,libs,select,add,initial,flow,own,warning,changed,recent}
           {!side && <button className="outline" onClick={()=>setSide(true)}>查看文件</button>}
         </div>}
     </main>
+    {panel==='management' && <Management {...{lib,libs,entries}} noteId={note?.id} initialIncludeId={include}
+      initialBatch={batch} close={()=>void leaveManagement()} open={id=>void leaveManagement(id)}
+      edit={(id,work)=>void leaveManagement(id,work)}/>}
     {panel==='tasks' && <Tasks libraryId={lib.id} {...tasks} close={close}/>}
     {panel==='start' && <StartWriting lib={lib} close={close} open={(_,next)=>next.research?writing(next):research(next)}/>}
-    {panel==='writing' && <Writing {...{lib,entries,start,close}} saved={created} research={()=>research()}/>}
+    {panel==='writing' && <Writing {...{lib,entries,start,close}} saved={item=>{created(item);setPublished(item.id)}} research={()=>research()}/>}
     {panel==='preferences' && <Preferences lib={lib} close={close}/>}
-    {panel==='beforeEdit' && <Dialog title="先保存编辑器中的修改？" close={()=>!saving&&close()}>
-      <p>工作台将基于保存后的原文生成草稿。保存会在历史记录中保留当前磁盘版本。</p>
+    {(panel==='beforeEdit'||panel==='beforeManage') && <Dialog title="先保存编辑器中的修改？" close={()=>!saving&&close()}>
+      <p>{panel==='beforeManage'?'知识库管理将读取保存后的笔记。':'工作台将基于保存后的原文生成草稿。'}保存会在历史记录中保留当前磁盘版本。</p>
       {error && <p role="alert">{error}</p>}
       <footer><button disabled={saving} onClick={close}>返回编辑</button>
         <button disabled={saving} className="primary" onClick={()=>save(true)}>保存并继续</button></footer>
     </Dialog>}
-    {panel==='editing' && note && <Editing {...{lib,note,entries,selection,resumeId}} close={()=>{setResumeId(undefined);close()}}
+    {panel==='editing' && note && <Editing {...{lib,note,entries,selection,resumeId}} batchGoal={batch?.goal} close={()=>{setResumeId(undefined);if (batch) setPanel('management');else close()}}
       research={id=>research({},id)} saved={next=>{
         load(next)
         setError('')
