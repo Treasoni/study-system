@@ -36,6 +36,8 @@ class DistributionTests(unittest.TestCase):
         shutil.copytree(ROOT/"src/updates",self.upstream/"src/updates",
                         ignore=shutil.ignore_patterns("__pycache__"))
         (self.upstream/"README.md").write_text("style\nline2\nline3\ncheck\n")
+        # Mirror the real upstream checkout. Git normalizes Windows CRLF files before bundling.
+        shutil.copy2(ROOT/".gitattributes",self.upstream/".gitattributes")
         shutil.copy2(ROOT/".gitignore",self.upstream/".gitignore")
         (self.upstream/".learnings").mkdir()
         (self.upstream/".learnings/LEARNINGS.md").write_text("# Template")

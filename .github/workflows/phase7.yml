@@ -1,6 +1,13 @@
 name: Verify reviewed Study System candidates
 
 on:
+  # Only an explicit review or a change to this check starts the native matrix.
+  push:
+    branches: [feature/visual-app]
+    paths:
+      - .github/phase7-review.json
+      - .github/workflows/phase7.yml
+      - tests/check-upgrade.mjs
   workflow_dispatch:
     inputs:
       manifest_sha256:
@@ -26,12 +33,13 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     env:
-      REVIEWED: ${{ inputs.manifest_sha256 }}
+      MANUAL_SHA: ${{ inputs.manifest_sha256 }}
       TARGET: ${{ matrix.target }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '24.15.0'
@@ -41,9 +49,19 @@ jobs:
       - name: Check reviewed source before installing dependencies
         shell: bash
         run: |
-          [[ "$REVIEWED" =~ ^[a-f0-9]{64}$ ]] || exit 1
-          npm run app:candidate -- prepare --ref HEAD --out ../review
-          npm run app:candidate -- verify --snapshot ../review --sha256 "$REVIEWED"
+          if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
+            revision=$(node -p "require('./.github/phase7-review.json').commit")
+            digest=$(node -p "require('./.github/phase7-review.json').sha256")
+          else
+            revision="$GITHUB_SHA"
+            digest="$MANUAL_SHA"
+          fi
+          [[ "$revision" =~ ^[a-f0-9]{40}$ && "$digest" =~ ^[a-f0-9]{64}$ ]] || exit 1
+          git merge-base --is-ancestor "$revision" HEAD
+          npm run app:candidate -- prepare --ref "$revision" --out ../review
+          npm run app:candidate -- verify --snapshot ../review --sha256 "$digest"
+          echo "REVIEWED=$digest" >> "$GITHUB_ENV"
+          echo "SOURCE_REVISION=$revision" >> "$GITHUB_ENV"
       - name: Install NSIS if missing
         if: runner.os == 'Windows'
         shell: pwsh
@@ -51,19 +69,58 @@ jobs:
           if (!(Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) {
             choco install nsis --yes --no-progress
           }
-      - name: Run platform checks
-        run: |
-          npm run app:setup
-          npm run app:build
-          npm run app:test
       - name: Exercise packaged application or image
         shell: bash
         run: |
           npm run app:candidate -- build --snapshot ../review --sha256 "$REVIEWED" --target "$TARGET" --out ../candidate
           npm run app:acceptance -- inspect ../candidate
+          if [[ "$TARGET" == docker ]]; then cat ../candidate/image.json; else cat ../candidate/study-acceptance.json; fi
       - uses: actions/upload-artifact@v4
         with:
-          name: study-${{ matrix.target }}-${{ github.sha }}
+          name: study-${{ matrix.target }}-${{ env.SOURCE_REVISION }}
           path: ../candidate/
           if-no-files-found: error
           retention-days: 7
+      - name: Check actual Windows user installation on the disposable runner
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $base = Join-Path $env:LOCALAPPDATA 'Programs\Study System'
+          $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'Study System.lnk'
+          if ((Test-Path $base) -or (Test-Path $shortcut)) { throw 'Not a fresh profile' }
+          $installer = Get-Item ..\candidate\*.exe
+          $install = Start-Process $installer.FullName -ArgumentList '/S' -PassThru -Wait
+          if ($install.ExitCode -ne 0) { throw 'Per-user installer failed' }
+          $registered = Get-ItemPropertyValue 'HKCU:\Software\StudySystem' -Name Current
+          if ((Split-Path $registered) -ne $base) { throw 'Unexpected install directory' }
+          $exe = Join-Path $registered 'Study System.exe'
+          $target = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut).TargetPath
+          if ($target -ne $exe) { throw 'Start menu shortcut mismatch' }
+          $profileDir = Join-Path $env:RUNNER_TEMP '全新安装 测试库'
+          New-Item -Type Directory -Path $profileDir | Out-Null
+          $test = Start-Process $exe -ArgumentList @('--study-smoke', ('--user-data-dir="' + $profileDir + '"')) -PassThru -Wait
+          if ($test.ExitCode -ne 0) { throw 'Installed executable failed' }
+          $result = Get-Content -Raw (Join-Path $profileDir 'study-acceptance.json') | ConvertFrom-Json
+          if (!$result.packaged -or $result.operations.Count -ne 9) { throw 'Missing evidence' }
+          $principal = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
+          Write-Host "HKCU and Start menu verified. Administrator token:" $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+          $result | ConvertTo-Json -Compress
+      - name: Check the reviewed application in a separate clean copy
+        if: ${{ !cancelled() && env.REVIEWED != '' }}
+        shell: bash
+        run: |
+          node -e "require('node:fs').cpSync('../review/source','../platform',{recursive:true})"
+          cd ../platform
+          npm run app:setup
+          npm run app:build
+          npm run app:test
+      - name: Exercise upgrade, cancellation, rollback and restored attachments
+        if: ${{ !cancelled() && env.REVIEWED != '' }}
+        shell: bash
+        run: |
+          git archive --format=tar --output=../prior.tar 2d579bacded1ac2606ea28a37e93ada036e3048e apps/server apps/worker apps/shared packages src apps/package.json package.json
+          mkdir ../platform/upgrade-test
+          cp tests/check-upgrade.mjs ../platform/upgrade-test/
+          cd ../platform
+          node upgrade-test/check-upgrade.mjs
