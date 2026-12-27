@@ -321,10 +321,13 @@ for (const mode of ['manual','auto']) test(mode+' consolidation checks the plan,
   exclude('C','用户要求独立保留')
   const draft='consolidation/'+id+'/merge_draft.md'
   const target=join(workspace,'主笔记.md')
+  const canonicalWorkspace=process.platform==='win32' ? realpathSync.native(workspace) : realpathSync(workspace)
   const deliver=target=>save('delivery_plan.json',JSON.stringify({items:[{draft,target}]}))
   deliver(b)
   run('confirm',2,'不能改原文',/目标重复|保留原文/)
-  deliver(target)
+  // The Python-generated draft and planned target use expanded names. The CLI
+  // receives the original workspace alias for both --state and --to.
+  deliver(join(canonicalWorkspace,'主笔记.md'))
   approve(2)
   start(3)
   const folder = cmd('group','--prepare',id).review

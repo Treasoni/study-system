@@ -2,19 +2,20 @@ import fs from 'node:fs'
 import { dirname } from 'node:path'
 import { load } from 'js-yaml'
 import { absolute, child, digest, ensure, read, save, sha, stat, within } from '../migration/storage.mjs'
-import { deliveryFor } from './delivery.mjs'
+import { deliveryFor, deliveryPath } from './delivery.mjs'
 
 const receipt = root => child(root,'output/publication.json')
 export const mocReceipt = 'output/moc-publication.json'
 
 export function publicationContext(state,draft,target,moc=false) {
-  const text = fs.readFileSync(absolute(state),'utf8')
+  state = deliveryPath(state)
+  const text = fs.readFileSync(state,'utf8')
   const meta = load(text.split(/\r?\n---\r?\n/,1)[0])
   const learning = meta.workflow_id==='learning-note-flow'
   const phase = learning ? (moc?'P7':'P6') : 'P5'
   ensure(meta.review_contract===1 && meta.current_phase===phase && meta.current_status==='in_progress' &&
     text.split(/\r?\n/).includes('> ['+phase+'] 🔲 进行中'),'请先启动新版工作流 '+phase)
-  const root = child(dirname(dirname(absolute(state))),meta.project_slug)
+  const root = child(dirname(dirname(state)),meta.project_slug)
   let file, note
   if (phase==='P6') {
     ensure(child(root,'output/final_note.md')===draft,'只能发布当前运行的工作区成稿')
@@ -100,6 +101,7 @@ export function verifyPublication(root,meta,content,mocRecord) {
     ensure(!mocRecord,'仅工作区交付请跳过 P7')
     return
   }
+  root = deliveryPath(root)
   const file = receipt(root)
   ensure(stat(file)?.isFile(),'缺少发布回执，请用 note:publish --state 成功发布后再完成 P6')
   const {kind,plan} = read(file)

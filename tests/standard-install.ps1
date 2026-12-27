@@ -1,6 +1,8 @@
 # Run as a fresh, non-admin test account on a disposable Windows runner.
 param([Parameter(Mandatory)][string]$ExpectedSid, [Parameter(Mandatory)][string]$ExpectedHash)
 $ErrorActionPreference = 'Stop'
+# Report the failing line even if profile initialization failed before the trace.
+trap { exit (100 + $_.InvocationInfo.ScriptLineNumber) }
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $principal = [Security.Principal.WindowsPrincipal]::new($identity)
 if ($identity.User.Value -ne $ExpectedSid -or
@@ -8,18 +10,19 @@ if ($identity.User.Value -ne $ExpectedSid -or
     throw 'A fresh standard profile is required.'
 }
 
-# CreateProcessWithLogon can inherit the parent's TEMP and profile variables.
-# Use only the home and known folders assigned to the actual process identity.
-$env:USERPROFILE = [Environment]::GetFolderPath('UserProfile')
-$env:LOCALAPPDATA = [Environment]::GetFolderPath('LocalApplicationData')
-$env:APPDATA = [Environment]::GetFolderPath('ApplicationData')
+# Resolve the profile by SID before calling APIs that expand inherited variables.
+$key = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\$ExpectedSid"
+$env:USERPROFILE = Get-ItemPropertyValue -LiteralPath $key -Name ProfileImagePath
 $env:USERNAME = $identity.Name.Split('\')[-1]
 if ((Split-Path $env:USERPROFILE -Leaf) -ne $env:USERNAME) { throw 'Wrong user profile' }
-$env:TEMP = $env:TMP = Join-Path $env:LOCALAPPDATA 'Temp'
-[IO.Directory]::CreateDirectory($env:TEMP) | Out-Null
-Set-Location $env:USERPROFILE
 $trace = Join-Path $env:USERPROFILE 'install-stage.txt'
 'profile' | Set-Content $trace
+$env:LOCALAPPDATA = Join-Path $env:USERPROFILE 'AppData\Local'
+$env:APPDATA = Join-Path $env:USERPROFILE 'AppData\Roaming'
+$env:TEMP = Join-Path $env:LOCALAPPDATA 'Temp'
+$env:TMP = $env:TEMP
+[IO.Directory]::CreateDirectory($env:TEMP) | Out-Null
+Set-Location $env:USERPROFILE
 $setup = Join-Path $PSScriptRoot 'setup.exe'
 if ((Get-FileHash -Algorithm SHA256 $setup).Hash -ne $ExpectedHash) { throw 'Installer changed' }
 $base = Join-Path $env:LOCALAPPDATA 'Programs\Study System'

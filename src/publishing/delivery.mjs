@@ -1,5 +1,19 @@
-import { dirname, isAbsolute, join } from 'node:path'
-import { absolute, child, ensure, key, sha, within } from '../migration/storage.mjs'
+import { realpathSync } from 'node:fs'
+import { dirname, isAbsolute, join, relative } from 'node:path'
+import { absolute, child, ensure, key, sha, stat, within } from '../migration/storage.mjs'
+
+// Use one spelling for Python's expanded paths and Windows 8.3 aliases.
+// Check every component for links first. A planned target may not exist yet.
+export function deliveryPath(name) {
+  const path = absolute(name)
+  if (process.platform!=='win32') return path
+  let parent = path
+  while (!stat(parent)) {
+    ensure(parent!==dirname(parent),'交付根目录不可用 '+name)
+    parent = dirname(parent)
+  }
+  return join(realpathSync.native(parent),relative(parent,path))
+}
 
 // One decision per distinct output (merge -> one, split -> many).
 export function deliveries(root,plan,drafts) {
@@ -8,6 +22,7 @@ export function deliveries(root,plan,drafts) {
     return []
   }
   ensure(plan.mode===undefined && Array.isArray(plan.items),'delivery_plan.json 需指定 workspace-only 或 items')
+  root = deliveryPath(root)
   const targets = new Set()
   const expected = new Set(drafts ?? plan.items.map(i=>i.draft))
   const external = []
@@ -15,7 +30,7 @@ export function deliveries(root,plan,drafts) {
     ensure(expected.delete(draft),'交付草稿重复或不在计划中 '+draft)
     if (target==='workspace-only') continue
     ensure(typeof target==='string' && isAbsolute(target) && target.endsWith('.md'),'请指定绝对交付路径 '+draft)
-    const to = absolute(target)
+    const to = deliveryPath(target)
     ensure(!within(root,to) && !within(join(dirname(root),'workflow-runs'),to) &&
       !targets.has(key(to)),'交付目标重复或与运行目录冲突 '+to)
     targets.add(key(to))

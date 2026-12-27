@@ -136,12 +136,23 @@ jobs:
             $hash = (Get-FileHash packaging\candidates\native\*.exe -Algorithm SHA256).Hash
             Copy-Item packaging\candidates\native\*.exe (Join-Path $shared 'setup.exe')
             Copy-Item tests\standard-install.ps1 $shared
-            $argsList = @('-NoLogo','-NoProfile','-NonInteractive','-File','.\standard-install.ps1',$account.SID.Value,$hash)
-            $pwsh = Join-Path $PSHOME 'pwsh.exe'
-            $test = Start-Process $pwsh -WorkingDirectory $shared -Credential $credential -LoadUserProfile -ArgumentList $argsList -PassThru -Wait
+            # Let Windows build the new user's environment. Do not copy the runner's profile.
+            $start = [Diagnostics.ProcessStartInfo]::new((Join-Path $PSHOME 'pwsh.exe'))
+            $start.WorkingDirectory = $shared
+            $start.UseShellExecute = $false
+            $start.UserName = $name
+            $start.Domain = $env:COMPUTERNAME
+            $start.Password = $credential.Password
+            $start.LoadUserProfile = $true
+            $script = Join-Path $shared 'standard-install.ps1'
+            foreach ($arg in @('-NoLogo','-NoProfile','-NonInteractive','-File',$script,$account.SID.Value,$hash)) {
+              $start.ArgumentList.Add($arg)
+            }
+            $test = [Diagnostics.Process]::Start($start)
+            $test.WaitForExit()
             $homeDir = (Get-CimInstance Win32_UserProfile -Filter "SID='$($account.SID.Value)'").LocalPath
             $stage = Get-Content -LiteralPath (Join-Path $homeDir 'install-stage.txt') -ErrorAction SilentlyContinue
-            if ($stage -ne 'verified') { throw "Standard profile failed. Last checkpoint: $stage. Shell result: $($test.ExitCode)" }
+            if ($test.ExitCode -ne 0 -or $stage -ne 'verified') { throw "Standard profile failed. Last checkpoint: $stage. Shell result: $($test.ExitCode)" }
             Write-Host 'Fresh standard user, per-user installation and nine operations passed.'
           } finally {
             Remove-LocalUser -SID $account.SID

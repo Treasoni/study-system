@@ -5,7 +5,8 @@ import fs from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { validate } from '../quality/markdown.mjs'
-import { absolute, digest, ensure, portableName, stat } from '../migration/storage.mjs'
+import { deliveryPath } from './delivery.mjs'
+import { digest, ensure, portableName, stat } from '../migration/storage.mjs'
 import { publish, verifyInputs } from './atomic.mjs'
 import { planReferences } from './references.mjs'
 
@@ -23,7 +24,7 @@ try {
   }})
   ensure(positionals.length===1 && values.to?.endsWith('.md'),
     '用法：npm run note:publish -- <草稿.md> --to <目标.md> [--baseline 编辑前副本] [--source-root <来源目录>] [--vault <库根目录>] [--state 运行文件 [--moc]] [--use-target 关联笔记] [--confirm 审阅码] [--replace 原文码]')
-  const draft=absolute(positionals[0]), target=absolute(values.to)
+  const draft=deliveryPath(positionals[0]), target=deliveryPath(values.to)
   ensure(draft!==target && stat(draft)?.isFile() && stat(dirname(target))?.isDirectory(),'草稿与目标须不同，目标父目录须存在')
   ensure(portableName(basename(target)),'目标文件名不兼容，请调整名称')
   ensure(!values.moc || values.state,'--moc 需要指定 --state')
@@ -31,10 +32,11 @@ try {
   const context = values.state ? getContext(values.state) : null
   const original = stat(target) ? digest(target) : undefined
   if (values.baseline!==undefined) {
-    const baseline = absolute(values.baseline)
+    const baseline = deliveryPath(values.baseline)
     ensure(baseline!==target && digest(baseline)===original,'原文自编辑开始后已变化，请重新融合最新版本')
   }
   const text=fs.readFileSync(draft,'utf8')
+  for (const option of ['vault','source-root']) if (values[option]) values[option]=deliveryPath(values[option])
   const plan=planReferences(text,draft,target,values)
   const issues=await validate(plan.body)
   for (const issue of issues) console.error(issue.level,issue.line,issue.reason,issue.fix)
