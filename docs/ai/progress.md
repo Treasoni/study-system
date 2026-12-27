@@ -54,7 +54,7 @@ AI-10 的客户端实测等待独立测试库注册。Windows 和 Linux 的实�
 
 ## 验证记录
 
-- AI-24 在 macOS ARM64 开发环境、独立临时库与 MLX LM 0.32.2 的 Qwen2.5-1.5B-Instruct-4bit 上复测[原案例](../phase7-acceptance/evidence/provider-report.md)。青禾站材料全自动生成 361 个非空白字符的样稿、采样间隔与核实缺项两章及复核，保留 08:15 待核实和确认前不得补写的限制。开关练习各调用 4 次，均在确认保存后重启核对一致。追加含固定支架和相同曝光条件的摄影对照材料，默认设置生成 388 个非空白字符的样稿并保存重开。回顾与第二章局部重复，已用真实输出复核界面提示的定位。
+- AI-24 在 macOS ARM64 开发环境、独立临时库与 MLX LM 0.32.2 的 Qwen2.5-1.5B-Instruct-4bit 上复测[原案例](https://github.com/Treasoni/study-system/blob/0d7671e3de63aff69cb59ea61e7782290bde7fad/docs/phase7-acceptance/evidence/provider-report.md)。青禾站材料全自动生成 361 个非空白字符的样稿、采样间隔与核实缺项两章及复核，保留 08:15 待核实和确认前不得补写的限制。开关练习各调用 4 次，均在确认保存后重启核对一致。追加含固定支架和相同曝光条件的摄影对照材料，默认设置生成 388 个非空白字符的样稿并保存重开。回顾与第二章局部重复，已用真实输出复核界面提示的定位。
 - AI-24 模型对未注明版本的依据返回待核实，保留原稿。提供含 2.1 版的规范后，模型仅建议将三十分钟改成十五分钟，引用 S1。两次各调用一次。确认后写回，重开和历史恢复均通过。
 - AI-24 从本机 SearXNG 以 `site:docs.searxng.org search API format json` 检索到公开文档，读取 2,191 个字符并复核重启记录。原词 `SearXNG` 最后复测时上游限流，应用提示暂不可用、没有归档摘要。单独回放已知候选网址并走真实网页读取，逐页授权解析后从过短的首页切换至项目公开仓库，取得 2,400 个字符并在重启后比对通过。此回放仅验证网页取证与恢复。
 - AI-24 `npm run app:build`、`npm run app:test`（195 项通过，1 项 Windows 专用跳过）、`npm run app:e2e`、`node apps/web/writing-e2e.mjs --recovery` 和 `npm run app:smoke` 通过。增加局部重复提示后重跑构建、应用测试、两条写作界面流程与桌面自检。`npm test` 通过 49 项 Python、89 项 Node 与仓库维护检查。
