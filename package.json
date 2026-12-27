@@ -13,10 +13,12 @@
   "scripts": {
     "app:setup": "npm --prefix apps ci --ignore-scripts --no-audit --no-fund",
     "app:build": "npm --prefix apps run build",
+    "app:server": "node apps/server/self-host.ts",
+    "app:docker": "node packaging/server/smoke.mjs",
     "app:start": "node apps/server/main.ts",
     "app:desktop": "npm --prefix apps run desktop",
     "app:test": "npm --prefix apps run test",
-    "app:e2e": "node apps/web/e2e.mjs && node apps/web/research-e2e.mjs && node apps/web/writing-e2e.mjs && node apps/web/editing-e2e.mjs && node apps/web/management-e2e.mjs",
+    "app:e2e": "node apps/web/e2e.mjs && node apps/web/research-e2e.mjs && node apps/web/writing-e2e.mjs && node apps/web/editing-e2e.mjs && node apps/web/management-e2e.mjs && node apps/web/remote-e2e.mjs",
     "app:smoke": "node apps/desktop/smoke.mjs",
     "app:pack:mac": "node packaging/desktop/phase1.mjs",
     "phase1": "npm run app:build && npm run app:start --",

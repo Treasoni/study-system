@@ -12,7 +12,7 @@ import { request, problem } from './client.ts'
 import { Dialog } from './Library.tsx'
 import './preferences.css'
 
-const scopeLabel = {library:'当前知识库',instance:'本机的所有库'}
+const scopeLabel = {library:'当前知识库',instance:'当前工作区的所有库'}
 function update(input:Overrides,key:PreferenceKey,value:string) {
   const choices={...input}
   if (value) Object.assign(choices,{[key]:value})
@@ -79,7 +79,7 @@ function Suggestions({profile}:{profile:Profile}) {
       <p>你在这个库的三个不同任务中连续选择了这项写法。</p>
       <div className="pref-actions">
         <button type="button" className="primary" disabled={busy} onClick={()=>commit({action:'accept',id,scope:'library'},'已在当前库记住这项写法。')}>记在这个库</button>
-        <button type="button" className="outline" disabled={busy} onClick={()=>commit({action:'accept',id,scope:'instance'},'已设为本机通用写法，已有的库设置优先。')}>本机所有库通用</button>
+        <button type="button" className="outline" disabled={busy} onClick={()=>commit({action:'accept',id,scope:'instance'},'已设为工作区通用写法，已有的库设置优先。')}>工作区所有库通用</button>
         <button type="button" disabled={busy} onClick={()=>commit({action:'dismiss',id},'已忽略这一次建议。')}>这次算了</button>
         <button type="button" disabled={busy} onClick={()=>commit({action:'mute',id},'已关闭本库关于「'+labels[key]+'」的提醒。')}>不再建议</button>
       </div>
@@ -193,7 +193,7 @@ export function WritingChoices({lib,value,onChange,snapshot,disabled,reviewLocke
         <p>记住{selected.map(k=>'「'+optionLabel(k,value[k]!)+'」').join('、')}，替换所选范围的同项设置。当前库的选择始终优先。</p>
         <div className="pref-actions">
           <button type="button" className="primary" onClick={()=>save('library')}>记在这个库</button>
-          <button type="button" className="outline" onClick={()=>save('instance')}>本机所有库通用</button>
+          <button type="button" className="outline" onClick={()=>save('instance')}>工作区所有库通用</button>
         </div>
       </>}
     </div>}
@@ -316,7 +316,7 @@ export function Preferences({lib,close}:{lib:Library,close:()=>void}) {
         const from=info.effective.sources[key].scope
         const effective=optionLabel(key,info.effective.values[key])
         const inherited=scope==='library' ? info.rules.find(r=>r.scope==='instance' && r.key===key && r.enabled):undefined
-        const fallback=inherited?optionLabel(key,inherited.value)+' · 本机通用':optionLabel(key,defaults[key])+' · 默认'
+        const fallback=inherited?optionLabel(key,inherited.value)+' · 工作区通用':optionLabel(key,defaults[key])+' · 默认'
         const pending=saved && (confirm===saved.id+'delete' || confirm===saved.id+'move')
         const deleting=saved && confirm===saved.id+'delete'
         return <div key={key} className="pref-row">

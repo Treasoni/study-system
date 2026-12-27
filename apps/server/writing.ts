@@ -312,7 +312,7 @@ export function registerWriting(app:FastifyInstance, db:DatabaseSync, libraries:
       version:0,createdAt:Date.now(),updatedAt:Date.now(),status:'draft',step:'outline',
       approved:0,chapterCount:0,total:0,chapters:[],calls:0,maxCalls:8,tokens:null,mastery:{},
       duplicates:[],checkLibrary:false,checkedNotes:0,searchTruncated:false,
-      message:'选段已存为本机草稿。可直接整理，也可以用 AI 生成大纲。'
+      message:'选段已存为草稿。可直接整理，也可以用 AI 生成大纲。'
     }
     persist(w,request)
     return res.code(201).send(w)
@@ -362,7 +362,7 @@ export function registerWriting(app:FastifyInstance, db:DatabaseSync, libraries:
       w.checkLibrary=data.checkLibrary
     }
     checkDuplicates(w,libraries)
-    w.message='本机草稿已更新。'
+    w.message='工作区草稿已更新。'
   }
 
   function act(w:Writing,d:WritingAction) {

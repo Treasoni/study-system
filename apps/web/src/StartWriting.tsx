@@ -31,6 +31,7 @@ export function StartWriting({lib,sample,initialGoal,close,open,taken=[]}:Props)
   const [discard,setDiscard]=useState(false)
   const [created,setCreated]=useState<Library>()
   const [createKey]=useState(()=>crypto.randomUUID())
+  const retry=useRef<{fingerprint:string,key:string}|undefined>(undefined)
   const picker=useRef<HTMLInputElement>(null)
   const mounted=useRef(true)
   useEffect(()=>()=>{mounted.current=false},[])
@@ -62,10 +63,15 @@ export function StartWriting({lib,sample,initialGoal,close,open,taken=[]}:Props)
       const library=lib ?? created ?? await request<Library>('/libraries',{name,kind:'managed',sample:sample||undefined},undefined,createKey)
       setCreated(library)
       if (!hasMaterial) return open(library,{initialGoal:question})
-      let record=await request<Research>('/research',{
+      const input={
         libraryId:library.id,goal:question,mode:'selected',materials:[material],readingOrder:true,
         maxCalls:1,timeoutMs:30000,allowWeb:false,shareWithModel:false
-      })
+      }
+      // A disconnect may occur after submission or during the progress checks.
+      const bytes=new TextEncoder().encode(JSON.stringify(input))
+      const fingerprint=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)).join('-')
+      if (retry.current?.fingerprint!==fingerprint) retry.current={fingerprint,key:crypto.randomUUID()}
+      let record=await request<Research>('/research',input,undefined,retry.current.key)
       for (let i=0; i<80 && record.status==='running';i++) {
         await new Promise(resolve=>setTimeout(resolve,200))
         if (!mounted.current) return
@@ -76,7 +82,7 @@ export function StartWriting({lib,sample,initialGoal,close,open,taken=[]}:Props)
     finally {setBusy(false)}
   }
   return <Dialog title={sample?'试写一篇夜景笔记':'写笔记'} close={cancel}>
-    <p className="help">保存在本机「{name}」{lib?.writable===false?'的草稿区，原目录只读':''}。{sample?'示例与自己的笔记分开放。':'整理选段无需密钥。'}</p>
+    <p className="help">保存在「{name}」{lib?.writable===false?'的草稿区，原目录只读':''}。{sample?'示例与自己的笔记分开放。':'整理选段无需密钥。'}</p>
     <fieldset className="start-writing" disabled={busy}>
       <label>今天想学什么？<input autoFocus maxLength={500} placeholder="有材料时可以留空" value={goal} onChange={e=>setGoal(e.target.value)}/></label>
       <details>

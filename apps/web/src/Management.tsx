@@ -10,7 +10,7 @@ import './editing.css'
 import './management.css'
 
 type Props={
-  lib:Library, libs:Library[], entries:Entry[], noteId?:string, initialIndexId?:string, initialIncludeId?:string, initialBatch?:ManageStart,
+  lib:Library, libs:Library[], entries:Entry[], noteId?:string, initialIndexId?:string, initialIncludeId?:string, initialBatch?:ManageStart, initialTask?:ManageTask,
   close:()=>void, open:(noteId:string)=>void, edit:(noteId:string,batch:ManageStart)=>void
 }
 
@@ -21,13 +21,13 @@ const status={
 const endpoint='/management'
 const path=(id:string)=>endpoint+'/'+encodeURIComponent(id)
 
-export function Management({lib,libs,entries,initialIndexId,initialIncludeId,initialBatch,close,open,edit}:Props) {
+export function Management({lib,libs,entries,initialIndexId,initialIncludeId,initialBatch,initialTask,close,open,edit}:Props) {
   const [config,setConfig]=useState<ManageStart>(()=>initialBatch??({
     libraryId:lib.id,mode:initialIndexId||initialIncludeId?'index':'import',indexId:initialIndexId,
     items:initialIncludeId&&initialIncludeId!==initialIndexId?[{noteId:initialIncludeId}]:[]
   }))
   const [drafts,setDrafts]=useState<Partial<Record<ManageMode,ManageStart>>>({})
-  const [task,setTask]=useState<ManageTask>()
+  const [task,setTask]=useState<ManageTask|undefined>(initialTask)
   const [history,setHistory]=useState<ManageSummary[]>()
   const [operation,setOperation]=useState<Operation>()
   const [discard,setDiscard]=useState<()=>void>()

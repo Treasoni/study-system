@@ -5,10 +5,11 @@ import { isIP } from 'node:net'
 import ipaddr from 'ipaddr.js'
 import { AppError } from '../../packages/contracts/index.ts'
 
+export const searchEndpoint = 'http://searxng:8080/search'
 export type NetworkRequest = {
   url: URL
   signal: AbortSignal
-  purpose: 'page' | 'public' | 'configured'
+  purpose: 'page' | 'public' | 'configured' | 'sidecar'
   headers?: Record<string, string>
   body?: string
 }
@@ -48,8 +49,10 @@ export function publicURL(input: string) {
 async function resolve(req: NetworkRequest) {
   const {url, purpose, signal} = req
   if (purpose === 'page') publicURL(url.href)
-  const privateService = purpose === 'configured'
-  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && (purpose === 'page' || privateService && loopback(url)))) throw forbidden()
+  const sidecar = purpose === 'sidecar'
+  if (sidecar && (url.origin + url.pathname !== searchEndpoint || req.body || req.headers?.Authorization)) throw forbidden()
+  const privateService = purpose === 'configured' || sidecar
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && (purpose === 'page' || sidecar || privateService && loopback(url)))) throw forbidden()
   if (url.username || url.password) throw forbidden()
   const host = hostname(url)
   if (privateService && host === 'localhost') return '127.0.0.1'

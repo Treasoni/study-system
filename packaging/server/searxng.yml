@@ -1,0 +1,9 @@
+use_default_settings:
+  engines:
+    # No Tor proxy or operator contact is configured for the private sidecar.
+    remove: [ahmia, torch, wikipedia, wikidata, openstreetmap]
+server:
+  limiter: false
+  public_instance: false
+search:
+  formats: [html, json]

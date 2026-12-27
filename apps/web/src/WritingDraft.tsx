@@ -116,7 +116,7 @@ export function Draft({item,lib,busy,act,deliver,changed,model,error}:Controls &
     </div>
     {error}
     <footer className="wr-actions">
-      <small role="status">{missing || (modified?'有未暂存的修改':saved?'草稿已暂存':'仅保存在本机工作区')}</small>
+      <small role="status">{missing || (modified?'有未暂存的修改':saved?'草稿已暂存':'仅保存在当前工作区')}</small>
       <button disabled={busy||!!missing} onClick={()=>commit()}><Save/>暂存草稿</button>
       <button disabled={busy||!!missing} className="outline" onClick={()=>commit(model)}><Sparkles/>用 AI 写作</button>
       <button disabled={busy||!!missing} className="primary" onClick={()=>commit(deliver)}>预览与保存</button>

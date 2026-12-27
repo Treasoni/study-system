@@ -3,6 +3,7 @@ import { lstatSync, mkdirSync, realpathSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { librarySchema, permissionSchema } from '../../packages/storage/libraries.ts'
+import { deviceSchema } from './owner.ts'
 import { jobSchema } from './jobs.ts'
 import { connectionSchema } from './connections.ts'
 import { preferenceSchema } from './preferences.ts'
@@ -27,7 +28,8 @@ const migrations = [
   researchSchema,
   writingSchema + preferenceSchema,
   editingSchema,
-  managementSchema
+  managementSchema,
+  deviceSchema
 ]
 
 export function openDatabase(directory: string) {

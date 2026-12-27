@@ -4,7 +4,9 @@ import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { test } from 'node:test'
 import { createServices, normalizeConnection, services } from '../../apps/server/providers.ts'
-import { publicURL, type NetworkRequest } from '../../apps/server/transport.ts'
+import { DatabaseSync } from 'node:sqlite'
+import { connectionSchema, Connections } from '../../apps/server/connections.ts'
+import { publicURL, searchEndpoint, transport, type NetworkRequest } from '../../apps/server/transport.ts'
 import { AppError } from '../../packages/contracts/index.ts'
 
 const openai = normalizeConnection({kind:'openai', model:'test-model'})
@@ -188,4 +190,38 @@ test('loopback HTTP confirms actual generation, cancellation, deadline, byte lim
   await assert.rejects(request, {code:'CANCELLED'})
   await assert.rejects(generate('/wait',AbortSignal.timeout(100)), {code:'TIMEOUT'})
   assert.ok(!paths.includes('/unapproved'))
+})
+
+test('server search preset stays isolated from saved settings and public page fetching', async()=>{
+  const db=new DatabaseSync(':memory:')
+  try {
+    db.exec(connectionSchema)
+    const saved=new Connections(db)
+    const original=await saved.save(searxng)
+    const provider=new Connections(db,undefined,true)
+    const [preset]=provider.list()
+    assert.equal(preset.managed,true)
+    assert.equal(preset.endpoint,searchEndpoint)
+    assert.equal(preset.hasKey,false)
+    await assert.rejects(provider.save(searxng),{code:'DEPLOYMENT_SEARCH'})
+    assert.throws(()=>provider.confirmed('searxng',original.configId),{code:'PROVIDER_CHANGED'})
+    assert.deepEqual(saved.list(),[original])
+    const config=provider.confirmed('searxng',preset.configId)
+    const mock=createServices(async req=>{
+      assert.equal(req.purpose,'sidecar')
+      assert.equal(req.url.origin+req.url.pathname,searchEndpoint)
+      assert.equal(req.url.searchParams.get('format'),'json')
+      assert.equal(req.url.searchParams.get('q'),'光圈')
+      assert.equal(req.headers?.Authorization,undefined)
+      return json({results:[link]})
+    },true)
+    assert.deepEqual(await mock.search(config,'','光圈',signal),{links:[link],tokens:null})
+    await assert.rejects(mock.search(config,key,'光圈',signal),{code:'PROVIDER_INVALID'})
+    await assert.rejects(services.search(config,'','光圈',signal),{code:'PROVIDER_INVALID'})
+    await assert.rejects(mock.search({...config,endpoint:searchEndpoint+'/other'},'','光圈',signal),{code:'PROVIDER_INVALID'})
+    await assert.rejects(mock.page(searchEndpoint,signal),{code:'URL_DENIED'})
+    await assert.rejects(transport({url:new URL('http://searxng:8080/other'),signal,purpose:'sidecar'}),{code:'URL_DENIED'})
+    await assert.rejects(transport({url:new URL(searchEndpoint),signal,purpose:'configured'}),{code:'URL_DENIED'})
+    await assert.rejects(createServices(async()=>json({},302),true).search(config,'','光圈',signal),{code:'PROVIDER_INVALID'})
+  } finally {db.close()}
 })

@@ -300,7 +300,7 @@ export function registerEditing(app:FastifyInstance,db:DatabaseSync,libraries:Li
     const task:EditTask={
       id:randomUUID(),libraryId:note.libraryId,noteId:note.id,noteVersion:note.version,path:note.path,
       range,mode,original:note.text,draft:note.text,instruction:instruction(input.instruction??''),
-      status:'preview',version:0,calls:0,updatedAt:0,message:'草稿仅保存在本机，原文件尚未改动。',
+      status:'preview',version:0,calls:0,updatedAt:0,message:'草稿已保存在工作区，原文件尚未改动。',
       assets:libraries.editAssets(note.id,note.text),sources:[],preferences:prefs.resolve(note.libraryId),overrides:{},
       ...analysis
     }

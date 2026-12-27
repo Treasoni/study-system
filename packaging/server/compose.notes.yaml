@@ -1,0 +1,12 @@
+# Opt in with a second -f argument, then grant library access in the app.
+services:
+  study:
+    environment:
+      STUDY_MOUNT: /notes
+    volumes:
+      - type: bind
+        source: "${STUDY_NOTES_DIR:?Set STUDY_NOTES_DIR to an existing library directory}"
+        target: /notes
+        read_only: ${STUDY_NOTES_READ_ONLY:-true}
+        bind:
+          create_host_path: false

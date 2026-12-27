@@ -5,16 +5,16 @@ import type { ProviderInput, ProviderKind, ResearchAction, ResearchInput, CheckR
 import type { Libraries } from '../../packages/storage/libraries.ts'
 import { body, checkKey, field, invalid } from './access.ts'
 import { Connections, type CredentialStore } from './connections.ts'
-import { services, type Services } from './providers.ts'
+import { createServices, services, type Services } from './providers.ts'
 import { modelKinds, searchKinds, shortText, ResearchQueue } from './research.ts'
-import { publicURL } from './transport.ts'
+import { publicURL, transport } from './transport.ts'
 
 type Item = {Params:{id:string}}
-export type ResearchOptions = {services?:Services, credential?:CredentialStore}
+export type ResearchOptions = {services?:Services, credential?:CredentialStore, sharedSearch?:boolean}
 
 export function registerResearch(app:FastifyInstance, db:DatabaseSync, libraries:Libraries, options:ResearchOptions) {
-  const profiles = new Connections(db,options.credential)
-  const tools = options.services ?? services
+  const profiles = new Connections(db,options.credential,options.sharedSearch)
+  const tools = options.services ?? (options.sharedSearch ? createServices(transport,true) : services)
   const tasks = new ResearchQueue(db,libraries,profiles,tools)
   const shutdown = new AbortController()
   app.addHook('preClose',async()=>{

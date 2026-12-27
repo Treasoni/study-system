@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { parse, type DefaultTreeAdapterTypes } from 'parse5'
 import { AppError } from '../../packages/contracts/index.ts'
 import type { Connection, Excerpt, ProviderInput, ProviderKind } from '../../packages/contracts/research.ts'
-import { loopback, publicURL, transport, type NetworkRequest, type Transport } from './transport.ts'
+import { searchEndpoint, loopback, publicURL, transport, type NetworkRequest, type Transport } from './transport.ts'
 
 type Link = {title: string, url: string}
 export type Services = {
@@ -24,7 +24,7 @@ const malformed = () => new AppError(502, 'INVALID_RESPONSE', '服务返回内�
 const unavailable = () => new AppError(502, 'FETCH_FAILED', '无法读取这个公开网页，请核对网址或改用粘贴正文。')
 const credentials = () => new AppError(422, 'AUTH_FAILED', '请核对服务密钥与访问权限，再继续任务。')
 
-export function normalizeConnection(input: ProviderInput): Connection {
+export function normalizeConnection(input: ProviderInput, sharedSearch=false): Connection {
   if (!input || typeof input.kind !== 'string' || !Object.hasOwn(endpoints, input.kind))
     throw invalid('请选择支持的模型或搜索服务。')
   const {kind} = input
@@ -34,7 +34,7 @@ export function normalizeConnection(input: ProviderInput): Connection {
     throw invalid('请填写不含登录凭据、查询参数或片段的完整接口地址。')
   const url = URL.parse(endpoint)
   if (!url || url.username || url.password || !url.pathname.slice(1) ||
-    !(url.protocol === 'https:' || url.protocol === 'http:' && loopback(url) && ['local','searxng'].includes(kind)))
+    !(sharedSearch && kind === 'searxng' && endpoint === searchEndpoint || url.protocol === 'https:' || url.protocol === 'http:' && loopback(url) && ['local','searxng'].includes(kind)))
     throw invalid('请填写完整的 HTTPS 接口路径。本机模型和本机 SearXNG 可使用回环 HTTP 地址。')
   if (preset && url.href !== preset) throw invalid('服务商预设地址不能更改。')
   if (kind === 'local' && !loopback(url)) throw invalid('本机模型限 127.0.0.1、localhost 或 [::1]。')
@@ -95,7 +95,7 @@ async function send(network: Transport, req: NetworkRequest) {
 
 async function json(network: Transport, config: Connection, key: string, url: URL, signal: AbortSignal, data?: object) {
   const reply = await send(network, {
-    signal, url, purpose:endpoints[config.kind] ? 'public' : 'configured',
+    signal, url, purpose:config.endpoint===searchEndpoint?'sidecar':endpoints[config.kind] ? 'public' : 'configured',
     headers: {Accept:'application/json', ...auth(config.kind,key), ...(data && {'Content-Type':'application/json'})},
     body: data && JSON.stringify(data)
   })
@@ -197,7 +197,7 @@ function extract(url: URL, bytes: Buffer, type: string): Excerpt {
   }
 }
 
-export function createServices(network: Transport): Services {
+export function createServices(network: Transport, sharedSearch=false): Services {
   return {
     async generate(input,key,system,prompt,signal,outputLimit=1024) {
       const config = normalizeConnection(input)
@@ -214,7 +214,8 @@ export function createServices(network: Transport): Services {
       return {text:text.trim(), tokens:tokens(result.usage?.total_tokens)}
     },
     async search(input,key,query,signal) {
-      const config = normalizeConnection(input)
+      const config = normalizeConnection(input,sharedSearch)
+      if (config.endpoint===searchEndpoint && key) throw invalid('内置搜索不接受密钥。')
       if (!query.trim() || query.length > 400) throw invalid('请填写不超过 400 字的公开检索词。')
       if (config.kind === 'openai') {
         const result = await json(network,config,key,new URL('https://api.openai.com/v1/responses'),signal,{

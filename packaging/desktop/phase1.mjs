@@ -23,8 +23,9 @@ assert(checksums['electron-v' + electronVersion + '-darwin-' + process.arch + '.
 assert.equal(name, 'Study System')
 
 const sources = [
-  'LICENSE', 'apps/desktop/main.mjs', 'apps/worker/worker.ts',
-  'apps/server/main.ts', 'apps/server/access.ts', 'apps/server/database.ts', 'apps/server/app.ts',
+  'LICENSE', 'apps/desktop/main.mjs', 'apps/desktop/remote.mjs',
+  'apps/desktop/connect.html', 'apps/desktop/connect.cjs', 'apps/worker/worker.ts',
+  'apps/server/main.ts', 'apps/server/access.ts', 'apps/server/owner.ts', 'packages/contracts/session.ts', 'packages/contracts/activity.ts', 'apps/server/database.ts', 'apps/server/app.ts',
   'apps/server/connections.ts', 'apps/server/materials.ts', 'apps/server/pdf-worker.ts',
   'apps/server/providers.ts', 'apps/server/transport.ts', 'apps/server/research-api.ts',
   'apps/server/research.ts', 'packages/contracts/research.ts',

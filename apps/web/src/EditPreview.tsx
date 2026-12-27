@@ -102,7 +102,7 @@ export function ConfirmEdit({action,item,lib,entries,error,busy,close,act}:{
     {(action==='save'||action==='restore'||action==='copy') && item.assets.some(a=>a.status!=='verified') &&
       <p className="ed-warn">这篇笔记含有未能核验的引用，请确认已检查。</p>}
     {action==='cancel' && <p className="help">原件不变，草稿仍可查看和下载。取消后无法再继续这个任务。</p>}
-    {action==='delete' && <p className="help">草稿、原文快照和核对记录会从本机清除。笔记文件、独立研究和历史备份会保留。删除后无法撤销。</p>}
+    {action==='delete' && <p className="help">草稿、原文快照和核对记录会从工作区清除。笔记文件、独立研究和历史备份会保留。删除后无法撤销。</p>}
     {error}
     <footer>
       <button onClick={close} disabled={busy}>返回</button>

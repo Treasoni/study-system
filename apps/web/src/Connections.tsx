@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Check, CircleCheck, Globe, KeyRound, LoaderCircle, Plug, ScanText } from 'lucide-react'
 import type { CheckResult, Provider, ProviderInput, ProviderKind, SearchKind } from '../../../packages/contracts/research.ts'
-import { problem, request } from './client.ts'
+import { onServer, problem, request } from './client.ts'
 
 type Setting = ProviderKind | 'page'
 export const providerNames = {
@@ -93,9 +93,10 @@ function SettingsForm({kind,provider,onSaved}:{
 
   return <section className="rs-connection-form">
     <h3>{providerNames[kind]}</h3>
-    <p className="rs-help">{hints[kind]}</p>
+    <p className="rs-help">{onServer()&&kind==='local'?'使用服务器上的模型。回环地址指向运行服务的主机或容器。':hints[kind]}</p>
     <fieldset disabled={busy}>
-      {!page && <>
+      {provider?.managed && <p className="rs-help">已启用随服务器部署的 SearXNG。可以直接测试搜索。</p>}
+      {!page && !provider?.managed && <>
         {ownEndpoint && <label>接口地址
           <input aria-label="接口地址" type="url" spellCheck={false} autoComplete="off" value={endpoint} maxLength={2048}
             onChange={e=>{setEndpoint(e.target.value);setKey('');setClearKey(false);reset()}} placeholder={examples[kind]}/>
@@ -111,7 +112,7 @@ function SettingsForm({kind,provider,onSaved}:{
         <p className="rs-help rs-security"><KeyRound/>{provider?.hasKey && !sameAddress
           ? '接口已修改，原密钥不会转发到新地址。'
           : provider?.keyStorage==='system'?'密钥已通过系统加密保存。':provider?.keyStorage==='session'
-            ? '密钥仅本次服务运行时可用，重启后需要重新填写。':'应用不在浏览器中保存密钥。桌面端可用时使用系统加密，否则仅限本次运行。'}</p>
+            ? '密钥仅本次服务运行时可用，重启后需要重新填写。':onServer()?'密钥仅在服务器运行期间有效，重启后需重新填写。':'应用不在浏览器中保存密钥。桌面端可用时使用系统加密，否则仅限本次运行。'}</p>
         {missingKey && <p role="alert">此连接缺少密钥，请重新填写并保存。{!requiredKey && '如果服务允许匿名访问，也可以移除密钥。'}</p>}
         {(hasKey || missingKey && !requiredKey) && <label className="check"><input type="checkbox" checked={clearKey} onChange={e=>{setKey('');setClearKey(e.target.checked);reset()}}/>保存时移除密钥</label>}
         <button type="button" className="primary" onClick={save} disabled={!changed || !valid}><Check/>保存连接</button>

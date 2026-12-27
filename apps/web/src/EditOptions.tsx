@@ -52,7 +52,7 @@ export function EvidencePicker({item,busy,error,close,act,research}:Popup & {res
     ids.length!==item.sources.length || !item.sources.every(s=>ids.includes(s.id)))
   const reset=item.sources.length>0 || item.plan.updates?.some(u=>u.status!=='uncertain')
   return <Dialog title="选择更新依据" wide close={()=>!busy&&close()}>
-    <p className="help">从当前库的研究记录中勾选原文。选段会随任务保存在本机。</p>
+    <p className="help">从当前库的研究记录中勾选原文。选段会随任务保存在工作区。</p>
     {!!list?.length && <label>研究记录
       <select aria-label="研究记录" value={target} disabled={busy} onChange={e=>{
         setRecord(undefined);setIssue('');setIds([]);setConfirm(false);setTarget(e.target.value)
@@ -296,7 +296,7 @@ export function EditOptions({item,value,set,busy,evidence,generate}:Props) {
             </select></label>
           })}
         </details>
-        <p className="ed-hint">手动调整在本机完成。若想按要求自动处理，请先查看要发送给模型的材料。</p>
+        <p className="ed-hint">手动调整无需调用模型。若想按要求自动处理，请先查看要发送给模型的材料。</p>
         <button className="outline" disabled={!canGenerate} onClick={generate}><Sparkles/>AI 建议</button>
         {item.calls>=12 && <p className="ed-warn">已用完本任务的 12 次调用。可以继续手动调整。</p>}
         {item.advice && <div className="ed-advice"><b>修改说明</b><p className="ed-text">{item.advice}</p></div>}

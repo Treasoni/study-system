@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, type ReactNode } from 'react'
 import { LibraryBig, NotebookPen, PenLine, SlidersHorizontal, ArrowRight, BookOpen, BookOpenText, Check, ChevronRight, ChevronsUpDown, CirclePlus, FilePlus2, FileSearch, FileText, Folder, FolderOpen, FolderPlus, Image, ListChecks, Monitor, PanelLeftClose, Plus, RefreshCw, Search, X } from 'lucide-react'
 import { api, type Capabilities, type Entry, type Library, type Note } from '../../../packages/contracts/index.ts'
 import type { Cleanup, LibraryRecords, WritingSummary } from '../../../packages/contracts/writing.ts'
-import { problem, request } from './client.ts'
+import { onServer, problem, request } from './client.ts'
 
 export function Brand() {
   return <div className="brand"><span><BookOpen size={20}/></span>Study System</div>
@@ -22,7 +22,7 @@ export function Dialog({title, close, children, wide=false, className}: {title:s
 }
 
 // A small, self-contained illustration for the empty library.
-function Bookplate() {
+export function Bookplate() {
   return <svg viewBox="0 0 390 322" className="bookplate" role="img" aria-label="展开的书页与远山">
     <defs>
       <clipPath id="window"><path d="M69 226V145a127 127 0 0 1 254 0v81Z"/></clipPath>
@@ -53,11 +53,11 @@ export type AddMode = 'managed' | 'connected'
 export function Welcome({add,start}: {add:(mode:AddMode)=>void,start:(sample:boolean,goal?:string)=>void}) {
   const [goal,setGoal]=useState('')
   return <div className="welcome">
-    <header><Brand/><span className="location"><Monitor/> 本机运行</span></header>
+    <header><Brand/>{!onServer()&&<span className="location"><Monitor/> 本机运行</span>}</header>
     <main>
       <div className="welcome-copy">
         <h1>今天想学什么？</h1>
-        <p>从一个问题或一份讲义开始。笔记留在电脑上，<br className="desktop-only"/>需要 AI 讲解时再连接模型。</p>
+        <p>从一个问题或一份讲义开始。笔记保存在{onServer()?'服务器':'电脑'}上，<br className="desktop-only"/>需要 AI 讲解时再连接模型。</p>
         <form className="topic" onSubmit={e=>{e.preventDefault();start(false,goal.trim())}}>
           <input aria-label="学习问题" maxLength={500} value={goal} onChange={e=>setGoal(e.target.value)} placeholder="例如，为什么夜景总是拍糊？"/>
           <button type="submit" className="primary" aria-label="开始学习"><ArrowRight/></button>
@@ -121,6 +121,7 @@ export function AddLibrary({mode, caps, done, cancel}: {
   return <Dialog title={managed?'新建知识库':'连接已有目录'} close={()=>!busy && cancel()}>
     <form onSubmit={e=>{e.preventDefault(); void create()}}>
       {!managed && (caps.desktop ? <button disabled={busy} type="button" onClick={pick} className="outline"><FolderOpen/>{mount?.name ?? '选择本机文件夹'}</button>
+        : !caps.mounts.length && onServer()?<p className="help">{caps.unavailableMounts?'已配置的目录不可访问，请检查服务器挂载和目录权限，恢复后重新打开页面。':'服务器尚未开放笔记目录。请配置目录挂载并重启，或新建独立知识库。'}</p>
         : !caps.mounts.length ? <p className="help">浏览器只显示启动时授权的目录。请用桌面版直接选择文件夹，或在启动本机服务时用 <code>--mount</code> 指定目录。</p>
         : <label>已授权目录<select value={mount?.id} onChange={e=>{
           const m = caps.mounts.find(item=>item.id===e.target.value)!
@@ -233,7 +234,7 @@ export function Sidebar({libs,lib,entries,note,active,select,open,add,refresh,cr
     <button className="jobs-link research-link" onClick={research}><FileSearch/>资料研究</button>
     <button className="jobs-link" onClick={manage}><LibraryBig/>知识库管理</button>
     <button className="jobs-link" onClick={jobs}><ListChecks/>任务列表{active>0 && <b>{active}</b>}</button>
-    <div className="side-foot"><Monitor/>{lib.kind==='managed'?'本机知识库':'已连接目录'}
+    <div className="side-foot"><Monitor/>{lib.kind==='managed'?(onServer()?'服务器知识库':'本机知识库'):'已连接目录'}
       {lib.kind==='connected'?<button onClick={access} aria-label="管理目录权限">{lib.writable?'可编辑':'只读'} · 管理</button>:<span>可编辑</span>}</div>
   </aside>
 }
@@ -266,7 +267,7 @@ export function Access({lib,close,changed}: {lib:Library,close:()=>void,changed:
       :lib.writable?'这个目录允许创建和保存笔记。改为只读后，仍然可以浏览原文与历史。':'这个目录当前只读。允许编辑后，保存会写回原文件，应用会先保留历史版本。'}</p>
     {error && <p role="alert">{error}</p>}
     {disconnect && impact && <>
-      <p className="help">还有 {impact.unfinished} 份未另存草稿、{impact.pending} 项待续研究和 {impact.edits} 份单篇改稿记录。需要保留的内容请先返回对应工作台，下载 Markdown 或另存笔记。断开不会删除本机记录。</p>
+      <p className="help">还有 {impact.unfinished} 份未另存草稿、{impact.pending} 项待续研究和 {impact.edits} 份单篇改稿记录。需要保留的内容请先返回对应工作台，下载 Markdown 或另存笔记。断开不会删除工作区记录。</p>
       {impact.batches>0 && <p className="help">有 {impact.batches} 批管理记录涉及这个库。断开后无法再从这些记录继续或恢复。若有待恢复的归档，请先返回知识库管理。</p>}
       <ClearRecords item={impact} updated={setImpact}/>
     </>}
@@ -321,7 +322,7 @@ function ClearRecords({item,updated}:{item:LibraryRecords,updated:(value:Library
         <button className="outline" disabled={!groups.length} onClick={()=>{setError('');setConfirm(true)}}>清理所选记录</button>
       </>}
     {confirm && <Dialog title="永久清理所选记录？" close={()=>!busy&&setConfirm(false)}>
-      <p>将从本机清除「{item.name}」的{groups.map(g=>labels[g]).join('、')}。此操作无法撤销。已保存的文件、备份和通用写法保持不变。</p>
+      <p>将从工作区清除「{item.name}」的{groups.map(g=>labels[g]).join('、')}。此操作无法撤销。已保存的文件、备份和通用写法保持不变。</p>
       {alsoChoices}
       {error && <p role="alert">{error}</p>}
       <footer><button disabled={busy} onClick={()=>setConfirm(false)}>取消</button>
@@ -340,7 +341,7 @@ function Retained() {
   return <>
     <button onClick={()=>setOpen(true)}>管理已断开的目录记录</button>
     {open && <Dialog title="已断开的目录" close={()=>setOpen(false)}>
-      <p className="help">此处只能清理本机记录，无法重新读取原目录。勾选项目后单独确认。</p>
+      <p className="help">此处只能清理工作区记录，无法重新读取原目录。勾选项目后单独确认。</p>
       {!items.length && <p>没有剩余记录。</p>}
       {items.map(r=><div key={r.id}>
         <b>{r.name}</b> · {new Date(r.revokedAt!).toLocaleString()}

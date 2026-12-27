@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+  <title>连接自部署服务器</title>
+  <style>
+    :root { font: 15px/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; color: #202b29; background: #fcfcf9 }
+    body { margin: 24px 28px }
+    h1 { font-size: 21px; margin: 0 0 6px }
+    p { font-size: 14px; margin: 0 0 20px; color: #566760 }
+    label { font-weight: 600 }
+    input, button { font: inherit; color: inherit; border-radius: 8px; border: 1px solid #cfd9d3; background: white; padding: 8px 16px }
+    input { width: 100%; box-sizing: border-box; margin-top: 6px; padding: 9px 12px }
+    button { cursor: pointer }
+    button[type=submit] { background: #146653; color: white; border-color: transparent }
+    button:disabled { cursor: default; opacity: .6 }
+    input:focus, button:focus-visible { outline: 2px solid #238773; outline-offset: 2px }
+    #status { min-height: 48px; margin: 8px 0 14px; overflow-wrap: anywhere }
+    #status.error { color: #a3371a }
+    footer { display: flex; gap: 10px; justify-content: flex-end }
+  </style>
+</head>
+<body>
+  <h1>连接自部署服务器</h1>
+  <p>仅连接你信任的服务器。服务器将在单独的窗口打开，本机笔记、设置和任务将留在原窗口。</p>
+  <form>
+    <label for="origin">服务器地址</label>
+    <input id="origin" placeholder="https://study.example.org" maxlength="1024" autocomplete="off" autocapitalize="none" spellcheck="false" required autofocus>
+    <p id="status" role="status">请输入以 https:// 开头的地址。连接成功后再输入所有者密码。</p>
+    <footer>
+      <button type="button">取消</button>
+      <button type="submit">连接服务器</button>
+    </footer>
+  </form>
+</body>
+</html>

@@ -3,6 +3,7 @@ import type { FastifyRequest } from 'fastify'
 import { lstatSync, readFileSync } from 'node:fs'
 import { extname, join, resolve } from 'node:path'
 import { api, AppError } from '../../packages/contracts/index.ts'
+import type { Activity } from '../../packages/contracts/activity.ts'
 import type { JobAction } from '../../packages/contracts/index.ts'
 import { Libraries } from '../../packages/storage/libraries.ts'
 import { body, checkKey, field, hash, invalid, registerAccess, type MountOptions } from './access.ts'
@@ -14,7 +15,7 @@ import { registerWriting } from './writing.ts'
 import { Jobs } from './jobs.ts'
 import { registerResearch, type ResearchOptions } from './research-api.ts'
 
-type Options = MountOptions & ResearchOptions & {dataDir: string, port?: number, stepMs?: number}
+type Options = MountOptions & ResearchOptions & {dataDir: string, bind?: '127.0.0.1'|'0.0.0.0', port?: number, stepMs?: number}
 type Item = {Params: {id: string}}
 const mime = new Map([['.js','text/javascript'], ['.css','text/css'], ['.html','text/html'], ['.svg','image/svg+xml']])
 const conflict = () => new AppError(409, 'KEY_CONFLICT', '请求编号已用于其他操作。')
@@ -30,8 +31,8 @@ export async function startApp(options: Options) {
     db.close()
   })
   try {
-    const libraries = new Libraries(db, dataDir)
-    const {launch, resolveMount, authenticated} = registerAccess(app, instance, options)
+    const libraries = new Libraries(db, dataDir, options.server ? (options.mounts ?? []) : undefined)
+    const {launch, resolveMount, authenticated} = registerAccess(app, instance, options, db)
     const {tasks:research,profiles,tools} = registerResearch(app,db,libraries,options)
     const preferences = registerPreferences(app,db,libraries)
     const writing = registerWriting(app,db,libraries,preferences,research,profiles,tools)
@@ -86,6 +87,19 @@ export async function startApp(options: Options) {
     }
 
     app.get(api + '/libraries', listLibraries)
+    // Poll only summaries. Review and approval always use the original versioned APIs.
+    app.get<Item>(api + '/libraries/:id/activity', req => {
+      const id = req.params.id
+      libraries.mergeRoots(id)
+      return db.prepare(`SELECT kind,summary FROM (
+        SELECT 'writing' kind, summary FROM writing WHERE libraryId=?
+        UNION ALL SELECT 'research', summary FROM research WHERE libraryId=?
+        UNION ALL SELECT 'editing', summary FROM edits WHERE libraryId=?
+        UNION ALL SELECT 'management', m.summary FROM management m JOIN libraries l ON l.id=m.sourceId
+          WHERE m.libraryId=? AND l.revokedAt IS NULL
+      ) ORDER BY json_extract(summary,'$.updatedAt') DESC, json_extract(summary,'$.id') LIMIT 60`)
+        .all(id,id,id,id).map(row=>({kind:row.kind,item:JSON.parse(String(row.summary))} as Activity))
+    })
     app.get(api + '/recent', () => db.prepare(`SELECT libraryId, noteId FROM last_opened r
       JOIN libraries l ON l.id=r.libraryId WHERE l.revokedAt IS NULL ORDER BY r.rowid DESC`).all())
     app.post(api + '/recent', req => {
@@ -217,7 +231,7 @@ export async function startApp(options: Options) {
       send()
     })
 
-    const origin = await app.listen({port: options.port ?? 0, host: '127.0.0.1'})
+    const origin = await app.listen({port: options.port ?? 0, host: options.server && options.bind ? options.bind : '127.0.0.1'})
     jobs.start()
     return {origin, launch, close: () => app.close()}
   } catch (error) {

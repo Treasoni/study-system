@@ -34,6 +34,7 @@ export type JobAction = 'pause' | 'resume' | 'cancel'
 export type Capabilities = {
   protocol: number
   instance: string
+  unavailableMounts?: number
   mounts: {id: string, name: string}[]
   desktop: boolean
 }

@@ -15,6 +15,11 @@ docs/ai/architecture.md docs/ai/overview.md docs/phase0.md
 apps/phase0/server.mjs apps/phase0/library.mjs apps/phase0/model.mjs apps/phase0/sample.mjs
 apps/phase0/verify.mjs apps/phase0/web/index.html apps/phase0/web/app.js apps/phase0/web/style.css
 docs/phase1.md apps/package.json apps/package-lock.json apps/tsconfig.json
+docs/phase6.md apps/server/self-host.ts apps/server/owner.ts packages/contracts/session.ts packages/contracts/activity.ts
+apps/web/src/Server.tsx apps/web/src/Activity.tsx apps/web/src/server.css apps/web/remote-e2e.mjs
+apps/desktop/remote.mjs apps/desktop/connect.html apps/desktop/connect.cjs
+packaging/server/Dockerfile packaging/server/Dockerfile.dockerignore packaging/server/compose.yaml
+packaging/server/compose.notes.yaml packaging/server/searxng.yml packaging/server/smoke.mjs
 docs/phase5.md packages/contracts/management.ts packages/storage/merging.ts
 apps/server/management.ts apps/server/catalog.ts apps/server/importing.ts apps/server/merging.ts
 apps/web/management-e2e.mjs apps/web/src/Management.tsx apps/web/src/ManagementForm.tsx

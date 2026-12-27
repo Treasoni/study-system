@@ -123,7 +123,10 @@ export class Libraries {
   private base: string
   private baseId: string
 
-  constructor(db: DatabaseSync, dataDir: string) {
+  private serverMounts?: string[]
+
+  constructor(db: DatabaseSync, dataDir: string, serverMounts?: string[]) {
+    this.serverMounts = serverMounts
     this.db = db
     const data = absolute(dataDir)
     this.base = child(data, 'libraries')
@@ -221,10 +224,28 @@ export class Libraries {
 
   private library(id: string, write = false) {
     const lib = this.active(id)
+    if (this.serverMounts && lib.kind==='connected') {
+      const permitted = this.serverMounts.some(path=>{
+        try { return isAbsolute(path) && absolute(path)===lib.root } catch { return false }
+      })
+      if (!permitted) throw new AppError(403,'MOUNT_MISSING','服务器未挂载此目录。请恢复原挂载，重启服务后刷新文件列表。')
+    }
     if (write && !lib.writable) throw new AppError(403, 'READ_ONLY', '这个知识库以只读方式连接。')
     try {
       if (directoryId(lib.root) !== lib.identity || directoryId(this.base) !== this.baseId) throw forbidden()
-    } catch { throw forbidden() }
+    } catch {
+      if (this.serverMounts) throw new AppError(403,'MOUNT_CHANGED',
+        '挂载已断开或目录已更换。请挂回原目录，再刷新文件列表。若已换卷，请核对后单独连接新库。')
+      throw forbidden()
+    }
+    if (this.serverMounts) {
+      try { fs.accessSync(lib.root, fs.constants.R_OK | fs.constants.X_OK) }
+      catch { throw new AppError(403,'MOUNT_DENIED','无法读取挂载目录。请恢复读取和访问权限后刷新文件列表。') }
+      if (write) {
+        try { fs.accessSync(lib.root,fs.constants.W_OK) }
+        catch { throw new AppError(403,'WRITE_UNAVAILABLE','挂载目录当前不可写。请检查卷的读写模式和目录权限，恢复后重试。') }
+      }
+    }
     return lib
   }
 

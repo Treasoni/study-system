@@ -265,7 +265,7 @@ export function Editing({lib,note,entries,selection,resumeId,batchGoal,close,sav
           {list&&!list.length && <>
             <p className="ed-hint">这篇笔记还没有处理记录。开始后可以在这里找回草稿，或恢复写回前的原文。</p>
             <ol className="ed-steps">
-              <li><b>先准备草稿</b><p>本机保存原文快照和改稿，随时可以回来。</p></li>
+              <li><b>先准备草稿</b><p>工作区会保存原文快照和改稿，随时可以回来。</p></li>
               <li><b>对照原文</b><p>逐行查看差异，检查链接、图片和批注。</p></li>
               <li><b>决定保存位置</b><p>{lib.writable?'下载草稿、另存副本，或确认备份后写回。':'本库只读。可下载草稿，保留原目录不变。'}</p></li>
             </ol>

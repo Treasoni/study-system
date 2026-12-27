@@ -1,12 +1,18 @@
-import { app, BrowserWindow, dialog, session, safeStorage } from 'electron'
+import { app, BrowserWindow, dialog, Menu, session, safeStorage } from 'electron'
 import { fork } from 'node:child_process'
-import { existsSync, realpathSync } from 'node:fs'
+import { randomBytes } from 'node:crypto'
+import { existsSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { protocol } from '../../packages/contracts/index.ts'
+import { allowedDownload, allowedRequest, ConnectionError, negotiate } from './remote.mjs'
 
 const smoke = process.argv.includes('--study-smoke')
 let win
 let server
+let remoteWindow
+let picker
+let quitAfterRemote = false
 let closing = false
 
 function stop(code) {
@@ -77,21 +83,257 @@ function startServer() {
   })
 }
 
-function localSession(origin) {
-  const local = session.fromPartition('study', { cache: false })
-  local.setPermissionCheckHandler(() => false)
-  local.setPermissionRequestHandler((_contents, _permission, decide) => decide(false))
-  local.webRequest.onBeforeRequest((request, decide) => {
-    const url = new URL(request.url)
-    const diagram = request.resourceType === 'image' && url.protocol === 'blob:'
-    decide({ cancel: !server.connected || url.origin !== origin || (!diagram && url.protocol !== 'http:') })
+const readySessions = new WeakSet()
+function workspaceSession(origin, remote) {
+  // A non-persistent partition stays available when switching windows. It is
+  // never shared across hosts, changed server instances, or the local service.
+  const store = session.fromPartition(remote?.partition ?? 'study', { cache: false })
+  if (readySessions.has(store)) return store
+  readySessions.add(store)
+  store.setPermissionCheckHandler(() => false)
+  store.setPermissionRequestHandler((_contents, _permission, decide) => decide(false))
+  store.webRequest.onBeforeRequest((request, decide) => {
+    decide({ cancel: (!remote && !server.connected) || !allowedRequest(origin, request) })
   })
-  local.on('will-download', (event, item) => {
-    const url = new URL(item.getURL())
-    if (item.getInitiatorOrigin() !== origin || url.origin !== origin || !/^\/api\/v1\/(?:assets\/[\w-]+|(?:writing|edits)\/[\w-]+\/markdown)$/.test(url.pathname))
-      event.preventDefault()
+  if (remote) store.webRequest.onBeforeSendHeaders((request, decide) => {
+    const headers = request.requestHeaders
+    for (const [name, value] of [['X-Study-Client', String(protocol)], ['X-Study-Instance', remote.instance]]) {
+      const key = Object.keys(headers).find(k => k.toLowerCase() === name.toLowerCase())
+      if (key && headers[key] !== value) return decide({ cancel: true })
+      if (!key) headers[name] = value
+    }
+    decide({ requestHeaders: headers })
   })
-  return local
+  if (remote) store.webRequest.onHeadersReceived((request, decide) => {
+    if (request.resourceType !== 'mainFrame') return decide({})
+    const type = Object.entries(request.responseHeaders ?? {}).find(([key]) => key.toLowerCase() === 'content-type')
+    decide({ cancel: request.statusCode !== 200 || !/^text\/html(?:;|$)/i.test(type?.[1]?.[0] ?? '') })
+  })
+  store.on('will-download', (event, item) => {
+    if (!allowedDownload(origin, item.getInitiatorOrigin(), item.getURL())) event.preventDefault()
+  })
+  return store
+}
+
+function secureWindow(options, store, preload) {
+  const view = new BrowserWindow({
+    ...options, show: false,
+    webPreferences: {
+      session: store, preload, sandbox: true, contextIsolation: true, nodeIntegration: false,
+      devTools: false, webviewTag: false, navigateOnDragDrop: false
+    }
+  })
+  const contents = view.webContents
+  contents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  for (const event of ['will-frame-navigate', 'will-navigate', 'will-redirect', 'will-attach-webview', 'page-title-updated'])
+    contents.on(event, e => e.preventDefault())
+  contents.on('login', (event, _details, _info, callback) => { event.preventDefault(); callback() })
+  return view
+}
+
+function workspace(origin, remote) {
+  const window = secureWindow({
+    width: 1320, height: 880, minWidth: 760, minHeight: 540, backgroundColor: '#ffffff',
+    title: remote ? 'Study System · 服务器 ' + origin : 'Study System · 本机'
+  }, workspaceSession(origin, remote))
+  window.webContents.on('will-prevent-unload', event => {
+    const choice = dialog.showMessageBoxSync(window, {
+      type: 'warning', message: '放弃尚未保存的修改？',
+      buttons: ['继续编辑', '放弃修改'], defaultId: 0, cancelId: 0
+    })
+    // Electron only overrides the renderer's beforeunload veto on preventDefault.
+    if (choice === 1) event.preventDefault()
+    else quitAfterRemote = false
+  })
+  return window
+}
+
+function focus(view) {
+  if (smoke || !view || view.isDestroyed()) return
+  if (view.isMinimized()) view.restore()
+  view.show()
+  view.focus()
+}
+
+function updateMenu() {
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []),
+    { label: '工作区', submenu: [
+      { id: 'local', label: '回到本机', accelerator: 'CmdOrCtrl+1', click: () => focus(picker ?? win) },
+      { id: 'remote', label: remoteWindow ? '回到服务器' : '连接自部署服务器…', accelerator: 'CmdOrCtrl+2',
+        click: () => openServer().catch(() => {
+          if (!closing) dialog.showErrorBox('Study System', '无法打开连接窗口。请检查桌面安装文件。')
+        }) },
+      { type: 'separator' }, { role: 'close', label: '关闭窗口' },
+      ...(process.platform === 'darwin' ? [] : [{ role: 'quit', label: '退出' }])
+    ] },
+    { role: 'editMenu', label: '编辑' },
+    { role: 'windowMenu', label: '窗口' }
+  ]))
+}
+
+async function openServer() {
+  if (picker || remoteWindow) return focus(picker ?? remoteWindow)
+  const panel = picker = secureWindow({
+    parent: win, modal: true, title: '连接自部署服务器', width: 510, height: 365,
+    useContentSize: true, resizable: false, minimizable: false, maximizable: false
+  }, session.fromPartition('study-address', { cache: false }), join(import.meta.dirname, 'connect.cjs'))
+  panel.setMenu(null)
+  let pending
+  panel.on('closed', () => {
+    pending?.abort()
+    picker = undefined
+  })
+  // Only the packaged form receives a preload. No workbench renderer can
+  // request an address change, access the local worker, or read its launch URL.
+  panel.webContents.ipc.on('study:connect', async (event, address) => {
+    if (pending || event.senderFrame !== panel.webContents.mainFrame) return
+    const controller = pending = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 12000)
+    let candidate
+    try {
+      const probe = session.fromPartition('study-handshake', { cache: false })
+      const remote = await negotiate(address, probe.fetch.bind(probe), controller.signal)
+      controller.signal.throwIfAborted()
+      candidate = workspace(remote.origin, remote)
+      controller.signal.addEventListener('abort', () => {
+        if (!candidate.isDestroyed()) candidate.destroy()
+      }, { once: true })
+      await candidate.loadURL(remote.origin + '/')
+      controller.signal.throwIfAborted()
+      remoteWindow = candidate
+      candidate.on('closed', () => {
+        remoteWindow = undefined
+        updateMenu()
+        focus(win)
+        if (quitAfterRemote) {
+          quitAfterRemote = false
+          app.quit()
+        }
+      })
+      pending = undefined
+      panel.destroy()
+      updateMenu()
+      focus(candidate)
+    } catch (error) {
+      controller.abort()
+      if (!panel.isDestroyed()) panel.webContents.send('study:connection-error',
+        error instanceof ConnectionError ? error.message : '无法打开服务器工作区。请稍后再试，本机任务仍会继续。')
+    } finally {
+      clearTimeout(timeout)
+      pending = undefined
+    }
+  })
+  try {
+    await panel.loadFile(join(import.meta.dirname, 'connect.html'))
+    focus(panel)
+  } catch (error) {
+    if (!panel.isDestroyed()) panel.destroy()
+    throw error
+  }
+}
+
+// Exercise a disposable second service and both sandboxed windows. Neither
+// service needs access to the network, an external model, or a real vault.
+async function checkServerSwitch(localOrigin) {
+  const { startApp } = await import('../server/app.ts')
+  const dir = mkdtempSync(join(app.getPath('userData'), 'server-test-'))
+  const ownerFile = join(dir, 'owner')
+  const password = randomBytes(24).toString('hex')
+  writeFileSync(ownerFile, password, { mode: 0o600, flag: 'wx' })
+  const service = await startApp({
+    dataDir: join(dir, 'data'), server: { origin: 'http://127.0.0.1:0', ownerFile }
+  })
+  try {
+    const checkMenu = label => {
+      const menu = Menu.getApplicationMenu()
+      const local = menu.getMenuItemById('local')
+      const remote = menu.getMenuItemById('remote')
+      if (!local?.visible || !local.enabled || !remote?.visible || !remote.enabled || remote.label !== label)
+        throw Error('工作区菜单不完整')
+    }
+    checkMenu('连接自部署服务器…')
+    const local = win.webContents
+    const localId = await local.executeJavaScript("window.smokeNote.id")
+    await openServer()
+    const enter = origin => picker.webContents.executeJavaScript(
+      "document.querySelector('input').value = " + JSON.stringify(origin) + ";document.querySelector('form').requestSubmit()")
+    const rejectAddress = async (origin, reason) => {
+      await enter(origin)
+      for (let i = 0; i < 80; i++) {
+        const error = await picker.webContents.executeJavaScript("document.querySelector('#status.error')?.innerText")
+        if (error?.includes(reason)) return
+        await delay(50)
+      }
+      throw Error('地址或协议不兼容提示缺失')
+    }
+    await rejectAddress(localOrigin, '部署模式')
+    // Exercise an older desktop probing a newer service. Only change the
+    // throwaway probe session and remove the hook before the real login.
+    const probe = session.fromPartition('study-handshake')
+    probe.webRequest.onBeforeSendHeaders((request, decide) => {
+      const headers = request.requestHeaders
+      const key = Object.keys(headers).find(name => name.toLowerCase() === 'x-study-client')
+      headers[key ?? 'X-Study-Client'] = String(protocol + 1)
+      decide({ requestHeaders: headers })
+    })
+    try { await rejectAddress(service.origin, '协议不兼容') }
+    finally { probe.webRequest.onBeforeSendHeaders(null) }
+    await enter(service.origin)
+    for (let i = 0; !remoteWindow && i < 150; i++) await delay(50)
+    checkMenu('回到服务器')
+    const remote = remoteWindow?.webContents
+    if (!remote || remote.session === local.session || remote.getURL() !== service.origin + '/')
+      throw Error('服务器窗口隔离失败')
+    const waitFor = async selector => {
+      for (let i = 0; i < 100; i++) {
+        if (await remote.executeJavaScript("!!document.querySelector(" + JSON.stringify(selector) + ")")) return
+        await delay(50)
+      }
+      throw Error('桌面登录界面未就绪')
+    }
+    await waitFor('.owner-login input[name=password]')
+    const anonymous = await remote.executeJavaScript(`(async () => {
+      const status = await fetch('/api/v1/handshake').then(r => r.json())
+      return status.mode === 'server' && !status.authenticated && document.body.innerText.includes(location.host)
+    })()`)
+    if (!anonymous) throw Error('服务器登录前身份异常')
+    await remote.executeJavaScript(`{
+      const field = document.querySelector('.owner-login input[name=password]')
+      field.value = ${JSON.stringify(password)}
+      field.form.requestSubmit()
+    }`)
+    await waitFor('.server-bar')
+    const ok = await remote.executeJavaScript(`(async () => {
+      if (typeof require !== 'undefined' || typeof process !== 'undefined' || window.draftForSmoke) return false
+      const api = '/api/v1/'
+      const post = (name, data) => fetch(api + name, {
+        method: 'POST', headers: {'Content-Type':'application/json', 'X-Study-Client':'1', 'Idempotency-Key':crypto.randomUUID()},
+        body: JSON.stringify(data)
+      })
+      if (!(await fetch(api+'handshake').then(r => r.json())).authenticated) return false
+      if ((await fetch(api+'libraries').then(r=>r.json())).length !== 0) return false
+      const library = await post('libraries', {kind:'managed',name:'服务器自检'}).then(r => r.json())
+      const path = 'libraries/' + library.id + '/preferences'
+      const before = await fetch(api+path).then(r=>r.json())
+      if (before.rules.length || (await fetch(api+'notes/'+${JSON.stringify(localId)}+'/history')).status !== 404) return false
+      return (await post(path, { revision: before.revision,
+        operation: { action: 'save', scope: 'instance', choices: { opening: 'summary' } } })).ok
+    })()`)
+    if (!ok) throw Error('服务器登录或资源隔离失败')
+    remoteWindow.close()
+    for (let i = 0; remoteWindow && i < 60; i++) await delay(50)
+    checkMenu('连接自部署服务器…')
+    if (remoteWindow || !await local.executeJavaScript(`(async () => {
+      const libs = await fetch('/api/v1/libraries').then(r=>r.json())
+      const prefs = await fetch('/api/v1/libraries/'+libs[0].id+'/preferences').then(r=>r.json())
+      const history = await fetch('/api/v1/notes/'+window.smokeNote.id+'/history').then(r=>r.json())
+      return window.draftForSmoke === '本机未保存的编辑' && libs.length === 1 && libs[0].name === '桌面自检' &&
+        prefs.effective.values.opening === 'theory' && history.some(row => row.id === window.smokeNote.revision)
+    })()`)) throw Error('本机工作区没有保留')
+  } finally {
+    await service.close()
+  }
 }
 
 async function open() {
@@ -103,25 +345,15 @@ async function open() {
   const url = new URL(origin)
   if (url.origin !== origin || url.protocol !== 'http:' || url.hostname !== '127.0.0.1' || !url.port ||
       !/^[a-f0-9]{64}$/.test(launch)) throw Error('启动入口无效')
-  win = new BrowserWindow({
-    width: 1320, height: 880, minWidth: 760, minHeight: 540,
-    title: 'Study System', backgroundColor: '#ffffff', show: false, autoHideMenuBar: true,
-    webPreferences: {
-      session: localSession(origin), sandbox: true, contextIsolation: true, nodeIntegration: false, devTools: false
-    }
+  win = workspace(origin)
+  win.on('close', event => {
+    if (!remoteWindow) return
+    event.preventDefault()
+    win.hide()
+    focus(remoteWindow)
   })
   win.on('closed', () => { win = undefined })
-  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
-  win.webContents.on('will-navigate', event => event.preventDefault())
-  win.webContents.on('will-redirect', event => event.preventDefault())
-  win.webContents.on('will-prevent-unload', event => {
-    const choice = dialog.showMessageBoxSync(win, {
-      type: 'warning', message: '放弃尚未保存的修改？',
-      buttons: ['继续编辑', '放弃修改'], defaultId: 0, cancelId: 0
-    })
-    // Electron only overrides the renderer's beforeunload veto on preventDefault.
-    if (choice === 1) event.preventDefault()
-  })
+  updateMenu()
   await win.loadURL(origin + '/#' + launch)
   if (!smoke) return win.show()
   for (let i = 0; i < 100; i++) {
@@ -184,6 +416,11 @@ async function open() {
           (await post('management',scope)).rows[0].status!=='skipped') throw Error('目录更新回执或去重检查失败')
         const copied=await post('management',{mode:'import',libraryId:library.id,items:[{noteId:target.id}]})
         if(copied.rows[0].status!=='ready'||!copied.rows[0].draft) throw Error('导入预览失败')
+        const settings = 'libraries/'+library.id+'/preferences'
+        const { revision } = await fetch('/api/v1/'+settings).then(r=>r.json())
+        await post(settings, {revision, operation: { action: 'save', scope: 'instance', choices: { opening: 'theory' } } })
+        window.smokeNote = { id: target.id, revision: written.receipt.revisionId }
+        window.draftForSmoke = '本机未保存的编辑'
         return (await post('jobs', {kind:'demo',libraryId:library.id})).id
       })()`)
       if (!/^[a-f0-9-]{36}$/.test(id)) throw Error('无效的任务编号')
@@ -195,6 +432,7 @@ async function open() {
         if (state === 'failed' || n === 79) throw Error('示例任务未完成')
         await delay(200)
       }
+      await checkServerSwitch(origin)
       console.log('Study System desktop smoke OK')
       return stop(0)
     }
@@ -207,9 +445,13 @@ app.enableSandbox()
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
-  app.on('second-instance', () => {
-    if (win?.isMinimized()) win.restore()
-    win?.focus()
+  app.on('second-instance', () => focus(picker ?? remoteWindow ?? win))
+  app.on('before-quit', event => {
+    if (!remoteWindow) return
+    event.preventDefault()
+    quitAfterRemote = true
+    focus(remoteWindow)
+    remoteWindow.close()
   })
   app.on('window-all-closed', () => stop(0))
   // will-quit runs after the user has had a chance to cancel a dirty close.

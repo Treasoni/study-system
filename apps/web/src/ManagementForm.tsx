@@ -254,7 +254,7 @@ export function ManagementForm({lib,libs,entries,data,change,busy,error,preview,
               patch={values=>patch(i.noteId,values)} remove={()=>selected(items.filter(item=>item.noteId!==i.noteId))}
               edit={()=>edit(i.noteId)}/>)}</div>}
         </div>
-        <p className="mg-info"><Info/>{lib.writable?'预览只保存在本机。核对并确认后才会写入知识库。':'目标库只读，可以预览。写入前请先在知识库设置中授权。'}</p>
+        <p className="mg-info"><Info/>{lib.writable?'预览只保存在工作区。核对并确认后才会写入知识库。':'目标库只读，可以预览。写入前请先在知识库设置中授权。'}</p>
       </fieldset>
     </div>
     {error&&<div role="alert" className="ed-error">{error}</div>}

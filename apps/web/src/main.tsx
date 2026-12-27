@@ -2,7 +2,11 @@ import { useEffect, useState, useRef, useCallback } from 'react'
 import { createRoot } from 'react-dom/client'
 import { AlertCircle, BookOpen, Check, Columns2, FilePlus2, History, NotebookPen, PanelLeftOpen, PenLine, Save, X } from 'lucide-react'
 import { AppError, type Capabilities, type Entry, type Library, type Note, type Revision, type Recent } from '../../../packages/contracts/index.ts'
-import { connect, problem, request } from './client.ts'
+import { Login, ServerBar, SessionLock } from './Server.tsx'
+import { ActivityView } from './Activity.tsx'
+import type { Activity } from '../../../packages/contracts/activity.ts'
+import type { Research as ResearchData } from '../../../packages/contracts/research.ts'
+import { connect, problem, request, onServer } from './client.ts'
 import { Editor, Preview } from './Markdown.tsx'
 import { Welcome, AddLibrary, NewNote, Sidebar, Dialog, Access, title, type AddMode } from './Library.tsx'
 import { live, Tasks, useTasks } from './Tasks.tsx'
@@ -12,7 +16,7 @@ import { Writing } from './Writing.tsx'
 import type { WritingSummary } from '../../../packages/contracts/writing.ts'
 import { Preferences } from './Preferences.tsx'
 import { Management } from './Management.tsx'
-import type { ManageStart } from '../../../packages/contracts/management.ts'
+import type { ManageStart, ManageTask } from '../../../packages/contracts/management.ts'
 import { Editing } from './Editing.tsx'
 import type { EditRange } from '../../../packages/contracts/editing.ts'
 import { Research } from './Research.tsx'
@@ -20,7 +24,7 @@ import { Research } from './Research.tsx'
 const narrow = () => matchMedia('(max-width: 760px)').matches
 const modes = {edit:['编辑', PenLine], split:['分栏', Columns2], read:['阅读', BookOpen]} as const
 type Mode = keyof typeof modes
-type Panel = 'management'|'beforeManage'|'editing'|'beforeEdit'|'start'|'writing'|'preferences'|'new'|'history'|'tasks'|'conflict'|'copy'|'access'|'research'
+type Panel = 'activity'|'management'|'beforeManage'|'editing'|'beforeEdit'|'start'|'writing'|'preferences'|'new'|'history'|'tasks'|'conflict'|'copy'|'access'|'research'
 
 function HistoryView({note, close, restore}: {note:Note, close:()=>void, restore?:(text:string)=>void}) {
   const [revisions,setRevisions] = useState<Revision[]>()
@@ -69,6 +73,7 @@ function Workspace({lib,libs,select,add,initial,flow,own,warning,changed,recent}
   const [start,setStart]=useState<Begin>(flow ?? {})
   const [selection,setSelection]=useState<EditRange>()
   const [resumeId,setResumeId]=useState<string>()
+  const [managed,setManaged]=useState<ManageTask>()
   const [batch,setBatch]=useState<ManageStart>()
   const [include,setInclude]=useState<string>()
   const [published,setPublished]=useState<string>()
@@ -211,6 +216,7 @@ function Workspace({lib,libs,select,add,initial,flow,own,warning,changed,recent}
     setError('')
     setResumeId(undefined)
     setBatch(undefined)
+    setManaged(undefined)
     setInclude(includeId)
     setPanel(dirty?'beforeManage':'management')
   }
@@ -221,6 +227,7 @@ function Workspace({lib,libs,select,add,initial,flow,own,warning,changed,recent}
     setError('')
     close()
     setBatch(undefined)
+    setManaged(undefined)
     try {
       const tree=await refresh()
       const target=id??note?.id
@@ -242,11 +249,47 @@ function Workspace({lib,libs,select,add,initial,flow,own,warning,changed,recent}
     } catch(e) {setError(problem(e))}
     finally {locked.current=false;setMoving(false)}
   }
+  async function visit(row:Activity) {
+    if (row.item.libraryId!==lib.id) throw Error()
+    const id=encodeURIComponent(row.item.id)
+    if (row.kind==='writing') return guard(()=>{
+      setDraft(note?.text??'')
+      writing({id})
+    })
+    if (row.kind==='research') {
+      const record=await request<ResearchData>('/research/'+id)
+      if (record.libraryId!==lib.id) throw Error()
+      return research({initialRecord:record})
+    }
+    if (row.kind==='management') {
+      const task=await request<ManageTask>('/management/'+id)
+      if (task.libraryId!==lib.id) throw Error()
+      return guard(()=>{
+        setDraft(note?.text??'')
+        setBatch(undefined)
+        setResumeId(undefined)
+        setInclude(undefined)
+        setManaged(task)
+        setPanel('management')
+      })
+    }
+    const target=await request<Note>('/notes/'+encodeURIComponent(row.item.noteId))
+    if (target.libraryId!==lib.id) throw Error()
+    const editId=row.item.id
+    guard(()=>{
+      load(target)
+      setBatch(undefined)
+      setResumeId(editId)
+      setPanel('editing')
+    })
+  }
   const create = ()=>guard(()=>setPanel('new'))
   const switchLib = (id:string)=>{if (id!==lib.id) guard(()=>select(id))}
   const edit = (text:string)=>{setDraft(text); setMessage('')}
   const toggle = <button className="icon" aria-label="打开侧栏" onClick={()=>setSide(true)}><PanelLeftOpen/></button>
-  return <div className="workspace" inert={moving || loading}>
+  return <>
+  {onServer() && <ServerBar logout={signedOut} disabled={moving||loading||saving} progress={()=>{if(narrow()) setSide(false);setPanel('activity')}}/>}
+  <div className="workspace" inert={moving || loading}>
     {side && <><button className="mobile-cover" aria-label="关闭侧栏" onClick={()=>setSide(false)}/>
       <Sidebar {...{lib,libs,entries,note,open,create}} select={switchLib} add={mode=>guard(()=>add(mode))}
         hide={()=>setSide(false)} jobs={()=>setPanel('tasks')} active={tasks.jobs.filter(live).length}
@@ -295,7 +338,8 @@ function Workspace({lib,libs,select,add,initial,flow,own,warning,changed,recent}
           {!side && <button className="outline" onClick={()=>setSide(true)}>查看文件</button>}
         </div>}
     </main>
-    {panel==='management' && <Management {...{lib,libs,entries}} noteId={note?.id} initialIncludeId={include}
+    {panel==='activity' && <ActivityView lib={lib} close={close} open={visit}/>}
+    {panel==='management' && <Management initialTask={managed} {...{lib,libs,entries}} noteId={note?.id} initialIncludeId={include}
       initialBatch={batch} close={()=>void leaveManagement()} open={id=>void leaveManagement(id)}
       edit={(id,work)=>void leaveManagement(id,work)}/>}
     {panel==='tasks' && <Tasks libraryId={lib.id} {...tasks} close={close}/>}
@@ -338,7 +382,7 @@ function Workspace({lib,libs,select,add,initial,flow,own,warning,changed,recent}
       <footer><button onClick={()=>setDiscard(undefined)}>返回编辑</button>
         <button className="primary" onClick={()=>{setDiscard(undefined);discard()}}>放弃修改并继续</button></footer>
     </Dialog>}
-  </div>
+  </div></>
 }
 
 function App({caps, libraries, opened}: {caps:Capabilities,libraries:Library[],opened:Recent[]}) {
@@ -354,6 +398,8 @@ function App({caps, libraries, opened}: {caps:Capabilities,libraries:Library[],o
     setSelected(id)
   }
   return <>
+    {onServer() && <SessionLock/>}
+    {!lib && onServer() && <ServerBar logout={signedOut}/>}
     {lib ? <Workspace key={lib.id} lib={lib} libs={libs} select={select} add={setMode} initial={initial.first} warning={initial.warning}
       recent={recent} flow={initial.flow} own={()=>setBegin({})} changed={next=>{
         if (next) setLibs(libs.map(l=>l.id===lib.id?next:l))
@@ -383,12 +429,16 @@ function App({caps, libraries, opened}: {caps:Capabilities,libraries:Library[],o
 }
 
 const root = createRoot(document.getElementById('root')!)
+function signedOut() {
+  root.render(<Login done={start}/>)
+}
 async function start() {
   try {
     const caps = await connect()
+    if (!caps) return signedOut()
     const libraries = await request<Library[]>('/libraries')
     const opened = await request<Recent[]>('/recent')
     root.render(<App caps={caps} libraries={libraries} opened={opened}/>)
-  } catch(e) {root.render(<main className="empty"><AlertCircle/><h2>无法打开知识库</h2><p>{problem(e)}</p></main>)}
+  } catch(e) {root.render(<main className="empty"><AlertCircle/><h2>无法打开知识库</h2><p>{problem(e)}</p><button className="outline" onClick={()=>void start()}>重新连接</button></main>)}
 }
 void start()
