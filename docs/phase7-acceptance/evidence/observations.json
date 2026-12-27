@@ -1,0 +1,565 @@
+{
+  "commit": "ca6d32acddc1a2f6f5a7fd8798bec2da04474b76",
+  "manifestSha256": "455b9a90ee874f6126f54fb9834896c3df38cabf4a92b109074078d18907cdf3",
+  "builds": {
+    "windows": {
+      "target": "windows",
+      "source": "commit",
+      "commit": "ca6d32acddc1a2f6f5a7fd8798bec2da04474b76",
+      "snapshot": "455b9a90ee874f6126f54fb9834896c3df38cabf4a92b109074078d18907cdf3",
+      "version": "0.1.0",
+      "fingerprint": "2ce0e8ef133b245aa491cf9af1398680bec48e376451e652194000bdcb4c3443",
+      "native": true,
+      "architecture": "x64"
+    },
+    "macos": {
+      "target": "macos",
+      "source": "commit",
+      "commit": "ca6d32acddc1a2f6f5a7fd8798bec2da04474b76",
+      "snapshot": "455b9a90ee874f6126f54fb9834896c3df38cabf4a92b109074078d18907cdf3",
+      "version": "0.1.0",
+      "fingerprint": "9afa9157b57077f00d32470d55fc45d2dabbfb2cb9e54ddcc892e698d3b1f716",
+      "native": true,
+      "architecture": "arm64"
+    },
+    "docker": {
+      "target": "docker",
+      "source": "commit",
+      "commit": "ca6d32acddc1a2f6f5a7fd8798bec2da04474b76",
+      "snapshot": "455b9a90ee874f6126f54fb9834896c3df38cabf4a92b109074078d18907cdf3",
+      "version": "0.1.0",
+      "fingerprint": "19dc6a0e5a9891ffe92a04682102a4f59dba40a61bed82702329346927d367cc",
+      "native": true,
+      "architecture": "linux/arm64"
+    }
+  },
+  "model": {
+    "model": "mlx-community/Qwen2.5-1.5B-Instruct-4bit",
+    "revision": "8b403126fc14f14cfc99bb4cfa72ecbc129ea677",
+    "packages": {
+      "mlx": "0.33.0",
+      "mlx-metal": "0.33.0",
+      "mlx-lm": "0.32.2",
+      "transformers": "5.27.1",
+      "tokenizers": "0.23.3",
+      "safetensors": "0.8.0"
+    }
+  },
+  "macOSWriting": [
+    {
+      "key": "sparse-sensor",
+      "practice": "no",
+      "status": "blocked",
+      "step": "outline",
+      "calls": 1,
+      "tokens": 524,
+      "manualChanges": 0,
+      "notesUntouched": true,
+      "sampleNonWhitespace": 0,
+      "outputSha256": "f20359d7eaf81d8bc03587e91a9013564aae1b37334a63b3bf1b27c3307b08f5",
+      "run": "ai-20261227T115540367Z"
+    },
+    {
+      "key": "station-no",
+      "practice": "no",
+      "status": "ready",
+      "step": "done",
+      "calls": 4,
+      "tokens": 2868,
+      "manualChanges": 0,
+      "notesUntouched": true,
+      "sampleNonWhitespace": 361,
+      "outputSha256": "b5620599d245ef448247457d6b1b8af1622e1f5f712d800307e47060301fe900",
+      "run": "ai-20261227T115540367Z"
+    },
+    {
+      "key": "station-yes",
+      "practice": "yes",
+      "status": "blocked",
+      "step": "review",
+      "calls": 4,
+      "tokens": 2942,
+      "manualChanges": 0,
+      "notesUntouched": true,
+      "sampleNonWhitespace": 361,
+      "outputSha256": "10378b27e1660c689b07c1c996bc716da49f76453dfc299c3f1be7c8d8e18a49",
+      "run": "ai-20261227T115540367Z"
+    },
+    {
+      "key": "photo",
+      "practice": "yes",
+      "status": "ready",
+      "step": "done",
+      "calls": 4,
+      "tokens": 2656,
+      "manualChanges": 0,
+      "notesUntouched": true,
+      "sampleNonWhitespace": 388,
+      "outputSha256": "8e0b9510d702520184a562909ab912979755ca8eb15b19ed633fda6060956a45",
+      "run": "ai-20261227T115540367Z"
+    },
+    {
+      "key": "sparse-photo",
+      "practice": "no",
+      "status": "blocked",
+      "step": "outline",
+      "calls": 1,
+      "tokens": 642,
+      "manualChanges": 0,
+      "notesUntouched": true,
+      "sampleNonWhitespace": 0,
+      "outputSha256": "c64dbde4a2c7e343c76b673a27fd6817da80e84dfdf77b7f9d6b312a464094c8",
+      "run": "ai-20261227T115540367Z"
+    },
+    {
+      "key": "station-yes",
+      "practice": "yes",
+      "status": "blocked",
+      "step": "review",
+      "calls": 4,
+      "tokens": 2872,
+      "manualChanges": 0,
+      "notesUntouched": true,
+      "sampleNonWhitespace": 349,
+      "outputSha256": "6ea1af5bc040af77c18b4f022cae9944cba50a9a898c3de9e81db7fcb6efe689",
+      "run": "ai-20261227T115749001Z"
+    },
+    {
+      "key": "station-yes",
+      "practice": "yes",
+      "status": "blocked",
+      "step": "review",
+      "calls": 4,
+      "tokens": 2872,
+      "manualChanges": 0,
+      "notesUntouched": true,
+      "sampleNonWhitespace": 349,
+      "outputSha256": "6ea1af5bc040af77c18b4f022cae9944cba50a9a898c3de9e81db7fcb6efe689",
+      "run": "ai-20261227T115844357Z"
+    }
+  ],
+  "macOSWeb": {
+    "web-original": [
+      {
+        "at": "2026-12-27T11:54:44.460Z",
+        "type": "native-public-research",
+        "query": "SearXNG",
+        "status": "blocked",
+        "errorCode": "SEARCH_UNAVAILABLE",
+        "message": "搜索上游暂时不可用或已限流，本次未取得候选。请稍后继续，或改用指定网址。",
+        "usage": {
+          "calls": 1,
+          "searches": 1,
+          "fetches": 0,
+          "tokens": null
+        },
+        "sourceCount": 0,
+        "sources": [],
+        "noModel": true,
+        "materials": 0,
+        "gaps": []
+      },
+      {
+        "at": "2026-12-27T11:54:49.406Z",
+        "type": "native-public-reopen",
+        "query": "SearXNG",
+        "status": "blocked",
+        "preserved": true
+      }
+    ],
+    "web-direct": [
+      {
+        "at": "2026-12-27T11:55:14.503Z",
+        "type": "page-paused",
+        "host": "docs.searxng.org",
+        "default": "retry",
+        "proxyDNS": true,
+        "choice": "dns",
+        "usage": {
+          "calls": 1,
+          "searches": 0,
+          "fetches": 1,
+          "tokens": null
+        },
+        "message": "docs.searxng.org · 代理为网页分配了保留地址，已停止访问。可检查系统 DNS 设置或手动重试。"
+      },
+      {
+        "at": "2026-12-27T11:55:18.211Z",
+        "type": "native-public-research",
+        "query": "direct",
+        "status": "completed",
+        "message": "已归档证据，未调用模型汇总。",
+        "usage": {
+          "calls": 2,
+          "searches": 0,
+          "fetches": 2,
+          "tokens": null
+        },
+        "sourceCount": 1,
+        "sources": [
+          {
+            "id": "S1",
+            "kind": "url",
+            "host": "docs.searxng.org",
+            "title": "Search API - SearXNG Documentation (2026.12.26+34c191342)",
+            "location": "Search API¶ · 正文第 1–2191 字符",
+            "version": "47f0f18c50fb21b9725b94ed73e6fd18e5cfbfaab2129ae245591b6409bce127",
+            "chars": 2191,
+            "relevant": true,
+            "api": true
+          }
+        ],
+        "noModel": true,
+        "materials": 0,
+        "gaps": [
+          "只核对了一份材料，结论未经过其他来源交叉验证。"
+        ]
+      },
+      {
+        "at": "2026-12-27T11:55:21.190Z",
+        "type": "native-public-reopen",
+        "query": "direct",
+        "status": "completed",
+        "preserved": true
+      }
+    ],
+    "web-github": [
+      {
+        "at": "2026-12-27T11:57:43.061Z",
+        "type": "page-paused",
+        "host": "github.com",
+        "default": "retry",
+        "proxyDNS": true,
+        "choice": "dns",
+        "usage": {
+          "calls": 2,
+          "searches": 1,
+          "fetches": 1,
+          "tokens": null
+        },
+        "message": "github.com · 代理为网页分配了保留地址，已停止访问。可检查系统 DNS 设置或手动重试。"
+      },
+      {
+        "at": "2026-12-27T11:57:45.591Z",
+        "type": "native-public-research",
+        "query": "!gh SearXNG",
+        "status": "completed",
+        "message": "已归档证据，未调用模型汇总。",
+        "usage": {
+          "calls": 3,
+          "searches": 1,
+          "fetches": 2,
+          "tokens": null
+        },
+        "sourceCount": 1,
+        "sources": [
+          {
+            "id": "S1",
+            "kind": "searxng",
+            "host": "github.com",
+            "title": "GitHub - searxng/searxng: SearXNG is a free internet metasearch engine which aggregates results from various search services and databases. Users are neither tracked nor profiled. · GitHub",
+            "location": "Repository navigation · 正文第 1–2400 字符",
+            "version": "d23dc42af9960d05004ef6bf705d54cb80d0ee59ab33d021efeed41d25da520e",
+            "chars": 2400,
+            "relevant": true,
+            "api": false
+          }
+        ],
+        "noModel": true,
+        "materials": 0,
+        "gaps": [
+          "只核对了一份材料，结论未经过其他来源交叉验证。"
+        ]
+      },
+      {
+        "at": "2026-12-27T11:57:48.112Z",
+        "type": "native-public-reopen",
+        "query": "!gh SearXNG",
+        "status": "completed",
+        "preserved": true
+      }
+    ],
+    "web-docs": [
+      {
+        "at": "2026-12-27T12:01:50.709Z",
+        "type": "page-paused",
+        "host": "docs.searxng.org",
+        "default": "retry",
+        "proxyDNS": true,
+        "choice": "dns",
+        "usage": {
+          "calls": 2,
+          "searches": 1,
+          "fetches": 1,
+          "tokens": null
+        },
+        "message": "docs.searxng.org · 代理为网页分配了保留地址，已停止访问。可检查系统 DNS 设置或手动重试。"
+      },
+      {
+        "at": "2026-12-27T12:01:52.991Z",
+        "type": "native-public-research",
+        "query": "site:docs.searxng.org search API format json",
+        "status": "completed",
+        "message": "已归档证据，未调用模型汇总。",
+        "usage": {
+          "calls": 3,
+          "searches": 1,
+          "fetches": 2,
+          "tokens": null
+        },
+        "sourceCount": 1,
+        "sources": [
+          {
+            "id": "S1",
+            "kind": "searxng",
+            "host": "docs.searxng.org",
+            "title": "Search API - SearXNG Documentation (2026.12.26+34c191342)",
+            "location": "Search API¶ · 正文第 1–2191 字符",
+            "version": "47f0f18c50fb21b9725b94ed73e6fd18e5cfbfaab2129ae245591b6409bce127",
+            "chars": 2191,
+            "relevant": true,
+            "api": true
+          }
+        ],
+        "noModel": true,
+        "materials": 0,
+        "gaps": [
+          "只核对了一份材料，结论未经过其他来源交叉验证。"
+        ]
+      },
+      {
+        "at": "2026-12-27T12:01:54.230Z",
+        "type": "native-public-reopen",
+        "query": "site:docs.searxng.org search API format json",
+        "status": "completed",
+        "preserved": true
+      }
+    ],
+    "answer": [
+      {
+        "at": "2026-12-27T11:59:22.081Z",
+        "type": "dns-opt-in",
+        "onlyHost": "docs.searxng.org",
+        "usage": {
+          "calls": 1,
+          "searches": 0,
+          "fetches": 1,
+          "tokens": null
+        }
+      },
+      {
+        "at": "2026-12-27T11:59:25.184Z",
+        "type": "public-evidence-to-answer",
+        "status": "completed",
+        "usage": {
+          "calls": 3,
+          "searches": 0,
+          "fetches": 2,
+          "tokens": 557
+        },
+        "sourceCount": 1,
+        "hasGETandPOST": true,
+        "chars": 2191,
+        "version": "47f0f18c50fb21b9725b94ed73e6fd18e5cfbfaab2129ae245591b6409bce127",
+        "sourceId": "S1",
+        "kind": "url",
+        "url": "https://docs.searxng.org/dev/search_api.html",
+        "answer": "SearXNG Search API 支持 GET 和 POST 方法。[S1]",
+        "answerMatches": true,
+        "cited": true
+      },
+      {
+        "at": "2026-12-27T11:59:26.547Z",
+        "type": "answer-reopen",
+        "preserved": true,
+        "status": "completed"
+      }
+    ]
+  },
+  "dockerARM64": {
+    "model-writing": {
+      "platform": "linux/arm64",
+      "imageId": "sha256:e9f2abfe57ce389490667d53ff02bbced340d430bb0337171c525e7455eecda3",
+      "archiveSha256": "cffbf9205614b7e90e6bc88ca813c2c0ccc887f55dd8d2b54686ed2ec472a669",
+      "provider": "local",
+      "model": "default_model",
+      "material": "synthetic greenhouse",
+      "practice": "no",
+      "realCalls": 4,
+      "applicationCalls": 4,
+      "usageTokens": 2868,
+      "status": "ready",
+      "step": "done",
+      "sampleCharacters": 361,
+      "titles": [
+        "如何确认采样间隔",
+        "如何识别和核实缺项"
+      ],
+      "chapters": [
+        {
+          "chars": 112,
+          "cites": true
+        },
+        {
+          "chars": 130,
+          "cites": true
+        }
+      ],
+      "missingTime": true,
+      "unconfirmed": true,
+      "noInventedHumidity": true,
+      "quiz": 0,
+      "review": 160,
+      "unchangedAfterRestart": true
+    },
+    "web-research": {
+      "platform": "linux/arm64",
+      "imageId": "sha256:e9f2abfe57ce389490667d53ff02bbced340d430bb0337171c525e7455eecda3",
+      "archiveSha256": "cffbf9205614b7e90e6bc88ca813c2c0ccc887f55dd8d2b54686ed2ec472a669",
+      "query": "site:docs.searxng.org search API format json",
+      "method": "SearXNG sidecar via managed provider",
+      "initial": {
+        "status": "blocked",
+        "errorCode": "PAGE_FAILED",
+        "usage": {
+          "calls": 2,
+          "searches": 1,
+          "fetches": 1,
+          "tokens": null
+        },
+        "sourceCount": 0,
+        "host": "docs.searxng.org",
+        "proxyDNS": false
+      },
+      "consent": [],
+      "final": {
+        "status": "blocked",
+        "errorCode": "PAGE_FAILED",
+        "usage": {
+          "calls": 2,
+          "searches": 1,
+          "fetches": 1,
+          "tokens": null
+        },
+        "sourceCount": 0,
+        "host": "docs.searxng.org",
+        "proxyDNS": false
+      },
+      "bodies": [],
+      "reopenedIdentical": true,
+      "tlsUnchanged": true,
+      "modelSharing": false
+    },
+    "direct": {
+      "platform": "linux/arm64",
+      "imageId": "sha256:e9f2abfe57ce389490667d53ff02bbced340d430bb0337171c525e7455eecda3",
+      "archiveSha256": "cffbf9205614b7e90e6bc88ca813c2c0ccc887f55dd8d2b54686ed2ec472a669",
+      "method": "direct public document",
+      "initial": {
+        "status": "blocked",
+        "errorCode": "PAGE_FAILED",
+        "usage": {
+          "calls": 1,
+          "searches": 0,
+          "fetches": 1,
+          "tokens": null
+        },
+        "sourceCount": 0,
+        "publicAddressRejected": true,
+        "host": "docs.searxng.org",
+        "proxyDNS": false
+      },
+      "consent": [],
+      "final": {
+        "status": "blocked",
+        "errorCode": "PAGE_FAILED",
+        "usage": {
+          "calls": 1,
+          "searches": 0,
+          "fetches": 1,
+          "tokens": null
+        },
+        "sourceCount": 0,
+        "publicAddressRejected": true,
+        "host": "docs.searxng.org",
+        "proxyDNS": false
+      },
+      "bodies": [],
+      "reopenedIdentical": true,
+      "tlsUnchanged": true,
+      "modelSharing": false
+    },
+    "github-web-research": {
+      "platform": "linux/arm64",
+      "imageId": "sha256:e9f2abfe57ce389490667d53ff02bbced340d430bb0337171c525e7455eecda3",
+      "archiveSha256": "cffbf9205614b7e90e6bc88ca813c2c0ccc887f55dd8d2b54686ed2ec472a669",
+      "query": "!gh SearXNG",
+      "method": "SearXNG sidecar via managed provider",
+      "initial": {
+        "status": "blocked",
+        "errorCode": "SEARCH_UNAVAILABLE",
+        "usage": {
+          "calls": 1,
+          "searches": 1,
+          "fetches": 0,
+          "tokens": null
+        },
+        "sourceCount": 0,
+        "publicAddressRejected": false
+      },
+      "consent": [],
+      "final": {
+        "status": "blocked",
+        "errorCode": "SEARCH_UNAVAILABLE",
+        "usage": {
+          "calls": 1,
+          "searches": 1,
+          "fetches": 0,
+          "tokens": null
+        },
+        "sourceCount": 0,
+        "publicAddressRejected": false
+      },
+      "bodies": [],
+      "reopenedIdentical": true,
+      "tlsUnchanged": true,
+      "modelSharing": false
+    },
+    "dns": {
+      "platform": "linux/arm64",
+      "imageId": "sha256:e9f2abfe57ce389490667d53ff02bbced340d430bb0337171c525e7455eecda3",
+      "archiveSha256": "cffbf9205614b7e90e6bc88ca813c2c0ccc887f55dd8d2b54686ed2ec472a669",
+      "results": [
+        {
+          "host": "docs.searxng.org",
+          "dnsClasses": [
+            {
+              "family": 4,
+              "range": "reserved"
+            },
+            {
+              "family": 6,
+              "range": "benchmarking"
+            }
+          ],
+          "onlySupportedProxy": false
+        },
+        {
+          "host": "github.com",
+          "dnsClasses": [
+            {
+              "family": 4,
+              "range": "reserved"
+            },
+            {
+              "family": 6,
+              "range": "benchmarking"
+            }
+          ],
+          "onlySupportedProxy": false
+        }
+      ],
+      "tlsUnchanged": true
+    }
+  }
+}

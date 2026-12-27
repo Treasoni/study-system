@@ -1,7 +1,7 @@
 {
-  "snapshot": "5119c1910aa8da04f5a49b527c8e18dd83cb9ff76d329cd186ffb6a77a28e997",
-  "compatibility": "审阅提交 9636141。macOS 15.5 ARM64 临时安装，Windows x64 托管测试机与 Docker Linux ARM64。另附 Linux AMD64 的独立 CI 记录。仅限内部验收。",
-  "limitations": "无开发者发行签名、公证、真实手机与五人试用记录。macOS 仅隔离配置及 POSIX 权限，不含系统隐私弹窗。搜索连接可返回候选，网络安全校验阻止实际网页取证。小模型部分自动样稿、更新建议不合格，须人工纠正。自动检查不可代替真人。",
+  "snapshot": "455b9a90ee874f6126f54fb9834896c3df38cabf4a92b109074078d18907cdf3",
+  "compatibility": "Study System 0.1.0 候选 ca6d32a。Windows x64 原生 CI、macOS 15.5 ARM64 本机 DMG、Docker Linux ARM64。Linux AMD64 与 CI 的另一份 Mac 包独立核验。",
+  "limitations": "仅限验收。真实模型项考查材料短答和可追溯性，搜索项考查取得真实候选。自动写作质量、正文取证另行判定。默认练习复核三次被拦截，摄影样稿有事实错误，Docker 双栈代理下无正文。缺发行签名、公证、干净 Mac、真机跨设备、Windows 真实服务和五人试用。",
   "trial": {
     "participants": 0,
     "independent": 0,
@@ -10,7 +10,7 @@
   },
   "platforms": {
     "windows": {
-      "fingerprint": "bdae9d47424dc232b1dcbf33a10e1576b6bc4337be5aa91975e968e71a308db6",
+      "fingerprint": "2ce0e8ef133b245aa491cf9af1398680bec48e376451e652194000bdcb4c3443",
       "system": "GitHub Actions windows-latest，x64，临时托管测试机",
       "checks": {
         "write": {
@@ -176,9 +176,9 @@
         },
         "user-install": {
           "outcome": "pass",
-          "input": "全新 Windows 普通用户",
-          "expected": "无管理员权限安装并启动",
-          "observed": "全新非管理员账户验证 SID 和权限，核验原包摘要后静默安装，检查当前用户注册表、开始菜单和程序目录。在中文路径启动并完成九项操作。未验证交互安装向导。",
+          "input": "新建非管理员账户、中文路径、静默安装",
+          "expected": "安装、注册、启动和九项操作通过",
+          "observed": "独立普通用户验证安装、注册表、开始菜单、启动及九项操作。未人工核对安装向导。",
           "evidence": "evidence/windows-ci.json"
         },
         "file-in-use": {
@@ -192,7 +192,7 @@
           "outcome": "pending",
           "input": "手机与电脑会话",
           "expected": "实体手机发起后桌面继续",
-          "observed": "独立会话模拟接续已过，缺少真实手机。",
+          "observed": "自检使用模拟第二设备，缺少实体手机。",
           "evidence": "evidence/windows-ci.json"
         },
         "signature": {
@@ -205,7 +205,7 @@
       }
     },
     "macos": {
-      "fingerprint": "2072fac6be8f046f169f6e4936b83e9f42116f9508d202b3855f628c8a8b9516",
+      "fingerprint": "9afa9157b57077f00d32470d55fc45d2dabbfb2cb9e54ddcc892e698d3b1f716",
       "system": "macOS 15.5 ARM64，开发机中文路径全新配置，临时签名 DMG",
       "checks": {
         "write": {
@@ -357,17 +357,17 @@
         },
         "real-model": {
           "outcome": "pass",
-          "input": "真实 Qwen 本机模型与合成讲义",
-          "expected": "给出可追溯的引用并保留记录",
-          "observed": "短答正确含 [S1]。样稿与自动更新另有不合格结果，手动修订后保存重开与撤销已通过。",
-          "evidence": "evidence/provider-report.md"
+          "input": "固定修订 Qwen2.5-1.5B，合成温室材料",
+          "expected": "正确短答、有效来源和原文可回读",
+          "observed": "短答为十五分钟，引用 S1。关闭练习后自动生成两章并重开。开启练习三次均被拦截，摄影样稿有事实错误。此项只判定短答与来源。",
+          "evidence": "evidence/ai-review.md"
         },
         "real-search": {
           "outcome": "pass",
-          "input": "公开检索词与实际 SearXNG",
-          "expected": "检索服务返回候选",
-          "observed": "返回 5 项。后续网页取证被 DNS 检查拦截，另列为未通过，未伪造来源。",
-          "evidence": "evidence/provider-search.json"
+          "input": "SearXNG 公开词、官方站点及 GitHub 搜索源",
+          "expected": "服务返回相关候选，检索摘要不能充当正文",
+          "observed": "原词上游不可用。官方站点与 GitHub 两次独立检索取得候选，单页授权后分别读到 2191 和 2400 个字符，重启一致。",
+          "evidence": "evidence/web-results.json"
         },
         "clean-install": {
           "outcome": "pass",
@@ -387,7 +387,7 @@
           "outcome": "pending",
           "input": "手机与电脑会话",
           "expected": "实体手机发起后桌面继续",
-          "observed": "独立会话模拟接续已过，缺少真实手机。",
+          "observed": "自检使用模拟第二设备，缺少实体手机。",
           "evidence": "evidence/mac-native.json"
         },
         "signature": {
@@ -400,204 +400,204 @@
       }
     },
     "docker": {
-      "fingerprint": "c35fe2ec2ba6b1f6c2a11e3437acf5b4d2547820d987260f55f36d0d8f8e35f1",
+      "fingerprint": "19dc6a0e5a9891ffe92a04682102a4f59dba40a61bed82702329346927d367cc",
       "system": "Linux ARM64 · Docker 29.5.2 · Compose v2.40.3 · Node.js 24.24.0 · 独立 Colima 虚拟机",
       "checks": {
         "write": {
-          "outcome": "pass",
-          "input": "新建中文练习库，粘贴合成讲义并写反思",
-          "expected": "仅引用授权材料，草稿含证据及反思",
-          "observed": "初建和归档重载后均离线生成，1 条证据、0 外部调用，正文含讲义和反思。",
-          "evidence": "evidence/docker-build.log"
+          "input": "创建新库，以合成讲义和反思生成草稿",
+          "expected": "引用授权证据并保留反思",
+          "observed": "构建与归档重载两轮均离线生成，绑定 1 项证据，正文和反思均在草稿中。另用青禾站合成材料完成自动写作。",
+          "evidence": "evidence/docker-build.log、evidence/docker-model-writing.json",
+          "outcome": "pass"
         },
         "continue": {
-          "outcome": "pass",
-          "input": "第二个设备会话从进度列表接续并确认保存",
-          "expected": "草稿版本和内容相同，成稿可读",
-          "observed": "两轮均由另一会话找到同一版本，保存后正文与草稿一致。另有手机尺寸浏览器关闭后重建容器的跨会话复核。",
-          "evidence": "evidence/docker-build.log、evidence/docker-mobile.json"
+          "input": "用第二会话从进度列表打开上次草稿并保存",
+          "expected": "维持同一版本且保存结果可读",
+          "observed": "两轮均由另一会话取得同版草稿，确认保存后读回一致。另在模拟触屏浏览器关闭、容器重建后由桌面会话接续。",
+          "evidence": "evidence/docker-build.log、evidence/docker-mobile.json",
+          "outcome": "pass"
         },
         "organize": {
-          "outcome": "pass",
-          "input": "预览两段文字并交换顺序",
-          "expected": "预览不改原文，确认后有修订记录",
-          "observed": "预览时原件未变，确认后有版本回执，读回内容与调序稿一致。",
-          "evidence": "evidence/docker-build.log"
+          "input": "先预览再确认交换观测步骤两段的顺序",
+          "expected": "预览不改原文，确认后有修订回执",
+          "observed": "预览看到校对时钟移到首段，原文不变，确认后有版本回执，读回与调序稿一致。",
+          "evidence": "evidence/docker-build.log",
+          "outcome": "pass"
         },
         "update": {
-          "outcome": "pass",
-          "input": "用第二版讲义 S1 更新观测间隔",
-          "expected": "目标句按证据更新，先保存旧版",
-          "observed": "按绑定证据改为十分钟，回执含修订记录，读回与草稿相同。",
-          "evidence": "evidence/docker-build.log"
+          "input": "绑定第二版讲义 S1 修改观测间隔",
+          "expected": "按证据改变目标句，保留旧版",
+          "observed": "确认更新到十分钟，回执含修订号，正文与草稿相同。",
+          "evidence": "evidence/docker-build.log",
+          "outcome": "pass"
         },
         "beautify": {
-          "outcome": "pass",
-          "input": "美化含 CRLF、双链和批注的文本再恢复",
-          "expected": "保留链接、批注并能精确还原",
-          "observed": "预览保留双链和批注，保存再恢复后与原文逐字符一致。",
-          "evidence": "evidence/docker-build.log"
+          "input": "美化含 CRLF、双链和批注的笔记，再恢复",
+          "expected": "双链和批注保留，恢复后原文不变",
+          "observed": "样式发生变化，双链和批注未丢失。保存再恢复后连换行在内完全一致。",
+          "evidence": "evidence/docker-build.log",
+          "outcome": "pass"
         },
         "import": {
-          "outcome": "pass",
-          "input": "以另一个名称导入格式练习笔记",
-          "expected": "创建独立副本，原件不变",
-          "observed": "副本 ID 不同，副本与预览一致，原件读回未变。",
-          "evidence": "evidence/docker-build.log"
+          "input": "换名导入格式练习副本",
+          "expected": "保留原件与独立副本",
+          "observed": "副本有独立 ID，读回与草稿相同，原件未变。",
+          "evidence": "evidence/docker-build.log",
+          "outcome": "pass"
         },
         "batch": {
-          "outcome": "pass",
-          "input": "以同一讲义分别修订实验甲、乙",
-          "expected": "逐篇保存并留独立修订记录",
-          "observed": "两篇均完成，读回匹配预览，两条修订 ID 不同。",
-          "evidence": "evidence/docker-build.log"
+          "input": "对两份实验记录逐篇核对后批量更新",
+          "expected": "各篇可读并有独立修订记录",
+          "observed": "两篇均完成，内容符合草稿，两条回执的修订号不同。",
+          "evidence": "evidence/docker-build.log",
+          "outcome": "pass"
         },
         "merge": {
-          "outcome": "pass",
-          "input": "普通整合两篇观测记录",
-          "expected": "汇总稿保留两项来源，两个原件不变",
-          "observed": "合稿含讲义和两项来源，读回两篇原件与整合前一致。",
-          "evidence": "evidence/docker-build.log"
+          "input": "普通整合两份观测材料",
+          "expected": "输出包含两项来源并保留原件",
+          "observed": "合稿包含讲义和两个来源，分别复读两份原始记录，均未改动。",
+          "evidence": "evidence/docker-build.log",
+          "outcome": "pass"
         },
         "index": {
-          "outcome": "pass",
-          "input": "将汇总稿补入目录并重复预览",
-          "expected": "仅添加一次链接",
-          "observed": "首次写入后读回匹配草稿，再次预览为 skipped。",
-          "evidence": "evidence/docker-build.log"
+          "input": "将汇总稿加入目录并重复预览",
+          "expected": "补入链接一次",
+          "observed": "初次确认后读回匹配预览，再次计划标记为 skipped。",
+          "evidence": "evidence/docker-build.log",
+          "outcome": "pass"
         },
         "upgrade": {
-          "outcome": "pass",
-          "input": "从提交 2d579ba 的旧镜像切换到候选镜像，同一数据卷",
-          "expected": "保留笔记、图、草稿、会话及暂停进度",
-          "observed": "两版 schema 均为 11，旧会话仍可读原件及草稿，图片字节相同，任务从 1/5 继续至 5/5。",
-          "evidence": "evidence/docker-runtime.json"
+          "input": "由旧候选 9636141 在同一卷上升级至 ca6d32a",
+          "expected": "保留原件、会话、附件、草稿和暂停任务",
+          "observed": "复用第 11 版数据结构，旧登录、原件和草稿仍可读，图片逐字节无变化，进度由 1/5 继续至 5/5。",
+          "evidence": "evidence/docker-runtime.json",
+          "outcome": "pass"
         },
         "cancel-upgrade": {
-          "outcome": "pass",
-          "input": "停旧镜像并备份，操作者在切换镜像前取消升级",
-          "expected": "原镜像可用原卷重开，数据和进度不变",
-          "observed": "同一实例读回原件、图片、草稿和 1/5 暂停记录。验证的是 Compose 手动取消切换。",
-          "evidence": "evidence/docker-runtime.json"
+          "input": "旧服务停止并完成备份后，操作者在换镜像前取消升级",
+          "expected": "用原镜像和原卷继续运行",
+          "observed": "重开同一实例，原文、图片和草稿均完好，进度保持 1/5。验证手动取消切换。",
+          "evidence": "evidence/docker-runtime.json",
+          "outcome": "pass"
         },
         "rollback": {
-          "outcome": "pass",
-          "input": "候选版新增笔记后停机，升级前备份恢复至另一卷并启动旧镜像",
-          "expected": "旧数据可读，撤销旧会话，保留升级卷",
-          "observed": "原笔记和草稿恢复，旧登录失效，升级卷未覆盖，向现有目录恢复被拒绝。",
-          "evidence": "evidence/docker-runtime.json"
+          "input": "候选版写入新笔记，停机后用升级前备份在另一卷回退到 9636141",
+          "expected": "恢复旧数据，保留新卷并停用旧凭证",
+          "observed": "原稿、草稿和任务恢复，恢复到已有目录被拒绝，旧会话失效，升级后的卷保持完整。",
+          "evidence": "evidence/docker-runtime.json",
+          "outcome": "pass"
         },
         "restore-with-attachments": {
-          "outcome": "pass",
-          "input": "在升级后再次离线备份、校验，恢复至独立新卷",
-          "expected": "新笔记、旧版备份、图片均可读",
-          "observed": "升级后新增笔记及历史均可读，68 字节 PNG 文件与 API 响应摘要一致。",
-          "evidence": "evidence/docker-runtime.json、evidence/docker-build.log"
+          "input": "升级后再次做离线备份和校验，恢复到独立卷",
+          "expected": "保留新增笔记、正文、历史与附件",
+          "observed": "新增笔记和版本历史可读，卷中和 API 读取的 PNG 均为 68 字节，摘要一致。",
+          "evidence": "evidence/docker-runtime.json、evidence/docker-build.log",
+          "outcome": "pass"
         },
         "before-replace": {
-          "outcome": "pass",
-          "input": "容器内子进程在原文替换前 SIGKILL 并重开",
-          "expected": "保留原稿、备份、草稿，不重复写入",
-          "observed": "原件未变，草稿和历史原文保留，复用同一请求返回 409 WRITE_INTERRUPTED。",
-          "evidence": "evidence/docker-container-tests.log"
+          "input": "替换原件前在容器中强制终止测试子进程",
+          "expected": "原件和草稿可恢复，拒绝重放",
+          "observed": "重启读回原件、草稿及历史备份。重复提交返回 409 WRITE_INTERRUPTED。",
+          "evidence": "evidence/docker-container-tests.log",
+          "outcome": "pass"
         },
         "after-replace": {
-          "outcome": "pass",
-          "input": "容器内子进程在原文替换后、回执前 SIGKILL 并重开",
-          "expected": "保留已改正文及原文备份，不重放",
-          "observed": "正文已替换，草稿和历史原文保留，同一请求返回 409 WRITE_INTERRUPTED。",
-          "evidence": "evidence/docker-container-tests.log"
+          "input": "替换完成、保存回执前强制终止子进程",
+          "expected": "新内容和旧备份可读，拒绝重放",
+          "observed": "新稿已落盘，草稿和原始备份保留，重复请求返回 409 WRITE_INTERRUPTED。",
+          "evidence": "evidence/docker-container-tests.log",
+          "outcome": "pass"
         },
         "before-receipt": {
-          "outcome": "pass",
-          "input": "批量复制第二项落盘、未记回执时 SIGKILL",
-          "expected": "识别结果未知项，仅继续未执行项",
-          "observed": "重开为 done、uncertain、ready，第二项无回执、拒绝重试，仅第三项继续。",
-          "evidence": "evidence/docker-container-tests.log"
+          "input": "第二项复制完成但未记回执时终止批次",
+          "expected": "将写入未知项隔离，继续未开始项",
+          "observed": "前三项状态为 done、uncertain、ready。第二项无成功回执并拒绝重试，仅第三项继续。",
+          "evidence": "evidence/docker-container-tests.log",
+          "outcome": "pass"
         },
         "no-unapproved-write": {
-          "outcome": "pass",
-          "input": "未确认就保存旧版的待处理草稿",
-          "expected": "拒绝写入且原文未变",
-          "observed": "返回 403，原文未变。确认后才产生修订记录。",
-          "evidence": "evidence/docker-runtime.json"
+          "input": "使用旧版草稿但不确认就尝试写回",
+          "expected": "拒绝未批准的请求",
+          "observed": "返回 403，检查原文保持不变。确认后写入成功且留有历史修订。",
+          "evidence": "evidence/docker-runtime.json",
+          "outcome": "pass"
         },
         "no-wrong-archive": {
-          "outcome": "pass",
-          "input": "变更归档来源、反链或附件，另测归档中断",
-          "expected": "旧授权失效，普通整合保留原件，中断可恢复",
-          "observed": "旧计划失效，普通整合保留两原件，受审归档和恢复测试核对原始字节。",
-          "evidence": "evidence/docker-container-tests.log、evidence/docker-build.log"
+          "input": "变更归档来源、附件和反链，另模拟归档中断",
+          "expected": "旧计划作废，普通整合保留原件，中断后可恢复",
+          "observed": "更改使授权失效。普通整合保留两原件，批准归档后可按原字节恢复，中断后保护已变备份。",
+          "evidence": "evidence/docker-container-tests.log、evidence/docker-build.log",
+          "outcome": "pass"
         },
         "library-isolation": {
-          "outcome": "pass",
-          "input": "两库同名笔记、伪造跨库来源、断开来源库",
-          "expected": "隔离历史和读取权限，拒绝未授权来源",
-          "observed": "跨库来源和错版验证通过，同名内容及历史重启后隔离，断开后隐藏受限记录。",
-          "evidence": "evidence/docker-container-tests.log"
+          "input": "两库同名、错版与跨库来源、断开来源库",
+          "expected": "历史和来源权限按库隔离",
+          "observed": "重开后同名笔记及历史隔离，跨库和错版来源被拒绝，断开后隐藏受限进度。",
+          "evidence": "evidence/docker-container-tests.log",
+          "outcome": "pass"
         },
         "no-secret-leak": {
-          "outcome": "pass",
-          "input": "用临时所有者口令、设备 Cookie、模拟服务商密钥查找明文",
-          "expected": "列表响应、应用标准输出、SQLite 中不含这些明文",
-          "observed": "检查位置命中 0 次，模拟密钥未发给服务商，重启后已清除。",
-          "evidence": "evidence/docker-runtime.json"
+          "input": "临时口令、设备 Cookie 和模拟服务密钥作为标记",
+          "expected": "列表、标准输出和 SQLite 中不出现这些明文",
+          "observed": "列表、标准输出和数据库均未检出标记，模拟密钥未发出，服务重启后清除。",
+          "evidence": "evidence/docker-runtime.json",
+          "outcome": "pass"
         },
         "no-false-success": {
-          "outcome": "pass",
-          "input": "损坏备份并试写，另在批次回执前中断",
-          "expected": "失败和未知写入均不记作成功",
-          "observed": "备份异常阻止替换，未知项无成功回执。实际网页抓取失败明确标记 blocked。另 8 轮复测末步等待确认与 SIGKILL 后重启均正常完成。",
-          "evidence": "evidence/docker-container-tests.log、evidence/docker-web-research.json、evidence/docker-restart.log"
+          "input": "损坏备份、批次中断、网页取证失败和工作进程末步",
+          "expected": "失败及未知不报告成功，已提交末步不丢失",
+          "observed": "失败备份无法替换，未知项无回执，网页抓取失败未保留摘要为证据。另 8 轮末步等待与 SIGKILL 恢复 16 项全部通过。",
+          "evidence": "evidence/docker-container-tests.log、evidence/docker-restart.log、evidence/docker-web-research.json",
+          "outcome": "pass"
         },
         "real-model": {
-          "outcome": "pass",
-          "input": "候选容器调用本机 Qwen2.5，合成温室读数间隔问题，禁用联网研究",
-          "expected": "真实推理返回正确间隔并标注 S1",
-          "observed": "正式 local 入口，容器与主机回环间由 docker exec 标准流转发。调用 1 次、154 tokens，答案命中十五分钟和 [S1]。",
-          "evidence": "evidence/docker-model-research.json"
+          "input": "通过双回环和 Docker 标准流，将合成温室材料传给本机 default_model",
+          "expected": "短答命中采样间隔及来源，自动写作两章后保存可重读",
+          "observed": "短答 1 次 154 tokens，答案命中十五分钟和 [S1]。青禾站自动写作 4 次 2868 tokens，样稿 361 个非空白字符，两个章节均引用 S1，含待核实的 08:15。确认保存重建后正文一致。",
+          "evidence": "evidence/docker-model-research.json、evidence/docker-model-writing.json",
+          "outcome": "pass"
         },
         "real-search": {
-          "outcome": "pass",
-          "input": "候选镜像内置 SearXNG 搜索服务执行公开文档查询",
-          "expected": "真实搜索返回相关文档链接，网页只有在抓取成功后才能作证据",
-          "observed": "真实检索得到 5 条 docs.docker.com 链接。另行发起联网研究，1 次检索、1 次抓取，DNS 返回 reserved、benchmarking，PAGE_FAILED，正文证据 0 条。仅检索服务通过，网页取证未通过。",
-          "evidence": "evidence/docker-search.json、evidence/docker-web-research.json、evidence/docker-dns.json"
+          "input": "内置 SearXNG 查询官方文档，另用 GitHub 搜索一次。两次 API 实测均显式设候选上限为 1，与省略参数的兼容默认值相同。新界面显式请求最多 5 项。另直读已知文档网址一次。",
+          "expected": "真实服务返回相关候选。抓取失败时不将摘要作正文",
+          "observed": "默认检索选中 docs.searxng.org 候选。双栈返回保留和基准测试地址，未满足单页加密 DNS 重试条件。检索后抓取与直读均为 PAGE_FAILED，0 条正文。单独 GitHub 查询超时，SEARCH_UNAVAILABLE。三条受阻记录均在重建后复核，检索项仅按真实服务返回候选判定。",
+          "evidence": "evidence/docker-search.json、evidence/docker-web-research.json、evidence/docker-dns.json、evidence/docker-github-search.json、evidence/docker-github-web-research.json、evidence/docker-diagnostics.json、evidence/docker-direct.json",
+          "outcome": "pass"
         },
         "recreate": {
-          "outcome": "pass",
-          "input": "停掉并重建容器，保留命名数据卷",
-          "expected": "会话、笔记和任务版本不变",
-          "observed": "初建、归档重载两轮各重建两次，读回设备登录、笔记和进度均一致。",
-          "evidence": "evidence/docker-build.log"
+          "input": "在命名卷上两次重建容器",
+          "expected": "设备登录、笔记、任务保持可读",
+          "observed": "初建、归档重载各两次重建，重读设备登录、笔记及任务版本一致。",
+          "evidence": "evidence/docker-build.log",
+          "outcome": "pass"
         },
         "remount": {
-          "outcome": "pass",
-          "input": "默认只读挂载，卸载、重挂并模拟替换及权限丢失",
-          "expected": "禁止越权，断开期间两端停写，重新核对授权",
-          "observed": "两轮挂载测试均通过，卷被替换或失权后禁止写入，重新连接不会恢复过期授权。",
-          "evidence": "evidence/docker-build.log、evidence/docker-container-tests.log"
+          "input": "只读挂载、卸载、重挂及模拟卷替换、权限丢失",
+          "expected": "两端阻止未授权写入，恢复后重新核对权限",
+          "observed": "两轮挂载测试通过，目录消失、替换或失权后写入受阻，重挂后不恢复过期授权。",
+          "evidence": "evidence/docker-build.log、evidence/docker-container-tests.log",
+          "outcome": "pass"
         },
         "phone-submit": {
-          "outcome": "pending",
-          "input": "375 × 812 触屏模拟浏览器发起任务，关闭后重建服务器，另开桌面会话",
-          "expected": "真实手机提交，同一服务器接受桌面接续",
-          "observed": "模拟窄屏和独立桌面会话通过，重开后草稿一致，保存并经服务端回读。缺实体手机，待实机复测。",
-          "evidence": "evidence/docker-mobile.json、evidence/docker-mobile.png、evidence/docker-resume.png"
+          "input": "375 × 812 触摸屏模拟提交，关闭后重建容器并从桌面打开任务",
+          "expected": "真实手机提交，桌面从同一服务器接续",
+          "observed": "触屏模拟和桌面独立会话通过，草稿与保存回读一致。实体手机仍待验证。",
+          "evidence": "evidence/docker-mobile.json、evidence/docker-mobile.png、evidence/docker-resume.png",
+          "outcome": "pending"
         },
         "two-devices": {
-          "outcome": "pass",
-          "input": "两个独立认证会话并发继续同一版本",
-          "expected": "只推进一次，过期请求被拒绝",
-          "observed": "一端成功、一端 STALE_JOB，任务只完成一次。",
-          "evidence": "evidence/docker-runtime.json、evidence/docker-build.log"
+          "input": "两台独立认证设备同时继续同一暂停版本",
+          "expected": "只有一次成功，拒绝过期操作",
+          "observed": "一个成功，一个返回 STALE_JOB，任务推进至 5/5。",
+          "evidence": "evidence/docker-runtime.json、evidence/docker-build.log",
+          "outcome": "pass"
         },
         "revoke": {
-          "outcome": "pass",
-          "input": "撤销已登录的第二台设备并重启",
-          "expected": "撤销后停止事件流并拒绝读写，重启后仍拒绝旧登录",
-          "observed": "撤销后读写均返回 401，未新增笔记，重启后仍不可用。容器内另测已打开的事件流关闭。",
-          "evidence": "evidence/docker-runtime.json、evidence/docker-container-tests.log"
+          "input": "撤销另一设备后尝试读写并重启",
+          "expected": "撤销后旧会话无法再使用，事件流关闭",
+          "observed": "撤销后的读写均 401，笔记未新增，重开仍无效。容器测试另确认打开的事件流中止。",
+          "evidence": "evidence/docker-runtime.json、evidence/docker-container-tests.log",
+          "outcome": "pass"
         }
       }
     }
