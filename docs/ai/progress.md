@@ -40,7 +40,7 @@ AI-03 为仍调用旧 Stop 路径的 Codex 会话保留了兼容入口。新旧�
 
 ## 正在进行
 
-[AI-23](tasks.md) 已完成[阶段 7](../phase7.md)本机开发和交付预演。新增入门指南、独立示例库、故障帮助、桌面与容器备份恢复、独立快照构建、验收检查和仅手动触发的跨平台工作流。预览包及验收记录保存在本地忽略目录 `packaging/candidates/phase7-preview/`，尚未正式发布。
+[AI-23](tasks.md) 已完成[阶段 7](../phase7.md)本机开发、首次交付预演与原生候选包复验。修复中断恢复时工作进程提前退出、Windows 长短路径匹配和临时安装仓库的换行问题。[阶段 7 验收报告](https://github.com/Treasoni/study-system/blob/feature/visual-app/docs/phase7-acceptance/README.md)收录了 `9636141` 的 82 项记录、真实服务复验和空白试用表。安装包和原始证据保留在本机 `packaging/candidates/phase7-rc/`，未创建 Release。
 
 [AI-18](tasks.md) 已实现[阶段 2 资料研究](../phase2.md)。本机工作台可以只读提取讲义、文件、网页和获准笔记中的证据，也可以附加一条搜索路径或授权模型汇总。支持服务连接测试、调用上限、超时、取消、断点恢复、来源版本冲突和人工核对。真实外部服务仍待验收。
 
@@ -52,7 +52,16 @@ AI-10 的客户端实测等待独立测试库注册。Windows 和 Linux 的实�
 
 ## 验证记录
 
-- AI-23 `npm run app:build`、`npm run app:test`、`npm run app:e2e`、`npm run app:smoke` 和 `npm run app:pack:mac` 通过。179 项应用测试通过 178 项，Windows 文件占用测试在 macOS 跳过。七组浏览器验收含窄屏、独立会话、断线重试、同名库与已改示例保护。按导出清单在临时目录离线重装、构建和应用测试结果一致。
+- AI-23 [原生候选 CI](https://github.com/Treasoni/study-system/actions/runs/52097433886) 与[仓库 CI](https://github.com/Treasoni/study-system/actions/runs/52097433787) 三端共 6 项通过。对照构建回执逐文件核验，`npm run app:acceptance -- check` 返回 2。Windows 23/27、macOS 25/27、Docker ARM64 27/28，合计 75/82。余下 7 项为桌面签名两项、真机提交与接续三项、Windows 真实服务两项。试用人数单列为 0。未创建 Release。
+
+- AI-23 分支 `0848b31` 本机 `npm test` 通过 49 项 Python、89 项 Node 及维护检查。`npm run test:distribution` 验证独立安装、升级、合并和备份恢复。Windows 原生 CI 在独立非管理员账户下核验安装包摘要、静默安装、用户注册表、开始菜单与中文路径启动，安装版九项操作通过。另验文件占用和释放重试。`npm run ai:check`、`git diff --check`、`bash .ai/scripts/audit-secrets.sh --project --strict` 与本机验收目录 84 个文件的 SHA-256 校验通过。
+
+- AI-23 用 `cmp` 核对仓库与本机的 `acceptance.json` 和空白试用表，逐项记录一致。用仓库记录复跑 `npm run app:acceptance -- check`，对照原始结果核对各平台指纹及待验项。
+- AI-23 以 `npm run app:candidate -- prepare --ref 9636141 --out <新目录>` 导出并核对 393 个文件。`verify`、`build` 与 `npm run app:acceptance -- inspect` 使用同一清单摘要。Windows x64、macOS ARM64、Docker Linux ARM64 和 AMD64 均有原生回执。AMD64 另行核对，逐项记录只计 ARM64 容器。
+- AI-23 `npm run app:test` 在 Windows 全部 180 项通过，macOS 和 Linux 各通过 179 项，仅跳过 Windows 占用用例。`npm run app:e2e` 通过七组浏览器验证。原生包均核对九项操作，macOS 安装窗口另做交互验证、版本切换和带图恢复。三端均从 `2d579ba` 验证接续、取消、回退、恢复新增笔记和附件。Windows 复跑三轮中断场景，ARM64 容器八轮共 16 项通过。
+- AI-23 macOS 与 ARM64 容器用本机 Qwen2.5 和合成讲义得到带来源的正确短答。安装版样稿和更新建议未通过内容检查，修订后验证保存重开与历史恢复。两处 SearXNG 测试各有 5 个候选，目标域名解析到保留地址，网页取证停在 `PAGE_FAILED`，没有把搜索摘要计为正文。
+
+- AI-23 早期预览的 `npm run app:build`、`npm run app:test`、`npm run app:e2e`、`npm run app:smoke` 和 `npm run app:pack:mac` 通过。179 项应用测试通过 178 项，Windows 文件占用测试在 macOS 跳过。七组浏览器验收含窄屏、独立会话、断线重试、同名库与已改示例保护。按导出清单在临时目录离线重装、构建和应用测试结果一致。
 - AI-23 由阶段 6 提交 `2d579ba` 在临时中文目录生成草稿、笔记和图片，退出后重开旧版，切到新版续写并保存。分别备份两版数据，用旧版打开还原的升级前副本，核对正文、图片和草稿，再由新版副本读回新增笔记。三处进程中断测试核对替换前、替换后及批处理记账前的原件、草稿、备份和未知结果。恢复中断保护用临时目录模拟，未做物理断电。
 - AI-23 `npm run app:candidate` 的工作树预览共 392 个文件，逐文件校验后生成 macOS ARM64 DMG、Windows x64 安装程序和 Linux ARM64 Docker 镜像。`npm run app:acceptance -- inspect` 与逐包校验通过。macOS 临时安装及容器重载后均从接口走通九项离线操作。Docker 还核验重建、挂载、并发接续、内网搜索配置和新卷恢复。Windows 完成解包回读。预览来源与待验项使正式检查按预期返回 2。
 - AI-23 `npm test` 通过 49 项 Python、88 项 Node 和维护检查。`npm run ai:check`、环境模板、敏感信息扫描、`git diff --check` 和 `npm run app:docker -- --check` 通过。按导出清单建立的临时仓库执行 `npm run test:distribution` 通过安装、升级、合并和备份恢复。
@@ -126,7 +135,7 @@ AI-10 的客户端实测等待独立测试库注册。Windows 和 Linux 的实�
 
 ## 当前问题
 
-AI-23 仍缺少 Windows 原生安装和占用验证、干净 macOS 权限与升级验证、正式签名公证、真机跨设备与真实外部服务验收。构建保留既有依赖指令和大文件提示。自动测试未邀请真实试用者，未验证 Linux x86-64，未触发远程 CI。
+AI-23 尚缺桌面正式签名、macOS 公证与干净系统隐私提示、真实手机提交和两端接续、Windows 真实模型及搜索、正常公网解析下的网页取证和五人试用。小模型生成的内容仍需逐步复核。构建保留既有依赖指令和大文件提示。
 
 AI-22 使用测试库、模拟模型和移动端浏览器视口。已检查 SearXNG 内网服务、JSON 输出配置和请求边界，未进行真实联网搜索。尚未验证 Windows、真实手机、Linux x86-64 和正式域名代理。构建保留既有大文件与依赖模块指令提示。
 
@@ -146,7 +155,7 @@ AI-16 的 Windows 本机启动、干净机器安装及 Docker 真实模型调用
 
 ## 下一步
 
-AI-23 按[交付说明](../phase7.md)从确认的提交重新导出、审阅并构建各平台原生包，核对安装、升级回退和故障场景，补齐真实手机、模型、搜索及五人试用记录。只对有证据的平台标注支持，正式发布另行确认。
+AI-23 按[交付说明](../phase7.md)和验收报告中的剩余清单补测。使用可信网络验证从检索到可引用正文的完整路径，复核实际模型输出。签名或换包后须按新摘要重新验收，独立统计五人试用结果。正式发布另行确认。
 
 AI-22 按[部署说明](../phase6.md)用独立测试库复测真实手机与 Windows 桌面切换、正式 HTTPS 域名和 Linux x86-64 容器。进入阶段 7 前核对发布范围与试用条件。
 
