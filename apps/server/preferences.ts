@@ -8,7 +8,7 @@ import type {
   PreferenceSnapshot, PreferenceSource, Rule, Scope, Suggestion
 } from '../../packages/contracts/preferences.ts'
 import type { Libraries } from '../../packages/storage/libraries.ts'
-import { body, field, hash, invalid } from './access.ts'
+import { body, checkKey, field, hash, invalid } from './access.ts'
 
 // Each instance owns a separate app.sqlite. The empty owner denotes that instance.
 // Pin rule versions in tasks, but delete their values together with the rule.
@@ -327,9 +327,7 @@ export class Preferences {
     this.authorize(lib)
     const op=command(raw)
     const fingerprint=hash(JSON.stringify([lib,revision,op]))
-    if (this.db.prepare(`SELECT key FROM requests WHERE key=? UNION ALL SELECT key FROM job_requests WHERE key=?
-      UNION ALL SELECT key FROM research_requests WHERE key=? UNION ALL SELECT key FROM writing_requests WHERE key=?`)
-      .get(key,key,key,key)) throw conflict()
+    checkKey(this.db,key,'preference_requests')
     const replay=this.db.prepare('SELECT fingerprint FROM preference_requests WHERE key=?').get(key)
     if (replay) {
       if (replay.fingerprint!==fingerprint) throw conflict()

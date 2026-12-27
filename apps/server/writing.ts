@@ -5,7 +5,7 @@ import { api, AppError } from '../../packages/contracts/index.ts'
 import type { Chapter, Cleanup, Evaluation, LibraryRecords, Outline, Writing, WritingAction, WritingSummary } from '../../packages/contracts/writing.ts'
 import { preferenceKeys, type PreferenceRefs } from '../../packages/contracts/preferences.ts'
 import type { Libraries } from '../../packages/storage/libraries.ts'
-import { body, field, hash, invalid } from './access.ts'
+import { body, checkKey, field, hash, invalid } from './access.ts'
 import { validateOverrides, type Preferences } from './preferences.ts'
 import { modelKinds, shortText, type ResearchQueue } from './research.ts'
 import { score, termsFor } from './materials.ts'
@@ -195,9 +195,7 @@ export function registerWriting(app:FastifyInstance, db:DatabaseSync, libraries:
   }
   function key(req:FastifyRequest):Request {
     const key=field(req.headers['idempotency-key'])
-    if (db.prepare(`SELECT 1 FROM requests WHERE key=? UNION ALL SELECT 1 FROM job_requests WHERE key=?
-      UNION ALL SELECT 1 FROM research_requests WHERE key=? UNION ALL SELECT 1 FROM preference_requests WHERE key=?`)
-      .get(key,key,key,key)) throw conflict()
+    checkKey(db,key,'writing_requests')
     return {key,fingerprint:hash(JSON.stringify([req.url,req.body]))}
   }
   function replay(request:Request) {
@@ -528,34 +526,36 @@ export function registerWriting(app:FastifyInstance, db:DatabaseSync, libraries:
   function impact(id:string):LibraryRecords {
     const lib=db.prepare('SELECT name,revokedAt FROM libraries WHERE id=? AND kind=?').get(id,'connected')
     if (!lib) throw lost()
-    const summaries=(table:'writing'|'research')=>db.prepare('SELECT summary FROM '+table+' WHERE libraryId=? ORDER BY rowid')
+    const summaries=(table:'writing'|'research'|'edits')=>db.prepare('SELECT summary FROM '+table+' WHERE libraryId=? ORDER BY rowid')
       .all(id).map(row=>JSON.parse(String(row.summary)))
+    const edits=summaries('edits')
     const studies=summaries('research')
     const drafts=summaries('writing')
     const counts=prefs.impact(id)
     const revisions=db.prepare('SELECT revision FROM preference_state WHERE owner=?').get(id)
-    const revision=hash(JSON.stringify([id,lib.revokedAt,drafts,studies,counts,revisions]))
+    const revision=hash(JSON.stringify([id,lib.revokedAt,edits,drafts,studies,counts,revisions]))
     return {id,name:String(lib.name),revokedAt:lib.revokedAt===null?null:Number(lib.revokedAt),revision,...counts,
       drafts:drafts.length,unfinished:drafts.filter(w=>!w.noteId && w.status!=='cancelled').length,
       research:studies.length,pending:studies.filter(s=>s.status==='blocked').length,
-      running:[...drafts,...studies].some(s=>s.status==='running')}
+      edits:edits.length,running:[...edits,...drafts,...studies].some(s=>s.status==='running')}
   }
   app.get<Item>(api+'/libraries/:id/impact',req=>{
     authorized(req.params.id)
     return impact(req.params.id)
   })
   app.get(api+'/retained',()=>db.prepare('SELECT id FROM libraries WHERE revokedAt IS NOT NULL ORDER BY revokedAt DESC')
-    .all().map(row=>impact(String(row.id))).filter(r=>r.learning || r.muted+r.rules+r.candidates+r.research+r.drafts>0))
+    .all().map(row=>impact(String(row.id))).filter(r=>r.learning || r.muted+r.rules+r.candidates+r.research+r.drafts+r.edits>0))
   app.post<Item>(api+'/libraries/:id/clear-records',req=>{
     const {revision,confirm,groups}=body(req,['revision','confirm','groups'])
     const id=field(req.params.id)
     const current=impact(id)
-    const valid:Cleanup[]=['preferences','research','writing']
+    const valid:Cleanup[]=['preferences','research','writing','edits']
     if (confirm!==true || !Array.isArray(groups) || !groups.length || groups.some(s=>!valid.includes(s))) throw invalid()
     if (current.revision!==revision || current.running)
       throw new AppError(409,'STALE_RECORDS','任务仍在运行或记录已变化，请返回重新查看清单。')
     transaction(()=>{
       if (groups.includes('preferences')) prefs.clear(id)
+      if (groups.includes('edits')) db.prepare('DELETE FROM edits WHERE libraryId=?').run(id)
       if (groups.includes('research')) db.prepare('DELETE FROM research WHERE libraryId=?').run(id)
       if (groups.includes('writing')) {
         prefs.forgetChoices(id)

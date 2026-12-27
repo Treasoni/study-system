@@ -119,7 +119,7 @@ test('version 7 upgrades to writing without losing prior libraries, history, tas
   assert.match(draft.markdown,/新增一条批注/)
   const db=new DatabaseSync(join(dataDir,'app.sqlite'),{readOnly:true})
   try {
-    assert.equal(db.prepare('PRAGMA user_version').get()!.user_version,8)
+    assert.equal(db.prepare('PRAGMA user_version').get()!.user_version,9)
     assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(),[])
     assert.equal(db.prepare('PRAGMA integrity_check').get()!.integrity_check,'ok')
   } finally {db.close()}

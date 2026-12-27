@@ -265,7 +265,7 @@ export function Access({lib,close,changed}: {lib:Library,close:()=>void,changed:
       :lib.writable?'这个目录允许创建和保存笔记。改为只读后，仍然可以浏览原文与历史。':'这个目录当前只读。允许编辑后，保存会写回原文件，应用会先保留历史版本。'}</p>
     {error && <p role="alert">{error}</p>}
     {disconnect && impact && <>
-      <p className="help">还有 {impact.unfinished} 份未另存草稿、{impact.pending} 项待续研究。需要保留的内容请先返回写作记录，下载 Markdown 或另存笔记。断开不会删除本机记录。</p>
+      <p className="help">还有 {impact.unfinished} 份未另存草稿、{impact.pending} 项待续研究和 {impact.edits} 份单篇改稿记录。需要保留的内容请先返回对应工作台，下载 Markdown 或另存笔记。断开不会删除本机记录。</p>
       <ClearRecords item={impact} updated={setImpact}/>
     </>}
     <footer><button disabled={busy} onClick={()=>setDisconnect(!disconnect)}>{disconnect?'返回':'断开连接'}</button>
@@ -284,6 +284,7 @@ function ClearRecords({item,updated}:{item:LibraryRecords,updated:(value:Library
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
   const labels:Record<Cleanup,string>={
+    edits:'单篇改稿记录（'+item.edits+' 份，含原稿、草稿和依据，不删除历史备份）',
     writing:'写作记录与自测（'+item.drafts+' 份，含选段和未保存草稿）',
     research:'研究与证据（'+item.research+' 项）',
     preferences:[
@@ -306,10 +307,10 @@ function ClearRecords({item,updated}:{item:LibraryRecords,updated:(value:Library
   }
   return <section className="retained">
     {item.running ? <p>有任务运行中，请先等待完成或取消。</p> :
-      <>{(['writing','research','preferences'] as const).map((group,i)=>
+      <>{(['writing','research','preferences','edits'] as const).map((group,i)=>
         <label key={group} className="check">
           <input type="checkbox" checked={groups.includes(group)}
-            disabled={![item.drafts,item.research,hasPreferences(item)][i]}
+            disabled={![item.drafts,item.research,hasPreferences(item),item.edits][i]}
             onChange={e=>setGroups(e.target.checked?[...groups,group]:groups.filter(g=>g!==group))}/>
           {labels[group]}
         </label>)}
@@ -341,7 +342,7 @@ function Retained() {
       {items.map(r=><div key={r.id}>
         <b>{r.name}</b> · {new Date(r.revokedAt!).toLocaleString()}
         <ClearRecords item={r} updated={next=>setItems(current=>current.map(item=>item.id===r.id?next:item)
-          .filter(item=>hasPreferences(item) || item.drafts+item.research>0))}/>
+          .filter(item=>hasPreferences(item) || item.drafts+item.research+item.edits>0))}/>
       </div>)}
     </Dialog>}
   </>

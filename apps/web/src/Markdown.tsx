@@ -6,6 +6,7 @@ import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { markdown, markdownKeymap } from '@codemirror/lang-markdown'
 import { tags } from '@lezer/highlight'
 import DOMPurify from 'dompurify'
+import type { EditRange } from '../../../packages/contracts/editing.ts'
 import type { Entry } from '../../../packages/contracts/index.ts'
 import { markdownRenderer } from './render.ts'
 import './markdown.css'
@@ -29,12 +30,14 @@ const wikiHighlight = ViewPlugin.fromClass(class {
   update(update: ViewUpdate) { this.decorations = wiki.updateDeco(update, this.decorations) }
 }, { decorations: plugin => plugin.decorations })
 
-type EditorProps = { value: string, onChange: (text: string) => void, readOnly?: boolean }
+type EditorProps = { value: string, onChange: (text: string) => void, onSelection?:(range?:EditRange)=>void, readOnly?: boolean }
 
-export function Editor({ value, onChange, readOnly = false }: EditorProps) {
+export function Editor({ value, onChange, onSelection, readOnly = false }: EditorProps) {
   const container = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
   const change = useRef(onChange)
+  const selection = useRef(onSelection)
+  useLayoutEffect(()=>{selection.current=onSelection},[onSelection])
   const previous = useRef(value)
   useLayoutEffect(() => { change.current = onChange }, [onChange])
   useLayoutEffect(() => {
@@ -51,10 +54,22 @@ export function Editor({ value, onChange, readOnly = false }: EditorProps) {
         EditorView.lineWrapping, EditorState.readOnly.of(readOnly), EditorView.editable.of(!readOnly),
         EditorView.contentAttributes.of({ 'aria-label': 'Markdown 编辑器', spellcheck: 'false' }),
         EditorView.updateListener.of(update => {
-          if (!update.docChanged) return
-          const doc = update.state.doc
-          previous.current = doc.sliceString(0, doc.length, newline)
-          change.current(previous.current)
+          if (update.docChanged) {
+            const doc = update.state.doc
+            previous.current = doc.sliceString(0, doc.length, newline)
+            change.current(previous.current)
+          }
+          if (!selection.current || !(update.selectionSet || update.docChanged)) return
+          const {from,to}=update.state.selection.main
+          if (from===to) return selection.current(undefined)
+          // CodeMirror counts CRLF as one character. The service verifies
+          // UTF-16 offsets in the exact original, including mixed endings.
+          const source=previous.current
+          function offset(pos:number) {
+            for (let i=source.indexOf('\r\n');i!==-1 && i<pos;i=source.indexOf('\r\n',i+2)) pos++
+            return pos
+          }
+          selection.current({from:offset(from),to:offset(to)})
         })
       ]
     })

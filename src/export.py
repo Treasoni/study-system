@@ -15,6 +15,9 @@ docs/ai/architecture.md docs/ai/overview.md docs/phase0.md
 apps/phase0/server.mjs apps/phase0/library.mjs apps/phase0/model.mjs apps/phase0/sample.mjs
 apps/phase0/verify.mjs apps/phase0/web/index.html apps/phase0/web/app.js apps/phase0/web/style.css
 docs/phase1.md apps/package.json apps/package-lock.json apps/tsconfig.json
+docs/phase4.md packages/contracts/editing.ts apps/server/editing.ts apps/server/edit-advice.ts apps/server/edit-engine.ts
+apps/shared/references.ts apps/web/editing-e2e.mjs apps/web/src/Editing.tsx apps/web/src/editing.css
+apps/web/src/EditOptions.tsx apps/web/src/EditPreview.tsx apps/web/src/EditDiff.tsx apps/web/src/edit-diff.ts
 docs/phase3.md packages/contracts/writing.ts packages/contracts/preferences.ts
 apps/server/writing.ts apps/server/preferences.ts apps/server/composition.ts
 apps/web/writing-e2e.mjs apps/web/src/Writing.tsx apps/web/src/writing.css apps/web/src/WritingDraft.tsx apps/web/src/WritingReview.tsx

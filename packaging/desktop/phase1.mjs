@@ -30,6 +30,8 @@ const sources = [
   'apps/server/research.ts', 'packages/contracts/research.ts',
   'apps/server/preferences.ts', 'apps/server/composition.ts', 'apps/server/writing.ts',
   'packages/contracts/preferences.ts', 'packages/contracts/writing.ts',
+  'apps/server/editing.ts', 'apps/server/edit-advice.ts', 'apps/server/edit-engine.ts',
+  'apps/shared/references.ts', 'packages/contracts/editing.ts',
   'apps/server/jobs.ts', 'packages/contracts/index.ts', 'packages/storage/libraries.ts',
   'src/migration/storage.mjs', 'src/publishing/atomic.mjs'
 ]

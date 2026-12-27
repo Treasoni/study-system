@@ -199,3 +199,29 @@ progress { accent-color:var(--green); width:100%; height:8px; display:block; mar
 .start-writing details { margin-top:12px; font-size:14px }
 .start-writing details label { margin:10px 0 }
 .start-writing summary { color:var(--green); cursor:pointer }
+
+.bar .edit-entry { background:var(--wash); color:var(--green); font-weight:600; padding-inline:11px; min-width:36px }
+.bar .edit-entry svg { width:17px; height:17px }
+.edit-diff { font-size:13px; padding:12px 0; min-width:0 }
+.edit-diff header,.edit-diff nav { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:10px }
+.edit-diff header span:first-child { color:#9b4636 }
+.edit-diff header span:nth-child(2) { color:var(--green) }
+.edit-diff header button { margin-left:auto }
+.edit-diff button { color:var(--green); font-size:13px; padding:4px 6px; min-height:30px }
+.edit-diff-lines { border-radius:10px; border:1px solid var(--line); overflow:hidden }
+.edit-diff-lines>div { display:grid; grid-template-columns:3em 3em 1.8em 1fr; align-items:baseline; padding:5px 8px 5px 0; font:13px/1.7 ui-monospace, monospace; color:#52615b }
+.edit-diff-lines small { text-align:right; user-select:none; font-size:11px; opacity:.78 }
+.edit-diff-lines b { text-align:center; user-select:none }
+.edit-diff-lines code { min-width:0; white-space:pre-wrap; overflow-wrap:anywhere; tab-size:4; font:inherit }
+.edit-diff-lines .add { background:#e1f4e9; color:#145741 }
+.edit-diff-lines .remove { background:#fff0ea; color:#8c352a }
+.edit-diff-lines .gap { display:block; padding:6px; background:var(--quiet); font-size:12px;line-height:1.7; text-align:center; color:var(--muted) }
+@media(max-width:1040px) {
+  .bar .edit-entry span { display:none }
+  .bar .edit-entry { padding-inline:6px }
+}
+@media(max-width:480px) {
+  .edit-diff-lines>div { grid-template-columns:2.5em 2.5em 1.45em 1fr; font-size:12px }
+  .bar .modes button { min-width:28px; padding:3px 5px }
+  .bar .icon { min-width:30px; width:30px }
+}

@@ -1,3 +1,4 @@
+import type { DatabaseSync } from 'node:sqlite'
 import { randomBytes, randomUUID, createHash } from 'node:crypto'
 import { lstatSync, realpathSync } from 'node:fs'
 import { basename, resolve } from 'node:path'
@@ -8,6 +9,15 @@ import type { Capabilities } from '../../packages/contracts/index.ts'
 export const secret = () => randomBytes(32).toString('hex')
 export const hash = (text: string) => createHash('sha256').update(text).digest('hex')
 export const invalid = () => new AppError(422, 'INVALID_INPUT', '请检查输入内容。')
+// Request keys are unique across the instance, even across task families.
+const requestTables=['requests','job_requests','research_requests','preference_requests','writing_requests','edit_requests'] as const
+export function checkKey(db:DatabaseSync,key:string,owner:typeof requestTables[number]) {
+  const others=requestTables.filter(table=>table!==owner)
+  const query=others.map(table=>'SELECT 1 FROM '+table+' WHERE key=?').join(' UNION ALL ')
+  if (db.prepare(query).get(...others.map(()=>key)))
+    throw new AppError(409,'KEY_CONFLICT','请求编号已用于其他操作。')
+}
+
 export function body(req: FastifyRequest, required: string[], optional: string[] = []) {
   const data = req.body
   if (!data || typeof data !== 'object' || Array.isArray(data)

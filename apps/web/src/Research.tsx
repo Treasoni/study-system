@@ -96,7 +96,8 @@ function ReviewDraft({item,act,busy}:{item:RecordData,act:Act,busy:boolean}) {
   </details>
 }
 
-function Report({item,back,settings,update,reload,write}:{
+function Report({item,back,settings,update,reload,write,editing}:{
+  editing?:boolean,
   write:(item:RecordData)=>void,
   item:RecordData, back:()=>void, settings:(kind:ProviderKind)=>void,
   update:(item:RecordData)=>void, reload:()=>void
@@ -152,8 +153,8 @@ function Report({item,back,settings,update,reload,write}:{
       <Resume key={item.version} item={item} act={act} settings={settings}/>
     </fieldset>:<p role="status">{item.message}</p>}
     {item.status!=='running' && item.sources.length>0 && <div className="rs-inline">
-      <button className="primary" disabled={busy} onClick={()=>write(item)}><BookOpenText/>用选段写笔记</button>
-      <small>在本库创建独立草稿，下一步可勾选资料。此处不会调用模型。</small>
+      <button className="primary" disabled={busy} onClick={()=>write(item)}><BookOpenText/>{editing?'回到笔记工作台':'用选段写笔记'}</button>
+      <small>{editing?'返回后点「选择依据」，勾选本次研究的原文。':'在本库创建独立草稿，下一步可勾选资料。此处不会调用模型。'}</small>
     </div>}
     {item.gaps.length>0 && <section className="rs-gaps">
       <h4>证据缺口</h4>
@@ -177,7 +178,8 @@ function Report({item,back,settings,update,reload,write}:{
   </div>
 }
 
-function Records({lib,record,select,settings,write}:{
+function Records({lib,record,select,settings,write,editing}:{
+  editing?:boolean,
   write:(item:RecordData)=>void,
   lib:Library,record?:RecordData, select:(item?:RecordData)=>void,settings:(kind:ProviderKind)=>void
 }) {
@@ -219,7 +221,7 @@ function Records({lib,record,select,settings,write}:{
   }
   return <div className="rs-records" ref={container}>
     {error && <p role="alert">{error} <button onClick={()=>reload(v=>v+1)}>重试</button></p>}
-    {record ? <Report item={record} write={write} back={()=>{setList(undefined);select()}} settings={settings}
+    {record ? <Report item={record} write={write} editing={editing} back={()=>{setList(undefined);select()}} settings={settings}
       update={select} reload={()=>reload(v=>v+1)}/> :
       <>
         {list?.length===0 && <div className="rs-no-results"><BookOpenText/><h3>还没有研究记录</h3><p>创建研究后，可以在这里查看来源和继续任务。</p></div>}
@@ -235,7 +237,8 @@ function Records({lib,record,select,settings,write}:{
 
 const sections = {new:['新建研究',Plus],records:['研究记录',History],settings:['连接设置',Settings2]} as const
 type Page = keyof typeof sections
-export function Research({lib,entries,dirty,close,write,initialGoal,initialRecord}:{
+export function Research({lib,entries,dirty,close,write,initialGoal,initialRecord,editing}:{
+  editing?:boolean,
   write:(item:RecordData)=>void,initialGoal?:string,initialRecord?:RecordData,
   lib:Library,entries:Entry[],dirty:boolean,close:()=>void
 }) {
@@ -283,7 +286,7 @@ export function Research({lib,entries,dirty,close,write,initialGoal,initialRecor
     <div className="rs-draft" hidden={page!=='new'}>
       <ResearchForm key={formId} initialGoal={formId?undefined:initialGoal} {...{lib,entries,dirty,settings,submitted,reloadProviders}} providers={providers??[]} onDraft={setDraft}/>
     </div>
-    {page==='records' && <Records write={item=>{if (!draft || window.confirm('切换到写作会放弃尚未提交的研究表单，继续吗？')) write(item)}} lib={lib} record={record} select={setRecord} settings={settings}/>}
+    {page==='records' && <Records editing={editing} write={item=>{if (!draft || window.confirm('离开会放弃尚未提交的研究表单，继续吗？')) write(item)}} lib={lib} record={record} select={setRecord} settings={settings}/>}
     {page==='settings' && !error && !providers && <p role="status" className="rs-no-results">正在读取连接…</p>}
     {page==='settings' && providers && <Connections initial={kind} providers={providers} onSaved={item=>{
       setProviders(old=>[item,...(old??[]).filter(p=>p.kind!==item.kind)])

@@ -1,0 +1,155 @@
+dialog.ed-dialog {
+  --ed-pad:clamp(18px,2.4vw,30px);
+  width:min(1060px,96vw);
+  height:min(800px,94dvh);
+  max-height:96dvh;
+  overflow:hidden;
+  padding:0;
+  font-size:14px;
+  overflow-wrap:anywhere;
+}
+dialog.ed-dialog[open] { display:flex; flex-direction:column }
+.ed-dialog>.dialog-title { margin:0; padding:16px var(--ed-pad) 10px; flex:none }
+.ed-nav,.ed-progress,.ed-warning,.ed-inline,.ed-paper h3,.ed-block,.ed-pick,.ed-check {
+  display:flex;
+  align-items:center;
+  gap:10px;
+}
+.ed-nav>.ed-link { flex:none }
+.ed-nav { flex:none; padding:0 var(--ed-pad) 10px; border-bottom:1px solid var(--line) }
+.ed-name { color:var(--muted); font-size:13px; margin-right:auto; text-overflow:ellipsis; overflow:hidden; white-space:nowrap }
+.ed-badge { padding:3px 9px; border-radius:12px; background:var(--wash); color:var(--green); white-space:nowrap }
+.ed-progress { justify-content:space-between; padding:8px var(--ed-pad); background:#f0f6f3; color:var(--green); font-size:13px }
+.ed-progress,.ed-warning,.ed-error { flex:none; max-height:16dvh; overflow:auto; flex-wrap:wrap; gap:2px 12px }
+.ed-progress small { font-size:12px }
+.ed-warning { background:#fff6e9; color:#834b20; padding:5px var(--ed-pad) }
+.ed-dialog .ed-error { margin:0; padding:10px var(--ed-pad); border-radius:0 }
+.ed-body { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain }
+.ed-columns { display:grid; grid-template-columns:minmax(0,1.78fr) minmax(310px,1fr) }
+.ed-paper { min-width:0; min-height:0; padding:24px var(--ed-pad); overflow:auto; overscroll-behavior:contain; margin:0; border:none }
+.ed-quiet { background:#f7f9f7; border-left:1px solid var(--line) }
+.ed-paper h3,.ed-running h3 { font-size:17px; line-height:1.5; margin:0 }
+.ed-paper h4 { font-size:15px; margin:20px 0 10px }
+.ed-paper h3 svg,.ed-option b,.ed-source b,.ed-check svg,.ed-asset svg { color:var(--green) }
+.ed-paper p,.ed-picker p { margin:10px 0; line-height:1.8 }
+.ed-hint,.ed-dialog small { color:var(--muted); font-size:13px }
+.ed-dialog label { margin:14px 0; min-width:0 }
+.ed-paper>label:first-child { margin-top:0 }
+.ed-dialog label.check { align-items:flex-start; line-height:1.6 }
+.ed-dialog input[type=checkbox] { flex:none; margin-top:3px }
+.ed-dialog :is(select,textarea,input) { min-width:0; max-width:100% }
+.ed-paper textarea { width:100%; font:inherit; font-weight:400; color:inherit; border:1px solid #cfd9d3; border-radius:8px; padding:10px 12px; resize:vertical; line-height:1.65 }
+.ed-paper textarea:focus-visible,.ed-dialog summary:focus-visible { outline:2px solid #238773; outline-offset:2px }
+.ed-dialog details { min-width:0 }
+.ed-dialog summary { color:var(--green); cursor:pointer; font-size:14px; font-weight:550; padding:10px 0; line-height:1.6 }
+.ed-dialog summary svg { vertical-align:middle; width:15px; margin-right:6px }
+.ed-dialog .ed-link { color:var(--green); font-size:13px; font-weight:550; padding:4px 0; min-height:29px; white-space:normal }
+.ed-dialog .ed-link:hover:not(:disabled) { text-decoration:underline; background:transparent }
+.ed-inline { flex-wrap:wrap; justify-content:space-between }
+.ed-inline label { flex:1; min-width:min(100%,150px); margin-top:5px }
+.ed-inline button { margin-top:12px }
+.ed-inline h3+button { margin-top:0 }
+.ed-inline label.check { margin:10px 0 0; min-width:140px }
+.ed-modes { margin:20px 0 14px; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px }
+.ed-modes button { white-space:normal; flex-direction:column; align-items:flex-start; padding:15px; border:1px solid var(--line); border-radius:12px; gap:4px; text-align:left }
+.ed-modes button svg { width:22px; height:22px; margin-bottom:10px; color:var(--green) }
+.ed-modes button b { font-size:16px }
+.ed-modes button[aria-pressed=true],.ed-modes button[aria-pressed=true]:hover:not(:disabled) {
+  color:#105941; border-color:#508f80; box-shadow:inset 0 0 0 1px #508f80; background:#edf6f1
+}
+.ed-modes button[aria-pressed=true] small { color:#477766 }
+.ed-steps { list-style:none; margin:24px 0 0; padding:0; counter-reset:ed-step }
+.ed-steps li { position:relative; padding-left:36px; counter-increment:ed-step }
+.ed-steps li::before { content:counter(ed-step); position:absolute; left:0; top:0; width:24px; height:24px; border-radius:50%; background:var(--wash); color:var(--green); text-align:center; line-height:24px; font-size:13px; font-weight:600 }
+.ed-steps p { margin:3px 0 18px; color:var(--muted); font-size:13px }
+.ed-record { margin-top:12px; width:100%; background:white; border:1px solid var(--line); border-radius:10px; text-align:left; gap:8px; padding:12px 14px; align-items:center; justify-content:space-between }
+.ed-record span { white-space:normal; min-width:0; overflow-wrap:anywhere }
+.ed-record small { display:block; margin-top:4px }
+.ed-record small:first-of-type { font-size:12px }
+.ed-switch { width:fit-content; max-width:100%; border-radius:10px; padding:3px; background:#eff3ef; display:flex; gap:2px; margin-bottom:12px }
+.ed-switch button { min-height:32px; padding:6px 13px; font-size:13px; color:var(--muted) }
+.ed-switch button[aria-pressed=true] { font-weight:600; background:white; box-shadow:0 1px 3px #364d4326; color:var(--green) }
+.ed-range,.ed-anchor,.ed-update,.ed-report,.ed-asset,.ed-block { border-top:1px solid var(--line) }
+.ed-range summary { font-weight:400 }
+.ed-range .ed-text { max-height:25dvh; overflow:auto; padding:10px; background:var(--quiet) }
+.ed-dialog .ed-text { font:inherit; white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.8; margin:8px 0 }
+.ed-dialog .ed-anchor summary { color:#65726e; font-weight:400; font-size:13px }
+.ed-anchor[open] { padding:0 10px 6px; background:var(--quiet) }
+.ed-block { padding:12px 0; justify-content:space-between }
+.ed-block>div:first-child { min-width:0 }
+.ed-block>div:last-child { display:grid; gap:2px }
+.ed-block button.icon { color:var(--green); border:1px solid var(--line) }
+.ed-block button.icon:disabled { opacity:.35 }
+.ed-block .ed-text { margin:4px 0 0 }
+.ed-update[open] { padding-bottom:12px }
+.ed-update>summary>b { color:#74532b; margin-left:6px; background:#f9f2e8; padding:4px 9px; font-size:12px; border-radius:12px }
+.ed-update>summary>b.ed-change { color:var(--green); background:var(--wash) }
+.ed-dialog .ed-quote { background:var(--quiet); border-left:3px solid #adc7b9; padding:10px 14px }
+.ed-pick,.ed-check { align-items:flex-start }
+.ed-pick { gap:9px }
+.ed-pick input[type=checkbox] { margin-top:11px }
+.ed-source { flex:1 }
+.ed-source summary { font-size:13px; font-weight:400 }
+.ed-source small { display:block; overflow-wrap:anywhere }
+.ed-picker { overflow:auto; max-height:36dvh; padding:10px 14px; border-radius:8px; background:var(--quiet) }
+.ed-picker .ed-pick+.ed-pick { border-top:1px solid var(--line) }
+.ed-picker,.ed-destination,.ed-endpoint { overflow-wrap:anywhere }
+.ed-endpoint { color:var(--muted); margin:0 0 10px; font-size:13px }
+.ed-option { border:1px solid var(--line); padding:14px; border-radius:10px }
+.ed-option small { display:block; margin-top:3px }
+.ed-warn,.ed-advice,.ed-result { background:#fff5e8; color:#78451b; padding:12px 16px; border-radius:10px; margin:16px 0; font-size:13px }
+.ed-progress.ed-warn { margin:0; border-radius:0; padding:8px var(--ed-pad) }
+.ed-advice,.ed-result { background:var(--wash); color:#1c5d4d }
+.ed-dialog :is(.ed-warn,.ed-result,.ed-advice) p { margin:4px 0 0 }
+.ed-result { margin-top:0 }
+.ed-checks h3:not(:first-child) { margin-top:22px }
+.ed-check svg { flex:none; margin-top:4px }
+.ed-checks .ed-asset summary { font-weight:400 }
+.ed-checks .ed-asset summary svg.lucide-triangle-alert { color:#975529 }
+.ed-checks>small { display:block; margin-top:18px }
+.ed-preview .md-preview { height:auto; overflow:visible }
+.ed-preview .md-paper { padding:12px 0 24px }
+.ed-dialog .ed-actions { flex:none; padding:13px var(--ed-pad); border-top:1px solid var(--line); align-items:center; gap:8px; margin:0 }
+.ed-actions small { margin-right:auto }
+.ed-dialog button.ed-destructive { background:#9d402c; color:white }
+.ed-dialog button.ed-destructive:hover:not(:disabled) { background:#7a3323 }
+.ed-running { flex:1; min-height:0; padding:30px; display:grid; justify-items:center; align-content:center; gap:10px }
+.ed-running svg { color:var(--green); width:24px; height:24px; animation:ed-spin 1.2s linear infinite }
+@keyframes ed-spin { to { transform:rotate(360deg) } }
+@media(prefers-reduced-motion:reduce) { .ed-running svg { animation:none } }
+@media(max-width:900px) {
+  .ed-modes { gap:7px }
+  .ed-modes button { padding:10px; align-items:center }
+  .ed-modes button b { font-size:14px }
+  .ed-modes button small { display:none }
+}
+@media(max-width:760px) {
+  dialog.ed-dialog { --ed-pad:16px; width:100vw; max-width:100vw; height:100dvh; max-height:100dvh; border:0; border-radius:0 }
+  .ed-dialog>.dialog-title { padding-top:10px; padding-bottom:4px }
+  .ed-dialog>.dialog-title h2 { font-size:18px }
+  .ed-nav { padding-bottom:6px; gap:7px }
+  .ed-columns { display:block }
+  .ed-paper { padding:18px var(--ed-pad); overflow:visible }
+  .ed-quiet { border:0; border-top:1px solid var(--line) }
+  .ed-dialog .ed-actions { gap:5px; padding:10px var(--ed-pad) max(10px,env(safe-area-inset-bottom)) }
+  .ed-actions button,.ed-dialog .ed-actions button.primary,.ed-switch button { font-size:13px; padding-inline:8px }
+  .ed-actions small { width:100% }
+  .ed-actions button svg { display:none }
+  .ed-steps { display:none }
+  .ed-paper h3 { font-size:16px }
+  .ed-modes { margin:12px 0 }
+  .ed-modes button { padding-inline:3px }
+  .ed-modes button svg { margin-bottom:4px }
+  .ed-dialog .ed-progress { font-size:12px }
+  .ed-dialog .ed-progress small { font-size:11px }
+}
+@media(max-width:380px) {
+  .ed-dialog .ed-actions button,.ed-dialog .ed-actions button.primary { padding-inline:5px; font-size:12px }
+  .ed-dialog .ed-actions button[aria-label="下载草稿"] { font-size:0; gap:0; min-width:32px }
+  .ed-actions button[aria-label="下载草稿"] svg { display:block }
+}
+@media(max-height:540px) {
+  .ed-dialog>.dialog-title { padding-block:5px }
+  .ed-nav { padding-bottom:3px }
+  .ed-dialog .ed-actions { padding-block:5px }
+}

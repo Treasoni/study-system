@@ -1,9 +1,9 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type { DatabaseSync } from 'node:sqlite'
-import { AppError, api } from '../../packages/contracts/index.ts'
+import { api } from '../../packages/contracts/index.ts'
 import type { ProviderInput, ProviderKind, ResearchAction, ResearchInput, CheckResult } from '../../packages/contracts/research.ts'
 import type { Libraries } from '../../packages/storage/libraries.ts'
-import { body, field, invalid } from './access.ts'
+import { body, checkKey, field, invalid } from './access.ts'
 import { Connections, type CredentialStore } from './connections.ts'
 import { services, type Services } from './providers.ts'
 import { modelKinds, searchKinds, shortText, ResearchQueue } from './research.ts'
@@ -25,8 +25,7 @@ export function registerResearch(app:FastifyInstance, db:DatabaseSync, libraries
 
   function key(req:FastifyRequest) {
     const key=field(req.headers['idempotency-key'])
-    if (db.prepare('SELECT key FROM requests WHERE key=? UNION ALL SELECT key FROM job_requests WHERE key=? UNION ALL SELECT key FROM writing_requests WHERE key=? UNION ALL SELECT key FROM preference_requests WHERE key=?').get(key,key,key,key))
-      throw new AppError(409,'KEY_CONFLICT','请求编号已用于其他操作。')
+    checkKey(db,key,'research_requests')
     return key
   }
 

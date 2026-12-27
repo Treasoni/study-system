@@ -5,9 +5,10 @@ import { extname, join, resolve } from 'node:path'
 import { api, AppError } from '../../packages/contracts/index.ts'
 import type { JobAction } from '../../packages/contracts/index.ts'
 import { Libraries } from '../../packages/storage/libraries.ts'
-import { body, field, hash, invalid, registerAccess, type MountOptions } from './access.ts'
+import { body, checkKey, field, hash, invalid, registerAccess, type MountOptions } from './access.ts'
 import { openDatabase } from './database.ts'
 import { registerPreferences } from './preferences.ts'
+import { registerEditing } from './editing.ts'
 import { registerWriting } from './writing.ts'
 import { Jobs } from './jobs.ts'
 import { registerResearch, type ResearchOptions } from './research-api.ts'
@@ -33,6 +34,7 @@ export async function startApp(options: Options) {
     const {tasks:research,profiles,tools} = registerResearch(app,db,libraries,options)
     const preferences = registerPreferences(app,db,libraries)
     const writing = registerWriting(app,db,libraries,preferences,research,profiles,tools)
+    registerEditing(app,db,libraries,preferences,research,profiles,tools)
     app.setErrorHandler((error, _req, res) => {
       if (error instanceof AppError) {
         return res.code(error.statusCode).send({code: error.code, message: error.message})
@@ -55,8 +57,7 @@ export async function startApp(options: Options) {
 
     function requestKey(req: FastifyRequest, job = false) {
       const key = field(req.headers['idempotency-key'])
-      const table = job ? 'requests' : 'job_requests'
-      if (db.prepare('SELECT 1 FROM ' + table + ' WHERE key=? UNION ALL SELECT 1 FROM research_requests WHERE key=? UNION ALL SELECT 1 FROM writing_requests WHERE key=? UNION ALL SELECT 1 FROM preference_requests WHERE key=?').get(key,key,key,key)) throw conflict()
+      checkKey(db,key,job?'job_requests':'requests')
       return key
     }
     // No note content in the request ledger. Replays reauthorize the resource.
@@ -105,7 +106,8 @@ export async function startApp(options: Options) {
             research.list(id).some(item=>item.status==='running') || writing.list(id).some(item=>item.status==='running'))
           throw new AppError(409, 'LIVE_JOBS', '还有未结束的任务，请先等待完成或取消任务。')
         const impact=writing.impact(id)
-        if ((revision!==undefined || impact.pending || impact.drafts || impact.rules || impact.candidates || impact.learning || impact.muted) && revision!==impact.revision)
+        if (impact.running) throw new AppError(409, 'LIVE_JOBS', '笔记工作台仍在生成建议，请先等待或停止。')
+        if ((revision!==undefined || impact.edits || impact.pending || impact.drafts || impact.rules || impact.candidates || impact.learning || impact.muted) && revision!==impact.revision)
           throw new AppError(409,'STALE_RECORDS','断开前请重新查看待续任务和本库写法。')
         libraries.disconnect(id)
         return {id}

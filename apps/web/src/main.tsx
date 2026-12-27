@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { createRoot } from 'react-dom/client'
-import { AlertCircle, BookOpen, Check, Columns2, FilePlus2, History, PanelLeftOpen, PenLine, Save, X } from 'lucide-react'
+import { AlertCircle, BookOpen, Check, Columns2, FilePlus2, History, NotebookPen, PanelLeftOpen, PenLine, Save, X } from 'lucide-react'
 import { AppError, type Capabilities, type Entry, type Library, type Note, type Revision, type Recent } from '../../../packages/contracts/index.ts'
 import { connect, problem, request } from './client.ts'
 import { Editor, Preview } from './Markdown.tsx'
@@ -11,12 +11,14 @@ import { StartWriting, type Begin } from './StartWriting.tsx'
 import { Writing } from './Writing.tsx'
 import type { WritingSummary } from '../../../packages/contracts/writing.ts'
 import { Preferences } from './Preferences.tsx'
+import { Editing } from './Editing.tsx'
+import type { EditRange } from '../../../packages/contracts/editing.ts'
 import { Research } from './Research.tsx'
 
 const narrow = () => matchMedia('(max-width: 760px)').matches
 const modes = {edit:['编辑', PenLine], split:['分栏', Columns2], read:['阅读', BookOpen]} as const
 type Mode = keyof typeof modes
-type Panel = 'start'|'writing'|'preferences'|'new'|'history'|'tasks'|'conflict'|'copy'|'access'|'research'
+type Panel = 'editing'|'beforeEdit'|'start'|'writing'|'preferences'|'new'|'history'|'tasks'|'conflict'|'copy'|'access'|'research'
 
 function HistoryView({note, close, restore}: {note:Note, close:()=>void, restore?:(text:string)=>void}) {
   const [revisions,setRevisions] = useState<Revision[]>()
@@ -63,11 +65,13 @@ function Workspace({lib,libs,select,add,initial,flow,own,warning,changed,recent}
   const [message,setMessage] = useState('')
   const [panel,setPanel] = useState<Panel|undefined>(flow?flow.initialGoal||flow.initialRecord?'research':'writing':undefined)
   const [start,setStart]=useState<Begin>(flow ?? {})
+  const [selection,setSelection]=useState<EditRange>()
+  const [resumeId,setResumeId]=useState<string>()
   const [latest,setLatest]=useState<WritingSummary>()
   const [sameTopic,setSameTopic]=useState(false)
   function resume(id?:string) {writing(sameTopic?{}:{id})}
-  function writing(next:Begin) {setStart(next);setPanel('writing')}
-  function research(next:Begin={}) {setStart(next);setPanel('research')}
+  function writing(next:Begin) {setResumeId(undefined);setStart(next);setPanel('writing')}
+  function research(next:Begin={},fromEdit?:string) {setResumeId(fromEdit);setStart(next);setPanel('research')}
   function begin() {
     guard(()=>{
       if (lib.sample) own()
@@ -108,6 +112,7 @@ function Workspace({lib,libs,select,add,initial,flow,own,warning,changed,recent}
   },[lib.id,recent])
   const load = useCallback((item:Note)=>{
     remember(item.id)
+    setSelection(undefined)
     setNote(item)
     setDraft(item.text)
     setMessage('')
@@ -154,7 +159,7 @@ function Workspace({lib,libs,select,add,initial,flow,own,warning,changed,recent}
       finally {locked.current = false;setMoving(false)}
     })
   }
-  async function save() {
+  async function save(thenEdit=false) {
     if (!note || !dirty || !lib.writable || locked.current) return
     locked.current = true
     setSaving(true)
@@ -163,6 +168,7 @@ function Workspace({lib,libs,select,add,initial,flow,own,warning,changed,recent}
       const saved = await request<Note>('/notes/'+note.id, {text:draft}, note.version)
       setNote(saved)
       setMessage('已保存')
+      if (thenEdit) setPanel('editing')
     } catch(e) {
       if (e instanceof AppError && [412,404].includes(e.statusCode)) {
         setCurrent(undefined)
@@ -214,17 +220,21 @@ function Workspace({lib,libs,select,add,initial,flow,own,warning,changed,recent}
         {note && <>
           <div className="modes">{(Object.keys(modes) as Mode[]).map(m=>{
             const [label,Icon] = modes[m]
-            return <button key={m} title={label} aria-label={label} aria-pressed={mode===m} onClick={()=>setMode(m)}>
+            return <button key={m} title={label} aria-label={label} aria-pressed={mode===m} onClick={()=>{if (m==='read') setSelection(undefined);setMode(m)}}>
               <Icon/><span>{label}</span></button>
           })}</div>
+          <button className="edit-entry" aria-label="笔记工作台" title="整理、更新或美化笔记" disabled={saving}
+            onClick={()=>{setError('');setResumeId(undefined);setPanel(dirty?'beforeEdit':'editing')}}>
+            <NotebookPen/><span>{selection?'处理选区':'笔记工作台'}</span>
+          </button>
           <button className="icon" title="历史记录" aria-label="历史记录" onClick={()=>setPanel('history')}><History/></button>
-          {lib.writable && <button className="primary" disabled={!dirty||saving} onClick={save} aria-label="保存"><Save/><span>{saving?'保存中':'保存'}</span></button>}
+          {lib.writable && <button className="primary" disabled={!dirty||saving} onClick={()=>save()} aria-label="保存"><Save/><span>{saving?'保存中':'保存'}</span></button>}
         </>}
       </header>
       {error && <div role="alert" className="notice"><AlertCircle/>{error}<button aria-label="关闭提示" onClick={()=>setError('')}><X/></button></div>}
       {note ? <>
         <div className={'panes '+mode}>
-          {mode!=='read' && <Editor key={note.id} value={draft} onChange={edit} readOnly={!lib.writable}/>}
+          {mode!=='read' && <Editor key={note.id} value={draft} onChange={edit} onSelection={setSelection} readOnly={!lib.writable}/>}
           {mode!=='edit' && <Preview key={'view'+note.id} path={note.path} text={draft} entries={entries} onOpen={open}/>}
         </div>
         <footer className="status"><span aria-live="polite">{!lib.writable?'只读':dirty?'有未保存的修改':<><Check/>{message||'已保存'}</>}</span>
@@ -243,8 +253,21 @@ function Workspace({lib,libs,select,add,initial,flow,own,warning,changed,recent}
     {panel==='start' && <StartWriting lib={lib} close={close} open={(_,next)=>next.research?writing(next):research(next)}/>}
     {panel==='writing' && <Writing {...{lib,entries,start,close}} saved={created} research={()=>research()}/>}
     {panel==='preferences' && <Preferences lib={lib} close={close}/>}
-    {panel==='research' && <Research {...{lib,entries,dirty,close}} initialGoal={start.initialGoal}
-      initialRecord={start.initialRecord} write={record=>guard(()=>writing({research:record}))}/>}
+    {panel==='beforeEdit' && <Dialog title="先保存编辑器中的修改？" close={()=>!saving&&close()}>
+      <p>工作台将基于保存后的原文生成草稿。保存会在历史记录中保留当前磁盘版本。</p>
+      {error && <p role="alert">{error}</p>}
+      <footer><button disabled={saving} onClick={close}>返回编辑</button>
+        <button disabled={saving} className="primary" onClick={()=>save(true)}>保存并继续</button></footer>
+    </Dialog>}
+    {panel==='editing' && note && <Editing {...{lib,note,entries,selection,resumeId}} close={()=>{setResumeId(undefined);close()}}
+      research={id=>research({},id)} saved={next=>{
+        load(next)
+        setError('')
+        void refresh().catch(e=>setError(problem(e)))
+      }}/>}
+    {panel==='research' && <Research {...{lib,entries,dirty}} close={()=>resumeId?setPanel('editing'):close()}
+      editing={!!resumeId} initialGoal={start.initialGoal} initialRecord={start.initialRecord}
+      write={record=>resumeId?setPanel('editing'):guard(()=>writing({research:record}))}/>}
     {panel==='access' && <Access lib={lib} close={close} changed={next=>{
       if (next) {setDraft(note?.text ?? '');setMode(next.writable && !narrow()?'split':'read')}
       close()

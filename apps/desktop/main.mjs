@@ -88,7 +88,7 @@ function localSession(origin) {
   })
   local.on('will-download', (event, item) => {
     const url = new URL(item.getURL())
-    if (item.getInitiatorOrigin() !== origin || url.origin !== origin || !/^\/api\/v1\/(?:assets\/[\w-]+|writing\/[\w-]+\/markdown)$/.test(url.pathname))
+    if (item.getInitiatorOrigin() !== origin || url.origin !== origin || !/^\/api\/v1\/(?:assets\/[\w-]+|(?:writing|edits)\/[\w-]+\/markdown)$/.test(url.pathname))
       event.preventDefault()
   })
   return local
@@ -159,6 +159,17 @@ async function open() {
           if (record.status!=='running' || step===59) throw Error('指定资料取证失败')
           await new Promise(resolve=>setTimeout(resolve,100))
         }
+        const raw='#   本机改稿自检\\r\\n\\r\\n提示：先核对原文。\\r\\n'
+        const target=await post('libraries/'+library.id+'/notes',{name:'改稿样例',text:raw})
+        const edit=await post('edits',{mode:'beautify',noteId:target.id,noteVersion:target.version,range:{from:0,to:raw.length}})
+        const preview=await fetch('/api/v1/edits/'+edit.id+'/markdown?version='+edit.version).then(r=>r.text())
+        if(preview===raw || preview!==edit.draft || edit.calls) throw Error('改稿预览自检失败')
+        const actions='edits/'+edit.id+'/actions'
+        const written=await post(actions,{action:'save',version:edit.version,confirm:true})
+        const original=await post(actions,{action:'restore',version:written.version,confirm:true})
+        const reread=await fetch('/api/v1/notes/'+target.id).then(r=>r.json())
+        if(!written.receipt.revisionId || original.status!=='restored' || reread.text!==raw)
+          throw Error('改稿备份或恢复失败')
         return (await post('jobs', {kind:'demo',libraryId:library.id})).id
       })()`)
       if (!/^[a-f0-9-]{36}$/.test(id)) throw Error('无效的任务编号')
