@@ -1,0 +1,65 @@
+.welcome-help { display:flex; align-items:center; gap:24px }
+.welcome-help button { color:var(--green); padding-inline:4px }
+.side-head .guide-tool { margin-left:auto }
+.sidebar .side-head { gap:2px; padding-inline:0 }
+.sidebar .example-start { margin-top:6px; padding-inline:10px; color:var(--green); font-weight:550; flex:none }
+.example-start svg:last-child { margin-left:auto }
+.notice button:last-child { margin-left:0; padding:6px }
+dialog.guide {
+  width:min(676px,94vw);
+  max-height:92dvh;
+  overflow:hidden;
+  padding:0;
+  --guide-pad:26px;
+}
+.guide[open] { display:flex; flex-direction:column }
+.guide>.dialog-title { padding:20px var(--guide-pad) 0; margin:0 }
+.guide-location, .guide>nav, .guide-example, .guide-body h3, .guide-issues summary {
+  display:flex; align-items:center; gap:8px;
+}
+.guide-location { color:var(--muted); font-size:13px; margin:5px var(--guide-pad) 0 }
+.guide-location span { white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
+.guide-location svg { width:15px; height:15px }
+.guide>nav { padding:12px var(--guide-pad) 0; border-bottom:1px solid var(--line); gap:20px }
+.guide>nav button { color:var(--muted); border-bottom:2px solid transparent; border-radius:0; padding:10px 2px }
+.guide>nav button[aria-pressed=true] { color:var(--green); border-color:var(--green); font-weight:600 }
+.guide-body { padding:0 var(--guide-pad) 8px; overflow:auto; overscroll-behavior:contain; min-height:0 }
+.guide-body p { color:#52645d; font-size:14px; line-height:1.65; margin:4px 0 0; overflow-wrap:anywhere }
+.guide-example { background:#edf5ef; border-radius:12px; margin:18px 0 2px; gap:14px; padding:15px }
+.guide-example>svg { width:25px; height:25px; color:var(--green) }
+.guide-example b { font-weight:600; color:#174d40 }
+.guide-example p { font-size:13px; margin:3px 0 0 }
+.guide-body button { font-size:13px; min-height:36px; gap:6px; padding-inline:11px }
+.guide-body ol { padding:0; margin:0; list-style:none }
+.guide-body li { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:12px; padding:16px 0 }
+.guide-body li+li,.guide-issues details+details { border-top:1px solid var(--line) }
+.guide-body li>span { display:grid; place-items:center; width:24px; height:24px; border-radius:50%; background:var(--wash); color:var(--green); font-size:13px; font-weight:600 }
+.guide-body h3 { font-size:15px; margin:0 }
+.guide-body h3 small { font-weight:400; font-size:12px; background:var(--quiet); padding:1px 7px; border-radius:5px }
+.guide-body .outline { color:var(--green); align-self:center }
+.guide-issues details { padding:16px 0 }
+.guide-issues summary { justify-content:space-between; font-weight:550; cursor:pointer; list-style:none }
+.guide-issues summary::-webkit-details-marker { display:none }
+.guide-issues summary svg { color:var(--muted) }
+.guide-issues [open] summary svg { transform:rotate(90deg) }
+.guide-issues p { margin-top:9px }
+.guide-issues button { margin:12px 8px 0 0 }
+@media(max-width:760px) {
+  .welcome-help { gap:10px }
+  .welcome-help .location { display:none }
+  .welcome .first-more { flex-wrap:wrap; gap:4px 10px }
+  .welcome .first-more button { gap:4px; width:auto; min-height:36px; margin:0 }
+  .guide-body li { grid-template-columns:auto minmax(0,1fr); gap:9px; padding:14px 0 }
+  .guide-body li button { grid-column:2; justify-self:start }
+  .guide-body button { min-height:39px }
+  .guide-example { display:grid; grid-template-columns:auto 1fr; gap:10px; padding:13px; margin-top:14px }
+  .guide-example>svg { align-self:start; margin-top:1px; width:20px }
+  .guide-example button { grid-column:2; justify-self:start }
+  dialog.guide { --guide-pad:17px }
+  .guide>.dialog-title { padding-top:14px }
+  .guide>nav { padding-top:8px }
+}
+@media(max-width:360px) {
+  .welcome .first-more button { font-size:12px }
+  .welcome .first-more button svg { display:none }
+}

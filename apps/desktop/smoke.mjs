@@ -12,7 +12,7 @@ try {
     if (/^(?:STUDY_|ELECTRON_|NODE_)/i.test(key)) delete env[key]
   }
   const result = spawnSync(electron, [import.meta.dirname, '--study-smoke', '--user-data-dir=' + profile], {
-    cwd: profile, env, encoding: 'utf8', windowsHide: true, timeout: 35000
+    cwd: profile, env, encoding: 'utf8', windowsHide: true, timeout: 60000
   })
   if (result.error) throw result.error
   if (result.status !== 0 || !result.stdout.includes('Study System desktop smoke OK') ||

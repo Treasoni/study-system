@@ -24,6 +24,7 @@ COPY apps/web/src/Activity.tsx \
     apps/web/src/ManagementForm.tsx \
     apps/web/src/ManagementPreview.tsx \
     apps/web/src/Markdown.tsx \
+    apps/web/src/Onboarding.tsx \
     apps/web/src/Preferences.tsx \
     apps/web/src/Research.tsx \
     apps/web/src/ResearchForm.tsx \
@@ -39,6 +40,7 @@ COPY apps/web/src/Activity.tsx \
     apps/web/src/main.tsx \
     apps/web/src/management.css \
     apps/web/src/markdown.css \
+    apps/web/src/onboarding.css \
     apps/web/src/preferences.css \
     apps/web/src/render.ts \
     apps/web/src/research.css \
@@ -59,7 +61,7 @@ FROM manifests AS dependencies
 RUN npm --prefix apps ci --ignore-scripts --omit=dev --no-audit --no-fund --workspace @study-system/server
 
 FROM base AS runtime
-RUN install -d -o node -g node -m 0700 /data
+RUN install -d -o node -g node -m 0700 /data /backup
 COPY --from=dependencies /app/apps/node_modules ./apps/node_modules
 COPY --from=dependencies /app/apps/package.json ./apps/package.json
 COPY --from=dependencies /app/apps/server/package.json ./apps/server/package.json
@@ -67,6 +69,7 @@ COPY --from=web /app/apps/web/dist ./apps/web/dist
 COPY --from=web /app/apps/shared ./apps/shared
 COPY --from=web /app/packages/contracts ./packages/contracts
 COPY LICENSE ./
+COPY apps/desktop/data-copy.mjs ./apps/desktop/
 COPY apps/server/access.ts \
     apps/server/app.ts \
     apps/server/catalog.ts \

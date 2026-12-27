@@ -1,4 +1,5 @@
 .DS_Store
+/packaging/candidates/
 
 # Security - never commit secrets
 # security-secret-audit: local credentials

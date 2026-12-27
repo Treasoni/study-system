@@ -1,0 +1,5 @@
+# Use with a new Compose project after restoring into its empty volume.
+services:
+  study:
+    environment:
+      STUDY_DATA_DIR: /data/recovered

@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, type ReactNode } from 'react'
-import { LibraryBig, NotebookPen, PenLine, SlidersHorizontal, ArrowRight, BookOpen, BookOpenText, Check, ChevronRight, ChevronsUpDown, CirclePlus, FilePlus2, FileSearch, FileText, Folder, FolderOpen, FolderPlus, Image, ListChecks, Monitor, PanelLeftClose, Plus, RefreshCw, Search, X } from 'lucide-react'
+import { CircleHelp, LibraryBig, NotebookPen, PenLine, SlidersHorizontal, ArrowRight, BookOpen, BookOpenText, Check, ChevronRight, ChevronsUpDown, CirclePlus, FilePlus2, FileSearch, FileText, Folder, FolderOpen, FolderPlus, Image, ListChecks, Monitor, PanelLeftClose, Plus, RefreshCw, Search, X } from 'lucide-react'
 import { api, type Capabilities, type Entry, type Library, type Note } from '../../../packages/contracts/index.ts'
 import type { Cleanup, LibraryRecords, WritingSummary } from '../../../packages/contracts/writing.ts'
 import { onServer, problem, request } from './client.ts'
@@ -50,10 +50,13 @@ export function Bookplate() {
 }
 
 export type AddMode = 'managed' | 'connected'
-export function Welcome({add,start}: {add:(mode:AddMode)=>void,start:(sample:boolean,goal?:string)=>void}) {
+export function Welcome({add,start,guide,example}: {guide:()=>void,example:()=>void,add:(mode:AddMode)=>void,start:(sample:boolean,goal?:string)=>void}) {
   const [goal,setGoal]=useState('')
   return <div className="welcome">
-    <header><Brand/>{!onServer()&&<span className="location"><Monitor/> 本机运行</span>}</header>
+    <header><Brand/><div className="welcome-help">
+      {!onServer()&&<span className="location"><Monitor/> 本机运行</span>}
+      <button onClick={guide}><CircleHelp/>入门指南</button>
+    </div></header>
     <main>
       <div className="welcome-copy">
         <h1>今天想学什么？</h1>
@@ -69,6 +72,7 @@ export function Welcome({add,start}: {add:(mode:AddMode)=>void,start:(sample:boo
         <div className="first-more">
           <button onClick={()=>add('connected')}><FolderOpen/>连接已有目录</button>
           <button onClick={()=>add('managed')}><Plus/>新建知识库</button>
+          <button onClick={example}><LibraryBig/>打开示例库</button>
         </div>
         <Retained/>
       </div>
@@ -174,12 +178,13 @@ export function NewNote({entries,lib,cancel,done,copy}: {
 export const title = (entry:Entry) => entry.path.split('/').pop()!.replace(/\.md$/i,'')
 
 type SideProps = {
+  guide:()=>void, tryExample:()=>void,
   manage:()=>void, begin:()=>void, writing:(id?:string)=>void, latest?:WritingSummary, sameTopic:boolean, preferences:()=>void,
   libs: Library[], lib: Library, entries: Entry[], note?: Note, active:number,
   select:(id:string)=>void, open:(id:string)=>void, add:(mode:AddMode)=>void,
   refresh:()=>void, create:()=>void, jobs:()=>void, hide:()=>void, access:()=>void, research:()=>void
 }
-export function Sidebar({libs,lib,entries,note,active,select,open,add,refresh,create,jobs,hide,access,research,begin,writing,latest,sameTopic,preferences,manage}:SideProps) {
+export function Sidebar({libs,lib,entries,note,active,select,open,add,refresh,create,jobs,hide,access,research,begin,writing,latest,sameTopic,preferences,manage,guide,tryExample}:SideProps) {
   const [menu,setMenu]=useState(false)
   const [query,setQuery]=useState('')
   const [closed,setClosed]=useState(new Set<string>())
@@ -193,7 +198,9 @@ export function Sidebar({libs,lib,entries,note,active,select,open,add,refresh,cr
     return !skip
   })
   return <aside className="sidebar" aria-label="知识库">
-    <div className="side-head"><Brand/><button className="icon" aria-label="收起侧栏" onClick={hide}><PanelLeftClose/></button></div>
+    <div className="side-head"><Brand/>
+      <button onClick={guide} className="icon guide-tool" aria-label="入门指南" title="入门指南与常见问题"><CircleHelp/></button>
+      <button className="icon" aria-label="收起侧栏" onClick={hide}><PanelLeftClose/></button></div>
     <button className="switcher" aria-expanded={menu} onClick={()=>setMenu(!menu)}>
       <BookOpenText/><span>{lib.name}</span><ChevronsUpDown/></button>
     {menu && <><button className="dismiss" aria-label="收起知识库列表" onClick={()=>setMenu(false)}/>
@@ -206,6 +213,7 @@ export function Sidebar({libs,lib,entries,note,active,select,open,add,refresh,cr
         <Retained/>
       </div></>}
     <button className="primary start-link" onClick={begin}><PenLine/>写笔记</button>
+    {lib.sample&&<button className="example-start" onClick={tryExample}><BookOpen/>试写示例<ArrowRight/></button>}
     {latest && <button className="latest-link" title={latest.message} onClick={()=>writing(latest.id)}>
       <span>{sameTopic?'选择草稿':latest.retryCount?'待复习 '+latest.retryCount+' 题':'继续'} · {latest.title}</span><ArrowRight/></button>}
     <label className="search"><Search/><input type="search" aria-label="查找文件" placeholder="查找文件" value={query} onChange={e=>setQuery(e.target.value)}/></label>

@@ -4,6 +4,8 @@ import { randomBytes } from 'node:crypto'
 import { existsSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { chooseCopy, finishCopy, interruptedRestore } from './data-menu.mjs'
+import { journey } from './journey.mjs'
 import { protocol } from '../../packages/contracts/index.ts'
 import { allowedDownload, allowedRequest, ConnectionError, negotiate } from './remote.mjs'
 
@@ -14,6 +16,7 @@ let remoteWindow
 let picker
 let quitAfterRemote = false
 let closing = false
+let copyOnExit
 
 function stop(code) {
   if (closing) return
@@ -23,6 +26,10 @@ function stop(code) {
   const timer = setTimeout(() => server.kill('SIGKILL'), 8000)
   server.once('exit', status => {
     clearTimeout(timer)
+    if (copyOnExit) {
+      if (status!==0 || code!==0) dialog.showErrorBox('已取消数据操作','本机服务未正常退出。请先检查并重启工作区。')
+      else if (!finishCopy(copyOnExit)) return app.exit(1)
+    }
     app.exit(status === 0 ? code : 1)
   })
   if (server.connected) server.send({ type: 'stop' })
@@ -143,7 +150,7 @@ function workspace(origin, remote) {
     })
     // Electron only overrides the renderer's beforeunload veto on preventDefault.
     if (choice === 1) event.preventDefault()
-    else quitAfterRemote = false
+    else { quitAfterRemote = false; copyOnExit = undefined }
   })
   return window
 }
@@ -155,6 +162,17 @@ function focus(view) {
   view.focus()
 }
 
+function copyWorkspace(restore) {
+  if (smoke || closing || copyOnExit || picker || remoteWindow || !server?.connected) return
+  try {
+    copyOnExit = chooseCopy(win, join(app.getPath('userData'),'data'),restore)
+    if (copyOnExit) win.close()
+  } catch {
+    copyOnExit = undefined
+    dialog.showErrorBox('未更改数据','请使用本机工作区以外的位置。恢复时请选择自己创建的完整备份并检查版本。')
+  }
+}
+
 function updateMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []),
@@ -164,6 +182,9 @@ function updateMenu() {
         click: () => openServer().catch(() => {
           if (!closing) dialog.showErrorBox('Study System', '无法打开连接窗口。请检查桌面安装文件。')
         }) },
+      { type: 'separator' },
+      { label:'备份本机工作区…',enabled:!remoteWindow,click:()=>copyWorkspace(false) },
+      { label:'恢复本机备份…',enabled:!remoteWindow,click:()=>copyWorkspace(true) },
       { type: 'separator' }, { role: 'close', label: '关闭窗口' },
       ...(process.platform === 'darwin' ? [] : [{ role: 'quit', label: '退出' }])
     ] },
@@ -230,6 +251,37 @@ async function openServer() {
   } catch (error) {
     if (!panel.isDestroyed()) panel.destroy()
     throw error
+  }
+}
+
+// Use the actual cookies and protocol checks of the sandboxed window, with
+// only fixed test data passed to a renderer in a new --study-smoke profile.
+function windowClient(contents) {
+  return (path,data) => contents.executeJavaScript(`(async (path, data) => {
+    const response = await fetch('/api/v1' + path, data ? {
+      method:'POST', headers:{'Content-Type':'application/json', 'X-Study-Client':'1',
+        'Idempotency-Key':crypto.randomUUID()}, body:JSON.stringify(data)
+    } : {})
+    if (!response.ok) throw Error('验收请求失败 ' + response.status)
+    return response.json()
+  })(${JSON.stringify(path)},${JSON.stringify(data)})`)
+}
+
+async function secondDevice(origin, password) {
+  const headers = { origin, 'X-Study-Client':String(protocol), 'Content-Type':'application/json' }
+  const response = await fetch(origin+'/api/v1/sessions', {
+    method:'POST',headers,body:JSON.stringify({password,device:'手机会话模拟'})
+  })
+  if (!response.ok) throw Error('第二台设备登录失败')
+  const cookie = response.headers.get('set-cookie').split(';')[0]
+  await response.json()
+  return async (path,data) => {
+    const result = await fetch(origin+'/api/v1'+path, {
+      method:data?'POST':'GET',body:JSON.stringify(data),
+      headers:{...headers,cookie,'Idempotency-Key':crypto.randomUUID()}
+    })
+    if (!result.ok) throw Error('第二台设备操作失败')
+    return result.json()
   }
 }
 
@@ -321,6 +373,8 @@ async function checkServerSwitch(localOrigin) {
         operation: { action: 'save', scope: 'instance', choices: { opening: 'summary' } } })).ok
     })()`)
     if (!ok) throw Error('服务器登录或资源隔离失败')
+    const remoteChecks = await journey(await secondDevice(service.origin,password),windowClient(remote))
+    if (remoteChecks.length !== 9) throw Error('服务器接续验收未完成')
     remoteWindow.close()
     for (let i = 0; remoteWindow && i < 60; i++) await delay(50)
     checkMenu('连接自部署服务器…')
@@ -341,6 +395,7 @@ async function open() {
   if (smoke && (realpathSync(app.getPath('userData')) !== realpathSync(app.commandLine.getSwitchValue('user-data-dir'))
     || existsSync(join(app.getPath('userData'), 'data'))))
     throw Error('缺少独立测试目录')
+  if (!smoke && interruptedRestore(app.getPath('userData'))) return stop(1)
   const { origin, launch } = await startServer()
   const url = new URL(origin)
   if (url.origin !== origin || url.protocol !== 'http:' || url.hostname !== '127.0.0.1' || !url.port ||
@@ -433,6 +488,12 @@ async function open() {
         await delay(200)
       }
       await checkServerSwitch(origin)
+      const operations = await journey(windowClient(win.webContents))
+      if (operations.length !== 9) throw Error('本机操作验收未完成')
+      writeFileSync(join(app.getPath('userData'),'study-acceptance.json'),JSON.stringify({
+        platform:process.platform,arch:process.arch,version:app.getVersion(),packaged:app.isPackaged,
+        surface:'electron-api',operations,secondDevice:'simulated',remoteResume:true
+      })+'\n',{flag:'wx',mode:0o600})
       console.log('Study System desktop smoke OK')
       return stop(0)
     }

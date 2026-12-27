@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { AlertCircle, BookOpen, Check, Columns2, FilePlus2, History, NotebookPen, PanelLeftOpen, PenLine, Save, X } from 'lucide-react'
 import { AppError, type Capabilities, type Entry, type Library, type Note, type Revision, type Recent } from '../../../packages/contracts/index.ts'
 import { Login, ServerBar, SessionLock } from './Server.tsx'
+import { Guide, PrepareExample, StartupHelp } from './Onboarding.tsx'
 import { ActivityView } from './Activity.tsx'
 import type { Activity } from '../../../packages/contracts/activity.ts'
 import type { Research as ResearchData } from '../../../packages/contracts/research.ts'
@@ -24,7 +25,7 @@ import { Research } from './Research.tsx'
 const narrow = () => matchMedia('(max-width: 760px)').matches
 const modes = {edit:['编辑', PenLine], split:['分栏', Columns2], read:['阅读', BookOpen]} as const
 type Mode = keyof typeof modes
-type Panel = 'activity'|'management'|'beforeManage'|'editing'|'beforeEdit'|'start'|'writing'|'preferences'|'new'|'history'|'tasks'|'conflict'|'copy'|'access'|'research'
+type Panel = 'guide'|'help'|'tryExample'|'activity'|'management'|'beforeManage'|'editing'|'beforeEdit'|'start'|'writing'|'preferences'|'new'|'history'|'tasks'|'conflict'|'copy'|'access'|'research'
 
 function HistoryView({note, close, restore}: {note:Note, close:()=>void, restore?:(text:string)=>void}) {
   const [revisions,setRevisions] = useState<Revision[]>()
@@ -59,13 +60,13 @@ function HistoryView({note, close, restore}: {note:Note, close:()=>void, restore
 
 type SpaceProps = {
   lib: Library, libs:Library[], select:(id:string)=>void, add:(mode:AddMode)=>void,
-  initial?: Note, flow?:Begin, own:()=>void, warning?:string, changed:(next?:Library)=>void, recent:Map<string,string|null>
+  initial?: Note, flow?:Begin, own:()=>void, example:()=>void, warning?:string, changed:(next?:Library)=>void, recent:Map<string,string|null>
 }
-function Workspace({lib,libs,select,add,initial,flow,own,warning,changed,recent}:SpaceProps) {
+function Workspace({lib,libs,select,add,initial,flow,own,example,warning,changed,recent}:SpaceProps) {
   const [entries,setEntries] = useState<Entry[]>([])
   const [note,setNote] = useState<Note>()
   const [draft,setDraft] = useState('')
-  const [mode,setMode] = useState<Mode>(!narrow() && lib.writable ? 'split':'read')
+  const [mode,setMode] = useState<Mode>(!narrow() && lib.writable && !lib.sample ? 'split':'read')
   const [side,setSide] = useState(!narrow())
   const [error,setError] = useState(warning ?? '')
   const [message,setMessage] = useState('')
@@ -283,6 +284,10 @@ function Workspace({lib,libs,select,add,initial,flow,own,warning,changed,recent}
       setPanel('editing')
     })
   }
+  function refreshFiles() {
+    setError('')
+    void refresh().then(()=>setMessage('已刷新文件列表')).catch(e=>setError(problem(e)))
+  }
   const create = ()=>guard(()=>setPanel('new'))
   const switchLib = (id:string)=>{if (id!==lib.id) guard(()=>select(id))}
   const edit = (text:string)=>{setDraft(text); setMessage('')}
@@ -296,7 +301,7 @@ function Workspace({lib,libs,select,add,initial,flow,own,warning,changed,recent}
         research={()=>research()} begin={begin} writing={id=>guard(()=>resume(id))} latest={latest} sameTopic={sameTopic}
         manage={()=>manage()} preferences={()=>setPanel('preferences')}
         access={()=>guard(()=>setPanel('access'))}
-        refresh={()=>{setError(''); void refresh().then(()=>setMessage('已刷新文件列表')).catch(e=>setError(problem(e)))}}/>
+        guide={()=>setPanel('guide')} tryExample={()=>guard(()=>setPanel('tryExample'))} refresh={refreshFiles}/>
     </>}
     <main className="desk">
       <header className="bar">
@@ -320,7 +325,7 @@ function Workspace({lib,libs,select,add,initial,flow,own,warning,changed,recent}
         <Check/><span>笔记已保存</span><button onClick={()=>manage(note.id)}>收录到目录</button>
         <button className="icon" aria-label="关闭收录提示" onClick={()=>setPublished(undefined)}><X/></button>
       </div>}
-      {error && <div role="alert" className="notice"><AlertCircle/>{error}<button aria-label="关闭提示" onClick={()=>setError('')}><X/></button></div>}
+      {error && <div role="alert" className="notice"><AlertCircle/>{error}<button onClick={()=>setPanel('help')}>排查</button><button aria-label="关闭提示" onClick={()=>setError('')}><X/></button></div>}
       {note ? <>
         <div className={'panes '+mode}>
           {mode!=='read' && <Editor key={note.id} value={draft} onChange={edit} onSelection={setSelection} readOnly={!lib.writable}/>}
@@ -338,12 +343,18 @@ function Workspace({lib,libs,select,add,initial,flow,own,warning,changed,recent}
           {!side && <button className="outline" onClick={()=>setSide(true)}>查看文件</button>}
         </div>}
     </main>
+    {(panel==='guide'||panel==='help')&&<Guide lib={lib} close={close} troubleshoot={panel==='help'}
+      add={mode=>guard(()=>{close();add(mode)})}
+      example={()=>guard(()=>{close();if (narrow())setSide(false);example()})}
+      write={()=>{close();begin()}} records={()=>guard(()=>writing({}))}
+      refresh={()=>{close();refreshFiles()}} access={lib.kind==='connected'?()=>guard(()=>setPanel('access')):undefined}
+      history={note?()=>setPanel('history'):undefined}/>}
     {panel==='activity' && <ActivityView lib={lib} close={close} open={visit}/>}
     {panel==='management' && <Management initialTask={managed} {...{lib,libs,entries}} noteId={note?.id} initialIncludeId={include}
       initialBatch={batch} close={()=>void leaveManagement()} open={id=>void leaveManagement(id)}
       edit={(id,work)=>void leaveManagement(id,work)}/>}
     {panel==='tasks' && <Tasks libraryId={lib.id} {...tasks} close={close}/>}
-    {panel==='start' && <StartWriting lib={lib} close={close} open={(_,next)=>next.research?writing(next):research(next)}/>}
+    {(panel==='start'||panel==='tryExample') && <StartWriting lib={lib} sample={panel==='tryExample'} close={close} open={(_,next)=>next.research?writing(next):research(next)}/>}
     {panel==='writing' && <Writing {...{lib,entries,start,close}} saved={item=>{created(item);setPublished(item.id)}} research={()=>research()}/>}
     {panel==='preferences' && <Preferences lib={lib} close={close}/>}
     {(panel==='beforeEdit'||panel==='beforeManage') && <Dialog title="先保存编辑器中的修改？" close={()=>!saving&&close()}>
@@ -390,6 +401,8 @@ function App({caps, libraries, opened}: {caps:Capabilities,libraries:Library[],o
   const [libs,setLibs]=useState(libraries)
   const [selected,setSelected]=useState<string|undefined>(opened[0]?.libraryId)
   const [mode,setMode]=useState<AddMode>()
+  const [guide,setGuide]=useState(false)
+  const [example,setExample]=useState(false)
   const [initial,setInitial]=useState<{first?:Note, warning?:string,flow?:Begin}>({})
   const [begin,setBegin]=useState<{sample?:boolean,goal?:string}>()
   const lib = libs.find(l=>l.id===selected) ?? libs[0]
@@ -401,7 +414,7 @@ function App({caps, libraries, opened}: {caps:Capabilities,libraries:Library[],o
     {onServer() && <SessionLock/>}
     {!lib && onServer() && <ServerBar logout={signedOut}/>}
     {lib ? <Workspace key={lib.id} lib={lib} libs={libs} select={select} add={setMode} initial={initial.first} warning={initial.warning}
-      recent={recent} flow={initial.flow} own={()=>setBegin({})} changed={next=>{
+      recent={recent} flow={initial.flow} example={()=>setExample(true)} own={()=>setBegin({})} changed={next=>{
         if (next) setLibs(libs.map(l=>l.id===lib.id?next:l))
         else {
           setLibs(libs.filter(l=>l.id!==lib.id))
@@ -409,7 +422,14 @@ function App({caps, libraries, opened}: {caps:Capabilities,libraries:Library[],o
           setSelected(undefined)
           recent.delete(lib.id)
         }
-      }}/> : <Welcome add={setMode} start={(sample,goal)=>setBegin({sample,goal})}/>}
+      }}/> : <Welcome add={setMode} start={(sample,goal)=>setBegin({sample,goal})} guide={()=>setGuide(true)} example={()=>setExample(true)}/>}
+    {guide&&<Guide close={()=>setGuide(false)} add={mode=>{setGuide(false);setMode(mode)}}
+      example={()=>{setGuide(false);setExample(true)}} write={()=>{setGuide(false);setBegin({})}}/>}
+    {example&&<PrepareExample close={()=>setExample(false)} done={(item,first)=>{
+      if (!libs.some(l=>l.id===item.id)) setLibs([...libs,item])
+      select(item.id,first)
+      setExample(false)
+    }}/>}
     {begin && <StartWriting sample={begin.sample} initialGoal={begin.goal} close={created=>{
         if (created && !libs.some(l=>l.id===created.id)) setLibs([...libs,created])
         setBegin(undefined)
@@ -439,6 +459,6 @@ async function start() {
     const libraries = await request<Library[]>('/libraries')
     const opened = await request<Recent[]>('/recent')
     root.render(<App caps={caps} libraries={libraries} opened={opened}/>)
-  } catch(e) {root.render(<main className="empty"><AlertCircle/><h2>无法打开知识库</h2><p>{problem(e)}</p><button className="outline" onClick={()=>void start()}>重新连接</button></main>)}
+  } catch(e) {root.render(<main className="empty"><AlertCircle/><h2>无法打开知识库</h2><p>{problem(e)}</p><StartupHelp error={e}/><button className="outline" onClick={()=>void start()}>重新连接</button></main>)}
 }
 void start()

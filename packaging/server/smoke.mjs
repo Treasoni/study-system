@@ -15,7 +15,7 @@ const packaging = 'packaging/server'
 const read = file => readFileSync(join(root, packaging, file), 'utf8').replaceAll('\r\n', '\n').trim()
 
 // Stage only explicit files, including on clients without Dockerfile-specific ignore support.
-function stage(dir) {
+export function stage(dir) {
   const dockerfile = read('Dockerfile').replaceAll('\\\n', ' ')
   const sources = dockerfile.split('\n').filter(line => /^COPY (?!--from=)/.test(line))
     .flatMap(line => line.split(/\s+/).slice(1, -1))
@@ -25,7 +25,7 @@ function stage(dir) {
   const manifests = new Set([
     'LICENSE', 'apps/package.json', 'apps/package-lock.json', 'apps/tsconfig.json',
     'apps/web/package.json', 'apps/web/index.html', 'apps/server/package.json',
-    'apps/desktop/package.json', 'packages/package.json'
+    'apps/desktop/package.json', 'apps/desktop/data-copy.mjs', 'packages/package.json'
   ])
   for (const file of sources) {
     assert(manifests.has(file) ||
@@ -33,7 +33,7 @@ function stage(dir) {
       /^packages\/(?:contracts|storage)\/[\w-]+\.ts$/.test(file) ||
       /^src\/(?:knowledge|publishing|migration|markdown)\/[\w-]+\.mjs$/.test(file), file)
   }
-  const configs = ['Dockerfile', 'Dockerfile.dockerignore', 'compose.yaml', 'compose.notes.yaml', 'searxng.yml']
+  const configs = ['Dockerfile', 'Dockerfile.dockerignore', 'compose.yaml', 'compose.notes.yaml', 'compose.restore.yaml', 'searxng.yml']
   for (const file of [...sources, ...configs.map(file => join(packaging, file))]) {
     const src = join(root, file), dest = join(dir, file)
     assert(lstatSync(src).isFile() && src === realpathSync(src), '拒绝打包异常路径 ' + file)
@@ -50,7 +50,17 @@ async function freePort() {
   return String(port)
 }
 
-async function smoke(dir, search) {
+export function docker(args, cwd, settings = {}) {
+  const env = {...process.env}
+  for (const key of Object.keys(env)) if (/^(STUDY_|COMPOSE_)/i.test(key)) delete env[key]
+  Object.assign(env, {COMPOSE_DISABLE_ENV_FILE:'1'}, settings)
+  return execFileSync('docker', args, {
+    cwd, env, encoding:'utf8', stdio:['ignore','pipe','inherit'], timeout:600_000,
+    windowsHide:true, maxBuffer:8 * 1024 * 1024
+  }).trim()
+}
+
+export async function smoke(dir, search, candidate) {
   const project = 'study-smoke-' + randomBytes(10).toString('hex')
   const password = randomBytes(32).toString('hex')
   const notes = join(dir, 'notes'), file = join(dir, 'owner')
@@ -61,19 +71,17 @@ async function smoke(dir, search) {
   chmodSync(file, 0o444)
   chmodSync(notes, 0o755)
   chmodSync(join(notes, 'test.md'), 0o644)
-  const env = {...process.env}
-  for (const key of Object.keys(env)) if (/^(STUDY_|COMPOSE_)/i.test(key)) delete env[key]
-  Object.assign(env, {
-    COMPOSE_DISABLE_ENV_FILE:'1', STUDY_OWNER_FILE:file, STUDY_NOTES_DIR:notes,
+  const env = {
+    STUDY_OWNER_FILE:file, STUDY_NOTES_DIR:notes,
     STUDY_SEARXNG_URL:search ? 'http://searxng:8080' : ''
-  })
+  }
+  const configDir = candidate?.directory ?? join(dir, 'context', packaging)
   function compose(mount, ...args) {
-    const files = mount ? ['-f', 'compose.notes.yaml'] : []
+    const restored = mount === 'restored'
+    const name = restored ? project + '-restore' : project
+    const files = mount ? ['-f', restored ? 'compose.restore.yaml' : 'compose.notes.yaml'] : []
     const profile = search ? ['--profile', 'search'] : []
-    return execFileSync('docker', ['compose', '-p', project, '-f', 'compose.yaml', ...files, ...profile, ...args], {
-      cwd:join(dir, 'context', packaging), env, encoding:'utf8', stdio:['ignore','pipe','inherit'], timeout:600_000,
-      windowsHide:true, maxBuffer:8 * 1024 * 1024
-    }).trim()
+    return docker(['compose', '-p', name, '-f', 'compose.yaml', ...files, ...profile, ...args], configDir, env)
   }
 
   compose(false, 'version')
@@ -83,6 +91,10 @@ async function smoke(dir, search) {
       ...(!previous && search ? ['searxng'] : []), 'study')
     const id = compose(mount, 'ps', '-q', 'study')
     assert(id && id !== previous)
+    if (candidate) {
+      const current = docker(['container', 'inspect', '--format', '{{.Image}}', id], configDir)
+      assert.equal(current, candidate.imageId, '容器使用的镜像与候选不一致。')
+    }
     const address = compose(mount, 'port', 'study', '4382')
     assert.equal(address, '127.0.0.1:' + env.STUDY_HOST_PORT)
     origin = 'http://' + address
@@ -125,7 +137,7 @@ async function smoke(dir, search) {
   }
 
   try {
-    compose(false, 'build', 'study')
+    if (!candidate) compose(false, 'build', 'study')
     env.STUDY_HOST_PORT = await freePort()
     const first = await start(true)
     if (search) {
@@ -171,9 +183,10 @@ async function smoke(dir, search) {
     assert.deepEqual(await desktop('/notes/' + note.id), note)
     assert.deepEqual(await desktop(jobPath), paused)
     assert.equal((await desktop('/sessions')).length, 2)
-    await start(true, second)
+    const third = await start(true, second)
     assert.deepEqual(await desktop(path), [external])
     assert.equal((await phone('/notes/' + external.id)).text, '# 临时挂载\n')
+    const passed = await candidate?.journey(phone, desktop)
     const results = await Promise.all([phone, desktop].map(client =>
       client(jobPath + '/actions', {action:'resume', version:paused.version}, [200,409])))
     assert.equal(results.filter(reply => reply.code === 'STALE_JOB').length, 1)
@@ -186,21 +199,47 @@ async function smoke(dir, search) {
     assert(resumed.step > paused.step)
     console.log('两次重建后保留设备登录、原笔记和任务版本。两端同时继续只执行一次，挂载只读、卸载与重挂检查通过。')
     if (search) console.log('SearXNG 内网服务支持 JSON，未提交搜索词。')
+    if (candidate?.restore) {
+      compose(true, 'stop', 'study')
+      const volume = project + '-backup'
+      docker(['volume','create',volume],configDir)
+      try {
+        const copy = (mount, action, ...paths) => compose(mount, 'run', '--rm', '--no-deps', '-T',
+          '-v', volume + ':/backup' + (action === 'backup' ? '' : ':ro'), 'study',
+          'node', 'apps/desktop/data-copy.mjs', action, ...paths)
+        copy(false, 'backup', '/data', '/backup/prior')
+        copy(false, 'verify', '/backup/prior')
+        copy('restored', 'restore', '/backup/prior', '/data/recovered')
+        await start('restored', third)
+        await phone('/sessions', undefined, 401)
+        const restored = await login('恢复检查')
+        assert.deepEqual(await restored('/notes/' + note.id), note)
+        assert(!(await restored('/libraries')).some(item => item.id === linked.id))
+        assert((await restored(jobPath)).step >= resumed.step)
+        console.log('离线备份、校验和新卷恢复通过，笔记与进度可读，旧设备和外接授权已失效。')
+      } finally {
+        compose('restored', 'down', '--volumes')
+        docker(['volume','rm',volume],configDir)
+      }
+    }
+    return passed
   } finally {
     // Only the random project above owns these volumes and the local application image.
-    compose(false, 'down', '--volumes', '--rmi', 'local')
+    compose(false, 'down', '--volumes', ...(candidate ? [] : ['--rmi', 'local']))
   }
 }
 
-const dir = mkdtempSync(join(tmpdir(), 'study-server-'))
-try {
-  // Keep the temporary credential and the sample notes outside the build context.
-  stage(join(dir, 'context'))
-  const [option, extra] = process.argv.slice(2)
-  if (extra !== undefined || ![undefined,'--check','--search'].includes(option))
-    throw Error('仅支持 --check、--search 或无参数。')
-  if (option === '--check') console.log('Docker 构建白名单和隔离副本检查通过，未启动容器。')
-  else await smoke(dir, option === '--search')
-} finally {
-  rmSync(dir, {recursive:true, force:true, maxRetries:3})
+if (import.meta.main) {
+  const dir = mkdtempSync(join(tmpdir(), 'study-server-'))
+  try {
+    // Keep the temporary credential and the sample notes outside the build context.
+    stage(join(dir, 'context'))
+    const [option, extra] = process.argv.slice(2)
+    if (extra !== undefined || ![undefined,'--check','--search'].includes(option))
+      throw Error('仅支持 --check、--search 或无参数。')
+    if (option === '--check') console.log('Docker 构建白名单和隔离副本检查通过，未启动容器。')
+    else await smoke(dir, option === '--search')
+  } finally {
+    rmSync(dir, {recursive:true, force:true, maxRetries:3})
+  }
 }

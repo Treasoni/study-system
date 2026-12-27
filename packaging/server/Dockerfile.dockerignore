@@ -18,6 +18,7 @@
 !apps/web/src/ManagementForm.tsx
 !apps/web/src/ManagementPreview.tsx
 !apps/web/src/Markdown.tsx
+!apps/web/src/Onboarding.tsx
 !apps/web/src/Preferences.tsx
 !apps/web/src/Research.tsx
 !apps/web/src/ResearchForm.tsx
@@ -33,6 +34,7 @@
 !apps/web/src/main.tsx
 !apps/web/src/management.css
 !apps/web/src/markdown.css
+!apps/web/src/onboarding.css
 !apps/web/src/preferences.css
 !apps/web/src/render.ts
 !apps/web/src/research.css
@@ -48,6 +50,7 @@
 !packages/contracts/session.ts
 !packages/contracts/writing.ts
 !LICENSE
+!apps/desktop/data-copy.mjs
 !apps/server/access.ts
 !apps/server/app.ts
 !apps/server/catalog.ts

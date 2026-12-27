@@ -1,0 +1,69 @@
+name: Verify reviewed Study System candidates
+
+on:
+  workflow_dispatch:
+    inputs:
+      manifest_sha256:
+        description: SHA-256 of the reviewed commit snapshot manifest
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  candidate:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: windows
+          - os: macos-latest
+            target: macos
+          - os: ubuntu-latest
+            target: docker
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    env:
+      REVIEWED: ${{ inputs.manifest_sha256 }}
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.15.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check reviewed source before installing dependencies
+        shell: bash
+        run: |
+          [[ "$REVIEWED" =~ ^[a-f0-9]{64}$ ]] || exit 1
+          npm run app:candidate -- prepare --ref HEAD --out ../review
+          npm run app:candidate -- verify --snapshot ../review --sha256 "$REVIEWED"
+      - name: Install NSIS if missing
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (!(Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) {
+            choco install nsis --yes --no-progress
+          }
+      - name: Run platform checks
+        run: |
+          npm run app:setup
+          npm run app:build
+          npm run app:test
+      - name: Exercise packaged application or image
+        shell: bash
+        run: |
+          npm run app:candidate -- build --snapshot ../review --sha256 "$REVIEWED" --target "$TARGET" --out ../candidate
+          npm run app:acceptance -- inspect ../candidate
+      - uses: actions/upload-artifact@v4
+        with:
+          name: study-${{ matrix.target }}-${{ github.sha }}
+          path: ../candidate/
+          if-no-files-found: error
+          retention-days: 7

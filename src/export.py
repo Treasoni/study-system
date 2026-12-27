@@ -15,6 +15,10 @@ docs/ai/architecture.md docs/ai/overview.md docs/phase0.md
 apps/phase0/server.mjs apps/phase0/library.mjs apps/phase0/model.mjs apps/phase0/sample.mjs
 apps/phase0/verify.mjs apps/phase0/web/index.html apps/phase0/web/app.js apps/phase0/web/style.css
 docs/phase1.md apps/package.json apps/package-lock.json apps/tsconfig.json
+apps/desktop/data-copy.mjs apps/desktop/data-menu.mjs
+docs/phase7.md apps/desktop/journey.mjs apps/web/src/Onboarding.tsx apps/web/src/onboarding.css
+apps/web/onboarding-e2e.mjs packaging/desktop/candidate.mjs packaging/desktop/package-app.mjs
+packaging/desktop/StudySystem.nsi packaging/server/candidate.mjs packaging/server/compose.restore.yaml
 docs/phase6.md apps/server/self-host.ts apps/server/owner.ts packages/contracts/session.ts packages/contracts/activity.ts
 apps/web/src/Server.tsx apps/web/src/Activity.tsx apps/web/src/server.css apps/web/remote-e2e.mjs
 apps/desktop/remote.mjs apps/desktop/connect.html apps/desktop/connect.cjs
@@ -87,8 +91,10 @@ def git(*args):
     return subprocess.check_output(["git",*args])
 
 
-def export(ref, output):
-    commit = git("rev-parse","--verify","--end-of-options",ref+"^{commit}").decode().strip()
+def export(ref, output, *, preview=False):
+    # Working files are available only for explicitly labelled local previews.
+    # The public export CLI always uses the immutable commit path.
+    commit = None if preview else git("rev-parse","--verify","--end-of-options",ref+"^{commit}").decode().strip()
     requested = Path(os.path.abspath(output))
     # macOS itself places TMPDIR under /var and maps /tmp to /private/tmp.
     # Permit just those system aliases, while still rejecting linked descendants.
@@ -101,14 +107,21 @@ def export(ref, output):
     if output.exists() and (not output.is_dir() or any(output.iterdir())):
         raise ValueError("导出目录非空或已被占用")
     blobs, names = {}, set()
-    for item in git("ls-tree","-rz",commit).split(b"\0"):
+    entries = git("ls-files","-z","--cached","--others","--exclude-standard") if preview else git("ls-tree","-rz",commit)
+    for item in entries.split(b"\0"):
         if not item:
             continue
-        metadata,raw = item.split(b"\t",1)
+        metadata,raw = (None,item) if preview else item.split(b"\t",1)
         path = raw.decode("utf-8")
         if path not in ROOT_FILES and not path.startswith(TREES):
             continue
-        mode,kind,oid = metadata.decode().split()
+        if preview:
+            source = Path(path)
+            if source.absolute()!=source.resolve() or not source.is_file() or source.stat().st_nlink!=1:
+                raise ValueError("预览文件路径异常 "+path)
+            mode,kind = ("100755" if source.stat().st_mode & 0o111 else "100644"),"blob"
+        else:
+            mode,kind,oid = metadata.decode().split()
         parts = PurePosixPath(path).parts
         if path not in ROOT_FILES and (any(part.startswith(".") for part in parts[1:])
                 or path.lower().endswith((".pyc",".log",".sqlite",".sqlite3",".pem",".key",".env"))):
@@ -122,7 +135,7 @@ def export(ref, output):
         if key in names:
             raise ValueError("文件名冲突 "+path)
         names.add(key)
-        blobs[path] = (git("cat-file","blob",oid), mode=="100755")
+        blobs[path] = (source.read_bytes() if preview else git("cat-file","blob",oid), mode=="100755")
     for path,body in TEMPLATES.items():
         blobs[path] = (body.encode(),False)
     for path in ("LICENSE","THIRD_PARTY.md","README.md","AGENTS.md","CLAUDE.md","package.json",
@@ -149,7 +162,7 @@ def export(ref, output):
         if dest.read_bytes()!=data:
             raise ValueError("导出校验失败 "+name)
         listing.append(dict(path=name,sha256=hashlib.sha256(data).hexdigest(),executable=executable))
-    return dict(version=version,count=len(listing),checks=["commit","paths","license","version","bytes"],
+    return dict(version=version,count=len(listing),checks=["worktree" if preview else "commit","paths","license","version","bytes"],
                 sha256=hashlib.sha256(json.dumps(listing,sort_keys=True).encode()).hexdigest(),files=listing)
 
 
