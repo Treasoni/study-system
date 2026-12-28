@@ -48,7 +48,14 @@ export function publicURL(input: string) {
 }
 
 const deniedDNS = () => new AppError(403,'URL_DENIED','域名未解析到可验证的公网地址，已停止访问。请检查网络或代理的 DNS 设置。')
-const isProxyAddress = (ip:string) => isIP(ip)===4 && /^198\.1[89]\./.test(ip)
+
+// A proxy may synthesize both 198.18.0.0/15 and 2001:2::/48. These
+// addresses only qualify for a consent prompt, never a socket connection.
+function isProxyAddress(ip:string) {
+  const family=isIP(ip)
+  if (family===4) return /^198\.1[89]\./.test(ip)
+  return family===6 && !ip.includes('%') && ipaddr.parse(ip).range()==='benchmarking'
+}
 
 // A records must all belong to the requested name or to the last name in
 // its CNAME chain. Records may arrive in any order. Only the socket layer
@@ -103,7 +110,7 @@ async function publicLookup(host:string, signal:AbortSignal) {
 export async function pageAddress(url:URL, addresses:string[], signal:AbortSignal, retry=false, lookupPublic=publicLookup) {
   const host=hostname(publicURL(url.href)).replace(/\.$/,'')
   signal.throwIfAborted()
-  // Never substitute private/mixed answers, IP literals or plain HTTP.
+  // Every answer must be synthetic. Never substitute IP literals or plain HTTP.
   if (url.protocol==='https:' && !isIP(host) && addresses.length && addresses.every(isProxyAddress)) {
     if (!retry) throw new AppError(403,'PROXY_DNS','代理为网页分配了保留地址，已停止访问。可检查系统 DNS 设置或手动重试。')
     addresses=await lookupPublic(host,signal)

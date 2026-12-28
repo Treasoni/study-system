@@ -34,7 +34,7 @@ const output = ({step,currentTitle,evidence,preferences}:Input)=>{
   ]}
 }
 
-function fixture(t:TestContext) {
+function fixture(t:TestContext,selectedMaterials=materials) {
   const base=mkdtempDisposableSync(join(tmpdir(),'study-writing-'))
   const prompts:Input[]=[]
   const services:Services={
@@ -74,7 +74,7 @@ function fixture(t:TestContext) {
       return (await request<Library>('/libraries',{kind:'managed',name},201)).id
     }
     async function research(libraryId:string,noteId?:string) {
-      const source=noteId?{scope:{kind:'notes',ids:[noteId]}}:{materials}
+      const source=noteId?{scope:{kind:'notes',ids:[noteId]}}:{materials:selectedMaterials}
       let result=await request<Research>('/research',{
         libraryId,goal:'夜景摄影',mode:'selected',allowWeb:false,shareWithModel:false,
         timeoutMs:5000,maxCalls:1,...source
@@ -488,4 +488,81 @@ test('auto writing pauses on a copied sample with its budget intact and permits 
   assert.equal(ready.status,'ready')
   assert.deepEqual(prompts.map(item=>item.step),['outline','chapter','chapter','review'])
   assert.equal(ready.calls,4)
+})
+
+test('an automatic local draft removes a single identical answer and keeps the original evidence for review',async t=>{
+  const setup='温室每隔十五分钟记录一次湿度。正常记录为 08:00、08:15、08:30。'
+  const change='若导出表仅有 08:00 和 08:30，应将 08:15 标注为待核实，核对原始记录，确认前不得补写湿度。'
+  const {open,services,prompts}=fixture(t,[{kind:'text',name:'温室讲义',text:setup+change}])
+  const first=await open()
+  const lib=await first.library()
+  const draft=await first.draft(lib)
+  const answers=[
+    '怎样确认温室的记录间隔，并从导出的表格找出需要进一步核实的时刻？',
+    '原文说明温室每隔十五分钟记录一次湿度，核对时可先找到这条规定。',
+    '三个正常时刻依次为 08:00、08:15、08:30，相邻间隔均为 15 分钟。',
+    '打开导出表，按时间逐项对照正常记录，留意两条读数之间是否有空缺。',
+    '导出表只有 08:00 和 08:30 时，08:15 这一项需要标注为待核实。',
+    '导出表只有 08:00 和 08:30 时，08:15 这一项需要标注为待核实。',
+    '只有导出的两条记录还不足以确认缺项的原因，不能自行填入湿度。',
+    '查阅对应时刻的原始记录，确认 08:15 有无读数，在得到确认前不要补写。'
+  ]
+  services.generate=async(_config,_key,_system,prompt)=>{
+    const input=JSON.parse(prompt)
+    prompts.push(input)
+    const schema=JSON.parse(input.instruction.slice(input.instruction.indexOf('{')))
+    if (input.step==='outline') {
+      schema.titles=['记录间隔确认','缺项核实']
+      Object.keys(schema.sample).forEach((q,i)=>{schema.sample[q]=answers[i]})
+    } else if (input.step==='chapter') schema.text=prompts.length===2?setup:change
+    else {
+      schema.summary='每隔十五分钟记录一次，缺项需要核实。'
+      schema.quiz=[{question:'缺少 08:15 应如何处理？',answer:'标注为待核实，核对原始记录。'}]
+    }
+    return {text:JSON.stringify(schema),tokens:10}
+  }
+  const result=await first.wait(await first.act(draft,{...await first.connect(),maxCalls:4}))
+  assert.equal(result.status,'ready',result.message)
+  assert.equal(result.outline!.sample.split('\n\n').length,7)
+  assert.equal(result.outline!.sample.split(answers[4]).length,2)
+  assert.deepEqual(prompts.map(p=>p.evidence[0].text),[setup+change,setup,setup.slice(setup.indexOf('。')+1)+change,setup+change])
+  assert.deepEqual((prompts[3] as Input & {chapters:unknown}).chapters,result.chapters)
+  assert.equal(result.calls,4)
+  assert.equal(result.tokens,40)
+  assert.equal(result.evaluation!.quiz.length,1)
+  assert.deepEqual(await first.request('/libraries/'+lib+'/notes'),[])
+  const next=await open()
+  assert.deepEqual((await next.get(result.id)).markdown,result.markdown)
+})
+
+test('a false claim stops before the next call and a checked correction survives restart without extra billing',async t=>{
+  const {open,services,prompts}=fixture(t,[{kind:'text',name:'讲义',text:'保持水温和容积相同。水温不同就不能直接比较。'}])
+  const first=await open()
+  const lib=await first.library()
+  const original=services.generate
+  services.generate=async(...args)=>{
+    const result=await original(...args)
+    if (prompts.length===2) result.text=JSON.stringify({title:titles[0],sourceId:'S1',text:'水温不同也能直接比较。'})
+    return result
+  }
+  const blocked=await first.wait(await first.act(await first.draft(lib),{...await first.connect(),maxCalls:4}))
+  assert.equal(blocked.errorCode,'INVALID_DRAFT')
+  assert.equal(blocked.step,'chapter')
+  assert.match(blocked.message,/S1.*水温/)
+  assert.equal(blocked.calls,2)
+  assert.equal(blocked.tokens,16)
+  assert.equal(blocked.chapters.length,0)
+  assert.doesNotMatch(blocked.markdown,/也能直接比较/)
+  const next=await open()
+  const resumed=await next.get(blocked.id)
+  assert.match(resumed.rejected!,/水温不同也能直接比较/)
+  await next.act(resumed,{action:'save',confirm:true,name:'尚未核对'},409)
+  await next.act(resumed,{action:'correct',chapter:{title:titles[0],text:'水温不同也能直接比较。[S1]'}},422)
+  const corrected=await next.act(resumed,{action:'correct',chapter:{title:titles[0],text:'先保持水温和容积相同，再看结果。[S1]'}})
+  const done=await next.wait(await next.act(corrected,{action:'approve',confirm:true}))
+  assert.equal(done.status,'ready',done.message)
+  assert.equal(done.calls,4)
+  assert.equal(done.rejected,undefined)
+  assert.deepEqual(prompts.map(p=>p.step),['outline','chapter','chapter','review'])
+  assert.deepEqual(await next.request('/libraries/'+lib+'/notes'),[])
 })

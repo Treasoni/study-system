@@ -297,3 +297,128 @@ test('partial repetition identifies the earlier passage without altering the sav
   w.evaluation.summary='先确认两组照片的拍摄条件一致。[S2]'
   assert.equal(repeatedPassages(w).summary,undefined)
 })
+
+const station='温室每隔十五分钟记录一次湿度。正常记录为 08:00、08:15、08:30。导出表仅有 08:00 和 08:30 时，应将 08:15 标为待核实，确认前不得补写。'
+const experiment='在支架上固定相机，保持曝光时间与构图相同。静物边缘清晰而行人模糊，应考虑主体移动。两张照片的曝光时间不同就不能直接做这组对照。'
+
+test('the local exercise option affects only the review and never invites a hypothetical data set',()=>{
+  for (const step of ['outline','chapter','review'] as const) {
+    const w=task(step)
+    w.model='local'
+    w.sources=[{...source,text:station}]
+    const on=promptFor(w)
+    w.preferences.values.practice='no'
+    const off=promptFor(w)
+    assert.match(on.system,/实际时刻/)
+    assert.doesNotMatch(on.prompt,/假设例子/)
+    if (step!=='review') assert.deepEqual(on,off)
+    else {
+      assert.match(JSON.parse(on.prompt).instruction,/一句话概括/)
+      assert.deepEqual(JSON.parse(JSON.parse(off.prompt).instruction.split('JSON：')[1]).quiz,[])
+    }
+  }
+})
+
+test('check a time or quantity against the cited paragraph, including structured local answers',()=>{
+  const w=task()
+  w.model='local'
+  w.sources=[{...source,text:station},{...source,id:'S1',text:'另一个测站每隔10分钟取样，时刻为08:10、08:20。'}]
+  const schema=JSON.parse(JSON.parse(promptFor(w).prompt).instruction.split('\n').at(-1))
+  schema.titles=['记录间隔','核对缺项']
+  const questions=Object.keys(schema.sample)
+  for (const [i,q] of questions.entries()) schema.sample[q]='核对步骤'+i+'。按15分钟一次核对导出记录，08:15 缺失时先查清原件再作判断。'
+  const example=questions[4]
+  assert.ok('sample' in read(w,schema))
+  for (const wrong of ['假设改为十分钟。','每隔１０分钟记录一次。','读取 08:10 的数据。','先查 08：20 的记录。']) {
+    const bad={...schema,sample:{...schema.sample,[example]:wrong}}
+    assert.throws(()=>read(w,bad),/样稿.*S2.*依据/)
+  }
+  assert.throws(()=>read(w,{...plan,titles:['08:10 的数据','核对原件']}),/章节标题.*08:10/)
+  w.step='chapter'
+  w.outline=plan
+  w.selected.push('S1')
+  const chapter=(text:string)=>({title:plan.titles[0],text})
+  const correct=chapter('每隔十五分钟，8:15 应标为待核实。[S2]\n\n另一站每10分钟，在 08:10 取样。[S1]')
+  assert.deepEqual(read(w,correct),correct)
+  const crossed=chapter('每隔10分钟。[S2]\n\n另一站见原文。[S1]')
+  assert.throws(()=>read(w,crossed),/10分钟.*S2/)
+  assert.throws(()=>parseOutput(w,JSON.stringify(crossed),'manual'),/10分钟.*S2/)
+  assert.throws(()=>read(w,chapter('每隔15小时。[S2]')),/15小时/)
+  assert.throws(()=>read(w,chapter('到 **08:10** 检查。[S2]')),/08:10/)
+})
+
+test('a check cannot turn a failed comparison into evidence, including in questions and answers',()=>{
+  const w=task('review')
+  w.sources=[{...source,text:experiment}]
+  const badClaim='比较两张照片的曝光时间，如果不同，说明主体移动。'
+  const badSample={...plan,sample:plan.sample+badClaim+'[S2]'}
+  assert.throws(()=>read({...w,step:'outline'},badSample),/样稿.*曝光时间/)
+  const chapter={...w.chapters[0],text:'构图不一致时仍然可以直接比较。[S2]'}
+  assert.throws(()=>read({...w,step:'chapter',approved:0},chapter),/章节正文.*构图/)
+  assert.throws(()=>read(w,{...report,summary:badClaim+'[S2]'}),/复核摘要.*曝光时间/)
+  const quiz=(question:string,answer:string)=>({...report,quiz:[{question,answer:answer+'[S2]'}]})
+  assert.throws(()=>read(w,quiz('为什么要等10分钟？','条件应一致。')),/自测题.*10分钟/)
+  assert.throws(()=>read(w,quiz('怎样检查？',badClaim)),/参考答案.*曝光时间/)
+  const safe=quiz('曝光时间不同是否说明主体移动？','曝光时间不同就不能直接做这组对照。')
+  assert.deepEqual(read(w,safe),safe)
+  w.sources=[{...source,text:'两次试验的水温不同，就不能直接比较。'}]
+  assert.throws(()=>read(w,quiz('怎样检查？','水温不同也可以直接比较。')),/水温/)
+})
+
+test('local comparison examples quote an explicit condition and limitation only after checking the raw answer',()=>{
+  const w=task()
+  const condition='保持室温与光照相同。'
+  const inference='如果两批叶片的颜色仍然不同，应考虑品种差异。'
+  const limit='两次的室温不同就不能直接比较。'
+  w.sources=[{...source,text:condition+inference+limit}]
+  w.model='local'
+  w.reviewMode='auto'
+  const input=JSON.parse(promptFor(w).prompt)
+  const schema=JSON.parse(input.instruction.split('\n').at(-1))
+  schema.titles=['观察叶片','对照两组']
+  const keys=Object.keys(schema.sample)
+  for (const [i,q] of keys.entries())
+    schema.sample[q]='对照步骤'+i+'。比较两批叶片的颜色，记录比较时的室温和光照，核对原文中的判断前提。'
+  schema.sample[keys[4]]='如果颜色不同，说明品种不同。'
+  const result=read(w,schema)
+  assert.ok('sample' in result)
+  for (const s of [condition,inference,limit]) assert.ok(result.sample.includes('原文「'+s+'」[S2]'))
+  assert.doesNotMatch(result.sample,/说明品种不同/)
+  assert.throws(()=>read(w,{...schema,sample:{...schema.sample,[keys[4]]:'室温不同，说明品种不同。'}}),/室温/)
+  assert.throws(()=>read(w,{...schema,sample:{...schema.sample,[keys[6]]:'不支持。[S1]'}}),bad)
+  const repeated={...schema.sample,[keys[1]]:schema.sample[keys[0]],[keys[3]]:schema.sample[keys[2]]}
+  assert.throws(()=>read(w,{...schema,sample:repeated}),/重复/)
+  const brief=Object.fromEntries(keys.map((q,i)=>[q,i===2?'短答1':'短答'+i]))
+  assert.throws(()=>read(w,{...schema,sample:brief}),/300/)
+})
+
+test('a previously accepted error cannot survive a restart into review or be hidden by Markdown',()=>{
+  const w=task('review')
+  w.model='local'
+  w.reviewMode='auto'
+  w.sources=[{...source,text:station}]
+  const chapter=(text:string)=>({...chapters[0],text})
+  for (const text of ['先查 `08:10`。[S2]','应核对八点十分的记录。[S2]','对照时刻。\n\n|时刻|来源|\n|---|---|\n|08:20|[S2]|']) {
+    const draft={...w,chapters:[chapter(text),chapters[1]]}
+    assert.throws(()=>promptFor(draft),/第 1 章/)
+    assert.throws(()=>read(draft,report),/第 1 章/)
+  }
+  const correct=chapter('请核对八点十五分的原始记录。[S2]')
+  assert.deepEqual(read({...w,step:'chapter',approved:0},correct),correct)
+  const same={question:'08:15 的记录。',answer:'08:15 的记录。[S2]'}
+  assert.throws(()=>read(w,{...report,quiz:[same]}),/自测题与参考答案相同/)
+  const faulty={...plan,sample:plan.sample+'假设改为每十分钟记录。[S2]'}
+  assert.throws(()=>promptFor({...w,outline:faulty}),/样稿.*十分钟/)
+})
+
+test('space-separated and tabular times are checked as separate observations in both directions',()=>{
+  const w=task('chapter')
+  w.sources=[{...source,text:'原表 08:00  08:15\t08:30，每 15 分钟一次。'}]
+  const check=(text:string)=>read(w,{...chapters[1],text})
+  const table=(middle:string)=>'核对各列。[S2]\n\n|起|中|末|来源|\n|---|---|---|---|\n|08:00|'+middle+'|08:30|[S2]|'
+  assert.doesNotThrow(()=>check('时刻为 08:00、08 : 15、08:30，每十五分钟一次。[S2]'))
+  assert.doesNotThrow(()=>check(table('08:15')))
+  assert.throws(()=>check(table('08:10')),/08:10/)
+  assert.throws(()=>check('时刻 08:00 08:10 08:20 08:30。[S2]'),/08:10/)
+  assert.throws(()=>check('时刻 08:00 **08:10** 08:30。[S2]'),/08:10/)
+})

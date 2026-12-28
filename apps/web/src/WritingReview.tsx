@@ -217,6 +217,7 @@ export function Review(props:Controls & {research:()=>void}) {
           quiz.current?.scrollIntoView({block:'start'})
           quiz.current?.focus({preventScroll:true})
         }}><CircleHelp/>查看自测 · 已掌握 {completed}/{questions}{retryCount>0?' · 待复习 '+retryCount:''}</button>}
+        {(ready||review) && <p className="wr-hint">请对照原文核实时间、数值和比较条件，尤其留意模型是否把可能的原因写成了确定的结论。</p>}
         {item.rewriting && <p className="wr-hint">当前显示重写前的内容。新稿通过检查后才会替换。</p>}
         {pending && <>
           {retry ? <button className="outline" onClick={research}>重新核对资料</button> : <>

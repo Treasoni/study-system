@@ -27,7 +27,7 @@ const sources = [
   'apps/server/connections.ts', 'apps/server/materials.ts', 'apps/server/pdf-worker.ts',
   'apps/server/providers.ts', 'apps/server/transport.ts', 'apps/server/research-api.ts',
   'apps/server/research.ts', 'packages/contracts/research.ts',
-  'apps/server/preferences.ts', 'apps/server/composition.ts', 'apps/server/writing.ts',
+  'apps/server/preferences.ts', 'apps/server/composition.ts', 'apps/server/grounding.ts', 'apps/server/writing.ts',
   'packages/contracts/preferences.ts', 'packages/contracts/writing.ts',
   'apps/server/editing.ts', 'apps/server/edit-advice.ts', 'apps/server/edit-engine.ts',
   'apps/shared/references.ts', 'packages/contracts/editing.ts',

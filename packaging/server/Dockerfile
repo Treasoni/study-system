@@ -79,6 +79,7 @@ COPY apps/server/access.ts \
     apps/server/edit-advice.ts \
     apps/server/edit-engine.ts \
     apps/server/editing.ts \
+    apps/server/grounding.ts \
     apps/server/importing.ts \
     apps/server/jobs.ts \
     apps/server/management.ts \

@@ -7,7 +7,8 @@ import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { startApp } from '../../apps/server/app.ts'
-import type { Services } from '../../apps/server/providers.ts'
+import { createServices, type Services } from '../../apps/server/providers.ts'
+import { pageAddress } from '../../apps/server/transport.ts'
 import { AppError, api, type Capabilities, type Entry, type Library, type Note } from '../../packages/contracts/index.ts'
 import type { Provider, ProviderInput, Research, ResearchAction, ResearchInput, ResearchSummary } from '../../packages/contracts/research.ts'
 
@@ -426,6 +427,72 @@ test('candidate switching survives restart and explicitly increased budget witho
   assert.deepEqual(pages,[reference,source])
   assert.equal(done.sources[0].url,source)
   assert.equal(done.usage.calls,3)
+})
+
+test('dual-stack proxy answers pause a search hit until one encrypted lookup can retrieve its body',async t=>{
+  const {start,services,searches}=fixture(t)
+  const first=await start()
+  await first.provider({kind:'searxng',endpoint:'http://127.0.0.1:8080/search'})
+  const names:string[]=[], connections:string[]=[]
+  const text='The search API accepts both GET and POST requests.'
+  services.page=createServices(async ({url,signal,dnsRetry})=>{
+    const ip=await pageAddress(url,['198.18.0.8','2001:2::8'],signal,dnsRetry,async host=>{
+      names.push(host)
+      return ['93.184.216.34']
+    })
+    connections.push(ip)
+    return {status:200,headers:{'content-type':'text/html'},body:Buffer.from('<main>'+text+'</main>')}
+  }).page
+  const blocked=await first.wait(await first.create(await first.managed(),{
+    mode:'auto',allowWeb:true,search:'searxng',query,candidateLimit:1,maxCalls:3}))
+  assert.equal(blocked.errorCode,'PAGE_FAILED')
+  assert.deepEqual(blocked.failedPage,{url:reference,proxyDNS:true})
+  assert.deepEqual([names,connections,blocked.sources],[[],[],[]])
+  const done=await first.wait(await first.action(blocked,{action:'resume',dnsRetry:true}))
+  assert.equal(done.status,'completed')
+  assert.equal(done.usage.calls,3)
+  assert.equal(searches.length,1)
+  assert.deepEqual(names,['example.org'])
+  assert.deepEqual(connections,['93.184.216.34'])
+  assert.deepEqual(done.sources.map(s=>[s.id,s.url,s.text]),[['S1',reference,text]])
+  await first.close()
+  const second=await start()
+  assert.deepEqual(await second.get(done.id),done)
+})
+
+test('only benchmark answers may prompt for retry and none may be used as a destination',async()=>{
+  const signal=new AbortController().signal
+  const url=new URL(reference)
+  const dual=['198.19.1.1','2001:2::1']
+  let queries=0
+  const lookup=async()=>{ queries++; return ['93.184.216.34'] }
+  for (const other of ['2001:2:1::1','2001:2::1%eth0','2001:db8::1','::ffff:198.18.0.1','fd00::1',
+    'fe80::1','::1','10.0.0.1','169.254.169.254','93.184.216.34','2606:4700:4700::1111']) {
+    for (const retry of [false,true])
+      await assert.rejects(pageAddress(url,[...dual,other],signal,retry,lookup),{code:'URL_DENIED'})
+  }
+  for (const unsafe of ['http://example.org','https://[2001:2::1]','https://93.184.216.34'])
+    await assert.rejects(pageAddress(new URL(unsafe),dual,signal,true,lookup),{code:'URL_DENIED'})
+  await assert.rejects(pageAddress(url,['2001:0002:0000:ffff:ffff:ffff:ffff:ffff'],signal,false,lookup),{code:'PROXY_DNS'})
+  assert.equal(queries,0)
+  for (const ips of [['2001:2::1'],[...dual,'93.184.216.34'],['93.184.216.34','fd00::1']])
+    await assert.rejects(pageAddress(url,dual,signal,true,async()=>ips),{code:'URL_DENIED'})
+})
+
+test('a dual-stack retry blocks a changed private answer even on a same-host redirect',async()=>{
+  const connected:string[]=[], names:string[]=[]
+  const services=createServices(async ({url,signal,dnsRetry})=>{
+    const answers=['198.18.0.8','2001:2::8']
+    if (url.pathname==='/redirected') answers.push('fd00::1')
+    connected.push(await pageAddress(url,answers,signal,dnsRetry,async host=>{
+      names.push(host)
+      return ['93.184.216.34']
+    }))
+    return {status:302,headers:{location:'/redirected'},body:Buffer.alloc(0)}
+  })
+  await assert.rejects(services.page(reference,new AbortController().signal,true),{code:'URL_DENIED'})
+  assert.deepEqual(names,['example.org'])
+  assert.deepEqual(connected,['93.184.216.34'])
 })
 
 test('encrypted DNS consent is bound to the blocked page and cannot reach the next page',async t=>{

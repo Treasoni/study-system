@@ -32,7 +32,7 @@ docs/phase4.md packages/contracts/editing.ts apps/server/editing.ts apps/server/
 apps/shared/references.ts apps/web/editing-e2e.mjs apps/web/src/Editing.tsx apps/web/src/editing.css
 apps/web/src/EditOptions.tsx apps/web/src/EditPreview.tsx apps/web/src/EditDiff.tsx apps/web/src/edit-diff.ts
 docs/phase3.md packages/contracts/writing.ts packages/contracts/preferences.ts
-apps/server/writing.ts apps/server/preferences.ts apps/server/composition.ts
+apps/server/writing.ts apps/server/preferences.ts apps/server/composition.ts apps/server/grounding.ts
 apps/web/writing-e2e.mjs apps/web/src/Writing.tsx apps/web/src/writing.css apps/web/src/WritingDraft.tsx apps/web/src/WritingReview.tsx
 apps/web/src/Preferences.tsx apps/web/src/preferences.css apps/web/src/StartWriting.tsx
 docs/phase2.md packages/contracts/research.ts
