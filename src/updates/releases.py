@@ -43,7 +43,8 @@ def number(tag):
 def valid_path(name):
     parts = name.split("/")
     check(name in ROOT_FILES or name in TEMPLATES or name.startswith(TREES),
-          "清单包含非模板路径 " + name)
+          "清单包含非模板路径 " + name + "。请先核对发行来源。若旧版不识别新增文件，"
+          "请从可信新版独立目录运行 npm run study:update -- --adopt 旧安装目录 --preview")
     for i, part in enumerate(parts):
         check(part and part not in (".", "..") and part.rstrip(" .") == part
               and not re.search(r'[<>:"|?*\\\x00-\x1f]', part)

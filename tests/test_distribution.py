@@ -393,6 +393,132 @@ class DistributionTests(unittest.TestCase):
         self.assertEqual(self.git("rev-parse","HEAD",cwd=self.local),personal)
         self.assertEqual(self.git("remote","get-url","origin",cwd=self.local),"https://example.invalid/own")
 
+    def legacy_release(self):
+        # Simulate the pre-app allowlist in an actual installed client. The
+        # newer distribution and the test harness keep their own trust rules.
+        paths = ("apps/package.json", "packaging/desktop/.gitignore", "docs/phase7.md")
+        policy = self.upstream/"src/export.py"
+        current = policy.read_bytes()
+        policy.write_bytes(current + b"\nROOT_FILES -= set(" + repr(paths).encode() + b")\n")
+        self.release("1.0.1")
+        self.git("pull","--quiet","--ff-only",cwd=self.local)
+        self.call("init")
+        policy.write_bytes(current)
+        for name in paths:
+            path = self.upstream/name
+            path.parent.mkdir(parents=True,exist_ok=True)
+            path.write_bytes(b"{}\n")
+        self.release("1.1.0")
+        self.assertIn("清单包含非模板路径",self.call("update","--preview",fail=True))
+        self.assertFalse((self.local/"apps/package.json").exists())
+        return paths
+
+    def test_adopt_legacy_zip_and_restore_new_application_paths(self):
+        paths = self.legacy_release()
+        self.detach_checkout()
+        old, self.local = self.local, self.upstream
+        args = ("--adopt",str(old))
+        local = old/paths[0]
+        local.parent.mkdir()
+        local.write_bytes(b"local")
+        config = self.config.read_bytes()
+        plan = self.preview(*args)
+        self.assertEqual(plan["mode"],"files")
+        self.assertEqual(plan["conflicts"],[paths[0]])
+        self.assertIn("未解决",self.call("update",*args,"--apply",plan["preview"],fail=True))
+        self.assertEqual(local.read_bytes(),b"local")
+        ready = json.loads(self.call("update",*args,"--resolve",plan["preview"],
+                                     "--choose","remote:"+paths[0],"--json"))
+        result = json.loads(self.call("update",*args,"--apply",ready["preview"],"--json"))
+        self.local = old
+        self.assertEqual(self.preview()["status"],"current")
+        for name in paths:
+            self.assertEqual((old/name).read_bytes(),b"{}\n")
+        self.local = self.upstream
+        restore = self.preview(*args,"--restore",result["backup"])
+        self.call("update",*args,"--apply",restore["preview"])
+        self.assertEqual(local.read_bytes(),b"local")
+        self.assertFalse(any((old/name).exists() for name in paths[1:]))
+        self.assertEqual(self.config.read_bytes(),config)
+
+    def test_adopt_prevents_leaving_an_unreadable_upgrade(self):
+        paths = self.legacy_release()
+        old, self.local = self.local, self.upstream
+        args = ("--adopt",str(old))
+        policy = old/"src/export.py"
+        marker = self.base/"unexpected-import"
+        # A clean text merge would retain a local restriction near the top
+        # while the release removes the old restriction at the end.
+        policy.write_bytes(policy.read_bytes().replace(
+            b"TREES = ", b"ROOT_FILES.discard('apps/package.json')\n" +
+            ("Path(" + repr(str(marker)) + ").touch()\n").encode() + b"TREES = "))
+        before = policy.read_bytes()
+        plan = self.preview(*args)
+        self.assertIn("src/export.py",plan["conflicts"])
+        self.assertIn("新增了受管路径", self.call("update",*args,"--preview"))
+        self.assertEqual(plan["requiredReleaseFiles"],["src/export.py"])
+        rejected = self.call("update",*args,"--resolve",plan["preview"],
+                             "--choose","local:src/export.py",fail=True)
+        self.assertIn("无法读取目标发行包",rejected)
+        manual = Path(plan["manualDirectory"])/"src/export.py"
+        manual.parent.mkdir(parents=True)
+        manual.write_bytes(before)
+        self.assertIn("无法读取目标发行包",self.call("update",*args,"--resolve",plan["preview"],
+                      "--choose","manual:src/export.py",fail=True))
+        self.assertFalse(marker.exists())
+        self.assertEqual(policy.read_bytes(),before)
+        self.assertFalse(any((old/name).exists() for name in paths))
+        self.assertFalse(list((self.data/"backups").glob("B*")))
+        fixed = json.loads(self.call("update",*args,"--resolve",plan["preview"],
+                                     "--choose","remote:src/export.py","--json"))
+        self.assertNotIn("requiredReleaseFiles",fixed)
+        self.call("update",*args,"--apply",fixed["preview"])
+        self.local = old
+        self.assertEqual(self.preview()["status"],"current")
+
+    def test_adopt_legacy_clone_fast_forward_and_ordinary_customization(self):
+        paths = self.legacy_release()
+        old, self.local = self.local, self.upstream
+        args = ("--adopt",str(old))
+        preview = self.preview(*args)
+        self.assertEqual(preview["mode"],"fast-forward")
+        self.call("update",*args,"--apply",preview["preview"])
+        self.local = old
+        self.assertEqual(self.git("rev-parse","HEAD",cwd=old), self.git("rev-parse","HEAD"))
+        self.assertTrue(all((old/name).exists() for name in paths))
+        policy = old/"src/export.py"
+        customized = policy.read_bytes()+b"\n# local customization\n"
+        policy.write_bytes(customized)
+        self.release("1.2.0")
+        self.assertNotIn("requiredReleaseFiles",self.preview())
+        self.install()
+        self.assertEqual(policy.read_bytes(),customized)
+
+    def test_adopt_unverified_same_version_uses_a_separate_copy(self):
+        paths = self.legacy_release()
+        self.detach_checkout()
+        old, self.local = self.local, self.upstream
+        # A development checkout can carry the target version string without
+        # any matching release, tag or initial fingerprints for these paths.
+        shutil.copy2(self.upstream/"package.json",old/"package.json")
+        original = (old/"src/export.py").read_bytes()
+        args = ("--adopt",str(old))
+        plan = self.preview(*args)
+        self.assertEqual(plan["current"],plan["target"])
+        self.assertIn("不能将目标版本",self.call("update",*args,"--preview","--json",
+                                                "--base",plan["target"],fail=True))
+        self.assertEqual(plan["mode"],"separate")
+        self.assertIn("src/export.py",plan["conflicts"])
+        choices = [arg for name in plan["conflicts"] for arg in ("--choose","remote:"+name)]
+        ready = json.loads(self.call("update",*args,"--resolve",plan["preview"],*choices,"--json"))
+        receipt = json.loads(self.call("update",*args,"--apply",ready["preview"],"--json"))
+        self.assertEqual(receipt["status"],"separate")
+        self.assertEqual((old/"src/export.py").read_bytes(),original)
+        self.assertFalse(any((old/name).exists() for name in paths))
+        self.local = Path(receipt["directory"])
+        self.assertTrue(all((self.local/name).exists() for name in paths))
+        self.assertEqual(self.preview()["status"],"current")
+
     def test_unknown_legacy_and_verified_adoption(self):
         self.call("init")
         self.detach_checkout()

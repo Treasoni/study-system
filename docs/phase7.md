@@ -73,7 +73,7 @@ npm run app:acceptance -- init --record ../review.json --sha256 <已审阅的清
 npm run app:acceptance -- check --record ../review.json ../study-macos ../study-windows ../study-docker
 ```
 
-跨平台复测使用 `.github/workflows/phase7.yml`。在 `feature/visual-app` 分支推送审阅清单、该工作流、跨版测试或 Windows 普通账户安装脚本的变更会触发三端 CI。审阅清单 `.github/phase7-review.json` 的 `commit` 应为已经核对的完整提交号，`sha256` 应为该次独立导出的清单摘要。工作流验证祖先关系、清单和全部源码后才构建，因此运行 CI 的提交与被测源码提交可能不同。验收以 `candidate.json` 记录的提交和快照为准，不能沿用上一份构建的人工回执。
+跨平台复测使用 `.github/workflows/phase7.yml`。在 `feature/visual-app` 或 `release/v0.1.0` 分支推送审阅清单、该工作流、跨版测试或 Windows 普通账户安装脚本的变更会触发三端 CI。审阅清单 `.github/phase7-review.json` 的 `commit` 应为已经核对的完整提交号，`sha256` 应为该次独立导出的清单摘要。工作流验证祖先关系、清单和全部源码后才构建，因此运行 CI 的提交与被测源码提交可能不同。验收以 `candidate.json` 记录的提交和快照为准，不能沿用上一份构建的人工回执。
 
 手动入口可用时，选择要复测的版本并输入同一提交的清单摘要。分支移动导致摘要不符时需重新审阅。候选文件以构建附件保留七天，不创建 Release。构建产物可能先于其他测试上传，下载前应查看该轮全部检查结果。
 

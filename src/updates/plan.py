@@ -131,7 +131,7 @@ def remember_install(root):
     atomic(safe(cache,"initial.json"), encode(hashes))
 
 
-def baseline(root, cache, catalog, current, base):
+def baseline(root, cache, catalog, current, base, target):
     saved = read(cache,"installed.json")
     if saved:
         state = json.loads(saved)
@@ -145,9 +145,12 @@ def baseline(root, cache, catalog, current, base):
     initial = json.loads(read(cache,"initial.json") or b"{}")
     from export import TEMPLATES
     matches = all(k in TEMPLATES or initial.get(k) == digest(v) for k,v in files.items())
-    if (base or head(root) == info["commit"] or matches or
+    # Naming the target as its own baseline can misclassify every new file
+    # as a local deletion in an older checkout with the same version string.
+    if ((base and base != target) or head(root) == info["commit"] or matches or
             all(k in TEMPLATES or read(root,k) == v for k,v in files.items())):
         return release_state(info,raw), files
+    check(not base, "不能将目标版本当作未经核实的旧版。请去掉 --base，从新版目录用 --adopt 预览独立副本。")
     return None, {}
 
 
@@ -165,12 +168,19 @@ def load(cache, key, prefix="P"):
     return json.loads(data)
 
 
+def policy_expands(previous, incoming):
+    """Only require the release policy when it changes alongside new explicit paths."""
+    from export import ROOT_FILES
+    return ("src/export.py" in incoming and previous.get("src/export.py") != incoming["src/export.py"]
+            and bool((ROOT_FILES & incoming.keys()) - previous.keys()))
+
+
 def preview(root, args):
     config, cache = context(root)
     catalog = Catalog(Path.cwd() if args.adopt else root)
     target = max(catalog.records, key=number)
     current = "v"+json.loads(read(root,"package.json"))["version"]
-    old, before = baseline(root, cache, catalog, current, args.base)
+    old, before = baseline(root, cache, catalog, current, args.base, target)
     if old:
         current = old["info"]["tag"]
     check(number(target) >= number(current), "拒绝降级")
@@ -192,6 +202,13 @@ def preview(root, args):
         action, proposed[k] = merge(k,before.get(k),local[k],incoming.get(k),bool(old))
         if action != "same":
             actions[k] = action
+    # A text merge alone cannot verify a customized path policy. Never run
+    # a local copy of export.py to discover which incoming paths it allows.
+    policy_conflict = (policy_expands(before, incoming)
+                       and proposed["src/export.py"] != incoming["src/export.py"])
+    if policy_conflict:
+        actions["src/export.py"] = "conflict"
+        proposed["src/export.py"] = local["src/export.py"]
     anchor = freeze(root,config,info["study"])
     fast = False
     if anchor["git"]:
@@ -215,6 +232,8 @@ def preview(root, args):
                 target=target, anchor=anchor, fast=fast, old=old, new=release_state(info,raw),
                 notes=changes, before=pack(local), after=pack(proposed), actions=actions,
                 baseline=digest(read(cache,"installed.json")), side=not old or bool(config.get("legacy")))
+    if policy_conflict:
+        plan["requiredReleaseFiles"] = ["src/export.py"]
     return save(cache,plan), plan
 
 
@@ -233,6 +252,9 @@ def resolve(cache, plan, choices):
             value = pack({name:path.read_bytes()})[name]
         else:
             raise ValueError("选择 local、remote 或 manual")
+        if name in plan.get("requiredReleaseFiles", []):
+            check(value == pack({name:remote[name]})[name],
+                  "旧清单可能无法读取目标发行包。请先保留个人修改并核对发行版 " + name + "，或取消升级。")
         plan["actions"][name] = "resolved-"+mode
         plan["after"][name] = value
     return save(cache,plan)
@@ -246,7 +268,11 @@ def report(key, plan):
     remote = original(plan["new"]) if plan["action"]=="install" else decode(plan["restore"])
     diffs = {k:diff(k,before[k],remote.get(k) if k in conflicts else after[k])
              for k in plan["actions"] if k in conflicts or before[k]!=after[k]}
-    return dict(status="conflict" if conflicts else "preview", preview=key,
+    result = dict(status="conflict" if conflicts else "preview", preview=key,
                 current=plan["current"],target=plan["target"],notes=plan["notes"],
                 mode="separate" if plan["side"] else "fast-forward" if plan["fast"] else "files",
                 actions=plan["actions"],conflicts=conflicts,diffs=diffs)
+    required = [name for name in plan.get("requiredReleaseFiles", []) if name in conflicts]
+    if required:
+        result["requiredReleaseFiles"] = required
+    return result

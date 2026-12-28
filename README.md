@@ -86,7 +86,7 @@ Learning/
 
 在 Codex 或 Claude Code 中说「检查更新」，或运行 `npm run study:update`。先预览稳定版差异，处理冲突后确认安装，回车默认取消。成功后重新加载客户端。日常写笔记不会自动检查更新。
 
-Git 克隆、正式版 ZIP 和 GitHub 模板仓库共用此入口。旧用户从新版目录执行 `npm run study:update -- --adopt "../旧项目"`。维护者须先配置正式发布仓库并发布附件。详见[接入、脚本确认与恢复](docs/distribution.md#接收更新)和[发布清单](docs/distribution.md#维护者发布清单)。
+Git 克隆、正式版 ZIP 和 GitHub 模板仓库共用此入口。旧版提示“清单包含非模板路径”时，先核对来源，再从独立的新版目录[接入旧安装](docs/distribution.md#旧安装一次性接入)，预览差异后确认。维护者须先配置正式发布仓库并发布附件。详见[接入、脚本确认与恢复](docs/distribution.md#接收更新)和[发布清单](docs/distribution.md#维护者发布清单)。
 
 开发与 CI 可只运行 `npm run ai:setup`。未初始化个人配置时默认工作区是 `./workspace`。本文中的 `workspace/` 指实际工作区。需要更改时，在启动客户端前设置 WORKSPACE_PATH。可将 `.env.example` 复制为 `.env` 保存本地设置，按需参考 `.env.optional.example`。这些文件不会自动加载，请通过实际启动环境传入变量。不要提交 .env。
 

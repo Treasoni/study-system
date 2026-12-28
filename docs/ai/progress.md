@@ -2,6 +2,8 @@
 
 ## 已完成
 
+[AI-26](tasks.md) 在 `release/v0.1.0` 独立工作树完成[旧模板升级](../distribution.md#旧安装一次性接入)，重新打包并复核[应用候选 aa37f49](../phase7-acceptance/aa37f49/README.md)。[ced1bce](https://github.com/Treasoni/study-system/commit/ced1bceeb1f1825335780e548086e6c7faec1310) 只包含审阅清单与打包工作流。模板兼容改动单独验证，未打入该候选。
+
 [AI-25](tasks.md) 修复候选 ca6d32a 复验中的三类问题。[本地自动写作](../phase3.md)分开处理短材料样稿、章节和自测，按段核对原文里的时刻、单位和比较条件。Docker 在代理返回双栈基准测试地址时可[按页授权解析](../phase2.md)。开发实测与候选验收分别记录，原包和历史报告保持不变。
 
 [AI-24](tasks.md) 完成阶段 7 两类问题的源码修复和本机复测。[智能写作](../phase3.md)能按短材料分段生成样稿，拒绝整章照搬并提示局部重复。[单篇更新](../phase4.md)逐条检查所选依据和适用版本。[资料研究](../phase2.md)在授权和调用上限内换候选，支持跳过暂不可用的搜索，以及在代理返回保留地址时逐页授权加密 DNS。未改动原候选包和历史验收结论。
@@ -55,6 +57,10 @@ AI-03 为仍调用旧 Stop 路径的 Codex 会话保留了兼容入口。新旧�
 AI-10 的客户端实测等待独立测试库注册。Windows 和 Linux 的实际结果待各自运行器给出。接手前请核实当前分支、暂存区和未跟踪文件。
 
 ## 验证记录
+
+- AI-26 `npm run app:candidate -- prepare` 按提交导出 395 项，独立核对内容和清单后 `verify` 通过。Mac 安装副本默认练习三轮、摄影、关闭练习和包内 93 项测试通过。Docker ARM64 重新挂载、升级、恢复、双栈逐页取证和真实模型通过，包内后端 167 项通过、1 项跳过。[原生打包 CI](https://github.com/Treasoni/study-system/actions/runs/52259343855) 三平台通过。Windows 按原生包及非管理员账户验证，交叉构建只做逐文件回读。云端 Mac 因机器不足重试后通过，云端 DMG 和 AMD64 镜像另列。运行 `npm run app:acceptance -- check` 验证原生回执与指纹，返回 2，75/82 项通过。原始材料位于本机 `packaging/candidates/phase7-aa37f49/`。
+- AI-26 `npm test` 通过 53 项 Python、89 项 Node 和维护检查。四个新增回归覆盖旧清单 ZIP 升级与回滚、保留不兼容本地策略、官方克隆快进和同号未知来源的独立接入。`npm run ai:check`、`git diff --check`、`bash .ai/scripts/audit-secrets.sh --project --strict` 和 `npm run study:release` 通过。[验收配置提交的仓库 CI](https://github.com/Treasoni/study-system/actions/runs/52259343885) 三平台通过，未包含未提交的兼容改动。
+- AI-26 `npm run app:build`、`npm run app:test`（206 项通过、1 项限 Windows）、`npm run app:e2e` 七组和 `npm run app:smoke` 通过。独立工作副本预览生成的临时仓库通过 `npm run test:distribution`。本机临时发行镜像用 `c8dce5a` 旧模板重现拒绝新增路径，随后从可信新版 `--adopt` 预览、解决冲突、升级、再次检查和恢复，逐字节核对 219 个旧文件。保留个人配置、工作区、运行记录、角色修改和同名自建文件。
 
 - AI-25 `npm run app:build` 通过，保留依赖指令及大文件提示。`npm run app:test` 通过 206 项，1 项 Windows 专用跳过。`npm run app:e2e` 七组、`node apps/web/writing-e2e.mjs --recovery`、`npm run app:smoke` 通过。临时桌面包另测七条时刻用例，正确的空格与表格写法通过，空格、制表符、粗体和表格中的错误时刻会被拦截。`npm test` 通过 49 项 Python、89 项 Node 与仓库维护检查。`npm run ai:check`、`git diff --check` 和 `bash .ai/scripts/audit-secrets.sh --project --strict` 通过。
 - AI-25 在 macOS ARM64 临时安装副本和 MLX Qwen2.5-1.5B-Instruct-4bit 上复验。青禾站默认练习三轮含冷启动，另有关闭练习与摄影对照。各 4 次调用，全程未手改，确认保存并重启核对记录和磁盘。样稿为 362 和 345 个非空白字符，保留十五分钟、08:15 待核实、确认前不得补写，以及曝光时间与构图不变、曝光时间不同不能直接比较的限制。
@@ -153,6 +159,8 @@ AI-10 的客户端实测等待独立测试库注册。Windows 和 Linux 的实�
 
 ## 当前问题
 
+AI-26 仍缺 Windows 真实模型与搜索、三个实体手机场景和两个桌面可信签名，另需 Mac 公证、系统隐私弹窗、Windows 人工向导及新人试用。Docker 限站检索三次无候选，直接读官网和 GitHub 搜索正文成功。模板发行暂用本地镜像模拟递增版本，正式附件联调待办。版本检查提示开发仓库历史含旧工作记忆，公开源码请使用核对过的独立导出。
+
 AI-25 数值、时刻和比较条件检查只能识别一部分明确冲突，无法判断所有推理。短选段和小模型仍可能出现重复表述、过短或无效的 JSON，成稿需要人工审阅。双栈重试依赖可用的 IPv4 出口。暂无本轮 Windows、AMD64、真人或签名验收。
 
 AI-24 极短材料及部分摄影输入仍可能触发小模型格式错误。校验可拒绝错误结构，无法判定所有释义和推理是否准确。页面读取仍取决于上游可用性和网络条件。此次开发实测不改变 AI-23 对原候选包的计数。
@@ -176,6 +184,8 @@ AI-16 的 Windows 本机启动、干净机器安装及 Docker 真实模型调用
 本地生成验证没有阻塞。真实客户端授权、跨机器协作和退役资源清理见[问题记录](issues.md)。
 
 ## 下一步
+
+AI-26 安排真实服务、设备、发行身份及五人试用，另查不同上游的限站检索可用性。正式模板请从独立导出制作新的稳定版附件，按旧版本实际来源试装。任何换包、签名或源码更改都要重新核对指纹，不复用旧回执。
 
 AI-25 下次候选从已审阅提交重新导出，按新包指纹重测三轮默认练习、摄影对照和 Docker 真实取证。开发证据在本机 `packaging/candidates/ai25-dev/`，不得沿用为新候选的验收回执。
 

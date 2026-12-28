@@ -28,6 +28,9 @@ def output(result, machine):
         print(*result["notes"],sep="\n")
         if result["mode"]=="separate":
             print("无法核实原版，只在旁边生成独立副本，保留旧安装。")
+        if result.get("requiredReleaseFiles"):
+            print("新版新增了受管路径。请先另存个人修改，核对以下文件的发行版内容，或取消升级。")
+            print(*result["requiredReleaseFiles"], sep="\n")
         for name, action in result["actions"].items():
             print(action, name)
         print("仅预览，尚未写入安装目录")
@@ -76,9 +79,13 @@ def execute(args):
         if result["conflicts"]:
             for name in result["conflicts"]:
                 print("冲突",name,result["diffs"][name])
-                print("手工编辑时将结果放在",safe(cache,"manual/"+name))
-                mode = input("保留本地 l / 采用目标 r / 已手工编辑 m / 取消 [默认] ").lower()
-                if mode not in ("l","r","m"):
+                if name in result.get("requiredReleaseFiles", []):
+                    prompt, allowed = "已另存个人修改并核对，采用发行版 r / 取消 [默认] ", ("r",)
+                else:
+                    print("手工编辑时将结果放在",safe(cache,"manual/"+name))
+                    prompt, allowed = "保留本地 l / 采用目标 r / 已手工编辑 m / 取消 [默认] ", ("l","r","m")
+                mode = input(prompt).lower()
+                if mode not in allowed:
                     print("已取消")
                     return
                 key = resolve(cache,plan,[dict(l="local",r="remote",m="manual")[mode]+":"+name])

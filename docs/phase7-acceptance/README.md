@@ -1,5 +1,7 @@
 # Study System 0.1.0 阶段 7 验收报告
 
+最新复验请看 [aa37f49 新候选报告](aa37f49/README.md)。下文保留 ca6d32a 原包结论与对应回执。
+
 2026-12-27 · [候选源码 ca6d32a](https://github.com/Treasoni/study-system/commit/ca6d32acddc1a2f6f5a7fd8798bec2da04474b76) · **暂缓公开发布**。82 项必验检查中 75 项通过、7 项待实测。默认开启练习时，青禾站案例连续三次无法自动成稿。Docker ARM64 取得了搜索候选，但未能读取正文。这两项风险需要在下一版重点复验。
 
 [逐项记录](acceptance.json) · [模型与联网复验](evidence/provider-report.md) · [脱敏观测数据](evidence/observations.json) · [五人试用表](试用记录.md) · [安装和恢复](../phase7.md) · [旧候选 9636141 报告](https://github.com/Treasoni/study-system/blob/0d7671e3de63aff69cb59ea61e7782290bde7fad/docs/phase7-acceptance/README.md)

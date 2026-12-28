@@ -1,0 +1,261 @@
+{
+  "commit": "aa37f49e929f63a73fc896339c8240beab5cf2c8",
+  "snapshot": "c2841b1fd5db3bf2c1b8b10e7c456a165617324fda79387b6821804a13686c40",
+  "files": 395,
+  "workflowCommit": "ced1bceeb1f1825335780e548086e6c7faec1310",
+  "workflow": "https://github.com/Treasoni/study-system/actions/runs/52259343855",
+  "packages": {
+    "windows": {
+      "fingerprint": "a6a22a94d795ccb355663eb86524a3fe048e4d533f5a132323b7c460ad370ac3",
+      "native": true,
+      "payload": {
+        "bytes": 163451500,
+        "name": "Study-System-0.1.0-win32-x64.exe",
+        "sha256": "3094538f74eab506a516f357bfc4074b765b3961b3ff9fecaddf5d4030db5f4b"
+      }
+    },
+    "macos": {
+      "fingerprint": "3a702f8a56dafcf51999b61811e81ee6945dadac5bb86386492e6a9bef37c051",
+      "native": true,
+      "payload": {
+        "bytes": 137485136,
+        "name": "Study-System-0.1.0-darwin-arm64.dmg",
+        "sha256": "e37ad0529dc02d283d520c24555bdd3a6d3a3d3f7c728d2614e4614e4e2749b8"
+      }
+    },
+    "docker": {
+      "fingerprint": "f5920c784225932ae2c24f4ea15270b7226ba24ed922bff55bc946028dd95ee3",
+      "native": true,
+      "payload": {
+        "bytes": 85817132,
+        "name": "study-system-linux-arm64.tar.gz",
+        "sha256": "f1506dea065751f58a9f2aecb15699204140514b5958bd9b990587ee3a276124"
+      }
+    },
+    "docker-amd64": {
+      "fingerprint": "e4e99ae200525a81847d5a236ea8b797d82e46d6d5d1ddb8ac1498496433842c",
+      "native": true,
+      "payload": {
+        "bytes": 86212229,
+        "name": "study-system-linux-amd64.tar.gz",
+        "sha256": "f6e4c708f635d5031e5bcaef0daaa449cdd97529a2bf73f234399c2934896f32"
+      }
+    },
+    "macos-ci": {
+      "fingerprint": "cf7810c04a3578cb14d9cbdf1d6e2656997160b87a376912eeb0a2ff4fb56eae",
+      "native": true,
+      "payload": {
+        "bytes": 136178426,
+        "name": "Study-System-0.1.0-darwin-arm64.dmg",
+        "sha256": "c648352a3e5a7026ad0e41a3f9d0d3ef27012f32cb2c51132fbbf7f714fa5bcd"
+      }
+    },
+    "windows-cross": {
+      "fingerprint": "1462e5cb6743a9656088232bb62829f5c7e3b82f8e971d870472bb261ee692d4",
+      "native": false,
+      "payload": {
+        "bytes": 163446557,
+        "name": "Study-System-0.1.0-win32-x64.exe",
+        "sha256": "5592a6d11e7ed7787d36ae5b8f59ba52441e0e66c0ab830b741714cf56f1619f"
+      }
+    }
+  },
+  "ci": {
+    "windows": {
+      "url": "https://github.com/Treasoni/study-system/actions/runs/52259343855/job/161609109663",
+      "artifactId": 18035507635,
+      "archive": "sha256:f9a4a6cc89d50aedf917fca8b694af82a688d33167f8c211dd51e15ea2e8648c",
+      "passes": 207,
+      "conclusion": "success"
+    },
+    "docker": {
+      "url": "https://github.com/Treasoni/study-system/actions/runs/52259343855/job/161609110141",
+      "artifactId": 18034174933,
+      "archive": "sha256:e59116fae6796bea8f80a1d2d77722021a51caab48e3388404cefca3d567128b",
+      "passes": 206,
+      "conclusion": "success"
+    },
+    "macos": {
+      "url": "https://github.com/Treasoni/study-system/actions/runs/52259343855/job/161625126361",
+      "artifactId": 18038146010,
+      "archive": "sha256:14c31af92494217851e808dd3aaa93d0fc692b8afb28abd211f4c2b70493f688",
+      "passes": 206,
+      "conclusion": "success"
+    }
+  },
+  "checks": {
+    "windows": 23,
+    "macos": 25,
+    "docker": 27
+  },
+  "macos": {
+    "model": "mlx-community/Qwen2.5-1.5B-Instruct-4bit",
+    "revision": "8b403126fc14f14cfc99bb4cfa72ecbc129ea677",
+    "runtimePassed": 93,
+    "runs": {
+      "station-cold": {
+        "calls": 4,
+        "tokens": 1999,
+        "size": 362,
+        "status": "ready",
+        "questions": 1,
+        "manualChanges": 0,
+        "notesUntouched": true,
+        "sha256": "a2040629377bc1de8b5e9b22b5ed1981b9156fe66c1e3b8e30c458dfc6ab0d91",
+        "reopen": true,
+        "sourceIncluded": true
+      },
+      "photo": {
+        "calls": 4,
+        "tokens": 1773,
+        "size": 345,
+        "status": "ready",
+        "questions": 1,
+        "manualChanges": 0,
+        "notesUntouched": true,
+        "sha256": "b6506723b50f1c76e72a4104260fa8abe934f78eff345da795a0dcde35644ccf",
+        "reopen": true,
+        "sourceIncluded": true
+      },
+      "station-on": {
+        "calls": 4,
+        "tokens": 1999,
+        "size": 362,
+        "status": "ready",
+        "questions": 1,
+        "manualChanges": 0,
+        "notesUntouched": true,
+        "sha256": "66d8abc87f2a967e0694c914fd5d69e442eb13f396e258baf47a76ebe9489607",
+        "reopen": true,
+        "sourceIncluded": true
+      },
+      "station-yes": {
+        "calls": 4,
+        "tokens": 1999,
+        "size": 362,
+        "status": "ready",
+        "questions": 1,
+        "manualChanges": 0,
+        "notesUntouched": true,
+        "sha256": "a2040629377bc1de8b5e9b22b5ed1981b9156fe66c1e3b8e30c458dfc6ab0d91",
+        "reopen": true,
+        "sourceIncluded": true
+      },
+      "station-no": {
+        "calls": 4,
+        "tokens": 1936,
+        "size": 362,
+        "status": "ready",
+        "questions": 0,
+        "manualChanges": 0,
+        "notesUntouched": true,
+        "sha256": "434b6b2e95f396bd2311bf7f54d29368e14726b22d8933a5722edd6fd0f379b4",
+        "reopen": true,
+        "sourceIncluded": true
+      }
+    },
+    "clockTests": {
+      "correct": 3,
+      "rejected": 4
+    },
+    "shortAnswerRestored": true,
+    "answerReopened": true,
+    "webAnswer": [
+      {
+        "chars": 2191,
+        "version": "47f0f18c50fb21b9725b94ed73e6fd18e5cfbfaab2129ae245591b6409bce127",
+        "hasGETandPOST": true,
+        "sourceId": "S1",
+        "answerMatches": true,
+        "cited": true
+      }
+    ]
+  },
+  "docker": {
+    "probes": [
+      {
+        "status": "completed",
+        "sourceCount": 1,
+        "sharedWithModel": false,
+        "request": "direct",
+        "sources": [
+          {
+            "id": "S1",
+            "kind": "url",
+            "bodyChars": 2191,
+            "hasGET": true,
+            "hasPOST": true,
+            "version": "47f0f18c50fb21b9725b94ed73e6fd18e5cfbfaab2129ae245591b6409bce127"
+          }
+        ]
+      },
+      {
+        "status": "blocked",
+        "code": "PAGE_FAILED",
+        "sourceCount": 1,
+        "sharedWithModel": false,
+        "request": "multi",
+        "sources": [
+          {
+            "id": "S1",
+            "kind": "url",
+            "bodyChars": 2191,
+            "hasGET": true,
+            "hasPOST": true,
+            "version": "47f0f18c50fb21b9725b94ed73e6fd18e5cfbfaab2129ae245591b6409bce127"
+          }
+        ]
+      },
+      {
+        "status": "blocked",
+        "code": "SEARCH_UNAVAILABLE",
+        "sourceCount": 0,
+        "sharedWithModel": false,
+        "request": "search",
+        "sources": []
+      },
+      {
+        "status": "completed",
+        "sourceCount": 1,
+        "sharedWithModel": false,
+        "request": "github",
+        "sources": [
+          {
+            "id": "S1",
+            "kind": "searxng",
+            "bodyChars": 2400,
+            "hasGET": false,
+            "hasPOST": false,
+            "version": "9c589e32713c88bd691fc47a98e636fb665deb23d2eeacd95f55fe55b2734c10"
+          }
+        ]
+      },
+      {
+        "status": "blocked",
+        "code": "SEARCH_UNAVAILABLE",
+        "sourceCount": 0,
+        "sharedWithModel": false,
+        "request": "search",
+        "sources": []
+      },
+      {
+        "status": "blocked",
+        "code": "SEARCH_UNAVAILABLE",
+        "sourceCount": 0,
+        "sharedWithModel": false,
+        "request": "search",
+        "sources": []
+      }
+    ],
+    "reopenedCount": 6,
+    "recovery": {
+      "readReopened": true,
+      "stationLength": 499,
+      "noSecretsInProvidersDevicesDb": true,
+      "secretMarkers": 4,
+      "deleteSession": true,
+      "revokedRead": 401,
+      "revokedWrite": 401
+    }
+  }
+}

@@ -14,7 +14,7 @@ from pathlib import Path
 from study import npm_command, snapshot_copy, RUNTIME
 from study_paths import linked
 from .plan import (atomic, context, decode, freeze, pack, read, safe,
-                   save, snapshot, original, run_state)
+                   save, snapshot, original, run_state, policy_expands)
 from .releases import check, digest, encode, git, listing, tree, unique
 
 
@@ -195,8 +195,15 @@ def apply(root, key, plan):
     config, cache = context(root)
     unique(plan["before"])
     check(plan["after"].keys()==plan["before"].keys(), "预览文件范围异常")
-    original(plan["new"])
+    incoming = original(plan["new"])
     before, after = decode(plan["before"]), decode(plan["after"])
+    # A preview is read by the newer client. Keeping the previous export
+    # policy could leave the installed client unable to read its own archive.
+    if plan["action"] == "install" and after.get("src/export.py") != incoming.get("src/export.py"):
+        prior = original(plan["old"]) if plan["old"] else {}
+        check(not policy_expands(prior, incoming),
+              "合并后的更新器可能无法读取目标发行包，尚未写入。请保留本地改动的副本，"
+              "从新版目录重新预览，核对 src/export.py 的发行版内容。")
     info = plan["new"]["info"]
     pkg = json.loads(after["package.json"])
     check("v"+pkg["version"]==plan["target"] and pkg["study"]==info["study"],
