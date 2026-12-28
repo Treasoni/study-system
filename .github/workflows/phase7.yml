@@ -3,7 +3,7 @@ name: Verify reviewed Study System candidates
 on:
   # Only an explicit review or a change to this check starts the native matrix.
   push:
-    branches: [feature/visual-app]
+    branches: [feature/visual-app, release/v0.1.0]
     paths:
       - .github/phase7-review.json
       - .github/workflows/phase7.yml
