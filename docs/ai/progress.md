@@ -2,6 +2,8 @@
 
 ## 已完成
 
+[AI-28](tasks.md) 将[工作台新手指南](../phase7.md)放到 README 首屏，从示例库、自己的讲义和已有笔记三个入口讲解。保留原备份恢复和构建说明。可独立分享的[离线网页版](../guides/workbench-0.1.0.html)和 [19 页 PDF](../guides/workbench-0.1.0.pdf) 均内嵌 17 张示例截图，已与本机原件逐字节核对。
+
 [AI-27](tasks.md) 在 `release/v0.1.0` 修复 Rulesync 测试遗漏分版本报告的问题。[源码 CI](https://github.com/Treasoni/study-system/actions/runs/52436396323) 通过后，以 `379e123` 为候选源码推送审阅清单 `7da620f`。[清单提交校验](https://github.com/Treasoni/study-system/actions/runs/52438644437)和[三端原生打包](https://github.com/Treasoni/study-system/actions/runs/52438644423)均通过。两项 macOS 任务首次排队被取消，单独重试成功。[阶段 7 复验](../phase7-acceptance/379e123/README.md)通过旧版升级专项，仍暂缓公开发布。
 
 [AI-26](tasks.md) 在 `release/v0.1.0` 独立工作树完成[旧模板升级](../distribution.md#旧安装一次性接入)，重新打包并复核[应用候选 aa37f49](../phase7-acceptance/aa37f49/README.md)。[ced1bce](https://github.com/Treasoni/study-system/commit/ced1bceeb1f1825335780e548086e6c7faec1310) 只包含审阅清单与打包工作流。模板兼容改动单独验证，未打入该候选。
@@ -59,6 +61,8 @@ AI-03 为仍调用旧 Stop 路径的 Codex 会话保留了兼容入口。新旧�
 AI-10 的客户端实测等待独立测试库注册。Windows 和 Linux 的实际结果待各自运行器给出。接手前请核实当前分支、暂存区和未跟踪文件。
 
 ## 验证记录
+
+- AI-28 对照界面与现有端到端测试，使用隔离数据目录的本机工作台和 Playwright 验证选段、确认保存和重开、暂存后续写、另存副本、按通知更新与恢复、排版下载、离线资料研究。阻断站外请求，未连接真实模型。用 `pdfinfo`、`pdftoppm` 和文本提取检查 19 页，浏览器验证 375 像素宽度下的跳转与放大。三种格式的 18 节标题、PDF 目录和新增文档链接均已核对。`npm run ai:check`、`git diff --check` 和 `node --test tests/rulesync.test.mjs`（9 项）通过。
 
 - AI-27 本机 `npm test` 通过 53 项 Python、89 项 Node 和维护检查。`npm run test:distribution` 离线完成全新安装、稳定版快进、ZIP 冲突合并和恢复。`npm run study:release` 通过模板版本检查，仍有历史工作记忆提示。CI 在全新导出上重新验证交接文档，Windows 通过 86 项 Node 测试，macOS 与 Ubuntu 各通过 89 项。
 - AI-27 以 `npm run app:candidate` 导出、核验 395 个文件，清单提交 `7da620f` 只指向已审阅的 `379e123`。本机 `packaging/candidates/phase7-379e123/` 保留原包与证据。`npm run app:acceptance -- check` 返回 2，Windows 23/27、Mac 25/27、Docker 27/28。云端与本机产物指纹分列。
@@ -167,6 +171,8 @@ AI-10 的客户端实测等待独立测试库注册。Windows 和 Linux 的实�
 
 ## 当前问题
 
+AI-28 使用桌面宽度的本机网页截图，未模拟系统原生对话框。教学中的 AI、联网与跨设备步骤基于现有实现和验收记录。真实手机和新人试用仍待验证。
+
 AI-27 实体手机三项、Windows 真实模型和搜索、两个桌面可信签名及 Mac 公证待补。未开展五人试用。Docker 限定站点检索成功 2/3 次，模型有局部重复。旧安装升级仅使用隔离镜像和合成数据。
 
 AI-26 仍缺 Windows 真实模型与搜索、三个实体手机场景和两个桌面可信签名，另需 Mac 公证、系统隐私弹窗、Windows 人工向导及新人试用。Docker 限站检索三次无候选，直接读官网和 GitHub 搜索正文成功。模板发行暂用本地镜像模拟递增版本，正式附件联调待办。版本检查提示开发仓库历史含旧工作记忆，公开源码请使用核对过的独立导出。
@@ -194,6 +200,8 @@ AI-16 的 Windows 本机启动、干净机器安装及 Docker 真实模型调用
 本地生成验证没有阻塞。真实客户端授权、跨机器协作和退役资源清理见[问题记录](issues.md)。
 
 ## 下一步
+
+AI-28 试用时将图文教程一并交给新人，记录首次打开、找到草稿、区分另存与写回时遇到的问题。若按钮或流程发生变化，同步更新截图和文字。
 
 AI-27 按[新报告](../phase7-acceptance/379e123/README.md)补齐真机、签名、手工安装和试用记录，待真实稳定版附件可用时复验旧安装下载与接入。变更签名、构建或版本后重新核对对应包的指纹与证据。
 

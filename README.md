@@ -1,8 +1,10 @@
 # Study System
 
-Study System 面向学习笔记生产。你可以在 Codex 中收集资料，在 Claude Code 中继续写作，再将确认过的内容发布到 Obsidian。两个客户端读取同一套规则、工作流和项目记忆。
+第一次用桌面或网页工作台，请先读 **[工作台新手指南](docs/phase7.md)**。跟着「夜景摄影示例库」保存第一篇笔记，无需密钥或个人资料。已有笔记想改，可以直接从[笔记工作台的整理练习](docs/phase7.md#08-用笔记工作台调整顺序)开始。当前为候选版，请用笔记副本试用。
 
-第一次使用图形界面，可以先读[安装、离线练习与备份恢复](docs/phase7.md)。从「入门指南」打开夜景摄影示例库，不用先接模型或授权个人笔记。当前安装包只用于预览，正式支持范围待逐平台验收。
+[查看图文 PDF（19 页）](https://github.com/Treasoni/study-system/blob/release/v0.1.0/docs/guides/workbench-0.1.0.pdf) · [下载离线网页版](https://github.com/Treasoni/study-system/raw/refs/heads/release/v0.1.0/docs/guides/workbench-0.1.0.html)。下载 HTML 文件后用浏览器打开，点击截图可放大。
+
+Study System 面向学习笔记生产。你可以在 Codex 中收集资料，在 Claude Code 中继续写作，再将确认过的内容发布到 Obsidian。两个客户端读取同一套规则、工作流和项目记忆。
 
 从源码试用图形界面，请按[本机工作台](docs/phase1.md)启动。可以直接用自己的讲义做第一篇[学习笔记](docs/phase3.md)，无需密钥。还可以从[资料研究](docs/phase2.md)选取原文，按自己的写法生成大纲、样稿、章节和自测。联网和模型调用分别授权。处理已有笔记时，打开[单篇笔记工作台](docs/phase4.md)整理、更新或美化，逐项预览后再决定是否写回。多篇操作集中在[知识库管理](docs/phase5.md)，支持导入副本、批量更新、分组整合和整理目录。同一个人在多台设备间接续任务时，可按[自部署与多设备](docs/phase6.md)启动服务器，用手机浏览器审阅，或从桌面「工作区」菜单连接。[阶段 0 试装](docs/phase0.md)保留独立的骑行改稿练习。
 
