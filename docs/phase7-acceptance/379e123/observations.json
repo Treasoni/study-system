@@ -1,0 +1,454 @@
+{
+  "commit": "379e123d681f0fcb5187ed7f70cc03dcb13784b0",
+  "snapshot": "e287303b65286ca6199e6451d502522e0a6d016131176e4fbea2af4a413e7f50",
+  "files": 395,
+  "workflowCommit": "7da620f18eaf11a842f0c9499e006aed79760ea9",
+  "workflow": "https://github.com/Treasoni/study-system/actions/runs/52438644423",
+  "packages": {
+    "windows": {
+      "fingerprint": "79bf3957353ef4f7d945ed41cf37a66ded932153a47bfe86dbd4b9566cd9206c",
+      "native": true,
+      "payload": {
+        "bytes": 163451389,
+        "name": "Study-System-0.1.0-win32-x64.exe",
+        "sha256": "c233d6288e23c698a7db53d629bcb6a13fb4e235cb9c4d451cc6c566b2ee30dc"
+      }
+    },
+    "macos": {
+      "fingerprint": "31bfa0c4f20409002708b1b1c91b16f9e18727761537bde089f86f8445f02bd7",
+      "native": true,
+      "payload": {
+        "bytes": 137514014,
+        "name": "Study-System-0.1.0-darwin-arm64.dmg",
+        "sha256": "52f308e095d59cb1907e14c737404a5f208635976930358619b767a244629180"
+      }
+    },
+    "docker": {
+      "fingerprint": "ff141ee0be1be9eb14317c3aeed416791acf9039a298933bfaf9d0bc909c2cb7",
+      "native": true,
+      "payload": {
+        "bytes": 85882658,
+        "name": "study-system-linux-arm64.tar.gz",
+        "sha256": "f611555f6a1f38ec77a527d49419a615ffec87e1d5cb0f61b0584377db6e2cdc"
+      }
+    },
+    "docker-amd64": {
+      "fingerprint": "561cdf1d34bb48d2924cc397ec0207c5bf142bade4c3991cca03fbb4555c645c",
+      "native": true,
+      "payload": {
+        "bytes": 86212396,
+        "name": "study-system-linux-amd64.tar.gz",
+        "sha256": "de45faf17a5e2ed186279c2d499b50165fd5bf602a621fb1c4b1e2a4120755b1"
+      }
+    },
+    "macos-ci": {
+      "fingerprint": "69f533aae2766e2a8623b3f3c7d74aaad33678aa71d9bd6691d963865320e3bd",
+      "native": true,
+      "payload": {
+        "bytes": 136178562,
+        "name": "Study-System-0.1.0-darwin-arm64.dmg",
+        "sha256": "7acd9e3657e2234ac534ea6558905ba0fc80038de105e3ac02ac5cfec188e3f1"
+      }
+    }
+  },
+  "ci": {
+    "windows": {
+      "url": "https://github.com/Treasoni/study-system/actions/runs/52438644423/job/162215883978",
+      "artifactId": 18108654587,
+      "archive": "sha256:eb95e1c00c6761e8d4d5027fe6d7f14908acc943cdad8ad46f341e251cb4a2b5",
+      "passes": 207,
+      "conclusion": "success"
+    },
+    "docker": {
+      "url": "https://github.com/Treasoni/study-system/actions/runs/52438644423/job/162215884229",
+      "artifactId": 18110541010,
+      "archive": "sha256:a31f0b084b6a27b9a1a98e71a451259e9c6006402b60edf93c208340ab823461",
+      "passes": 206,
+      "conclusion": "success"
+    },
+    "macos": {
+      "url": "https://github.com/Treasoni/study-system/actions/runs/52438644423/job/162222655347",
+      "artifactId": 18111557484,
+      "archive": "sha256:610c6be474aaabf0d677268c5e0a6147e2e32edd522f6e63f1c860860e8cbe46",
+      "passes": 206,
+      "conclusion": "success"
+    }
+  },
+  "checks": {
+    "windows": 23,
+    "macos": 25,
+    "docker": 27
+  },
+  "macos": {
+    "model": "mlx-community/Qwen2.5-1.5B-Instruct-4bit",
+    "revision": "8b403126fc14f14cfc99bb4cfa72ecbc129ea677",
+    "runtimePassed": 93,
+    "runs": {
+      "station-cold": {
+        "calls": 4,
+        "tokens": 1999,
+        "size": 362,
+        "status": "ready",
+        "questions": 1,
+        "manualChanges": 0,
+        "notesUntouched": true,
+        "sha256": "a2040629377bc1de8b5e9b22b5ed1981b9156fe66c1e3b8e30c458dfc6ab0d91",
+        "reopen": true,
+        "sourceIncluded": true
+      },
+      "photo": {
+        "calls": 4,
+        "tokens": 1773,
+        "size": 345,
+        "status": "ready",
+        "questions": 1,
+        "manualChanges": 0,
+        "notesUntouched": true,
+        "sha256": "b6506723b50f1c76e72a4104260fa8abe934f78eff345da795a0dcde35644ccf",
+        "reopen": true,
+        "sourceIncluded": true
+      },
+      "station-on": {
+        "calls": 4,
+        "tokens": 1999,
+        "size": 362,
+        "status": "ready",
+        "questions": 1,
+        "manualChanges": 0,
+        "notesUntouched": true,
+        "sha256": "66d8abc87f2a967e0694c914fd5d69e442eb13f396e258baf47a76ebe9489607",
+        "reopen": true,
+        "sourceIncluded": true
+      },
+      "station-yes": {
+        "calls": 4,
+        "tokens": 1999,
+        "size": 362,
+        "status": "ready",
+        "questions": 1,
+        "manualChanges": 0,
+        "notesUntouched": true,
+        "sha256": "a2040629377bc1de8b5e9b22b5ed1981b9156fe66c1e3b8e30c458dfc6ab0d91",
+        "reopen": true,
+        "sourceIncluded": true
+      },
+      "station-no": {
+        "calls": 4,
+        "tokens": 1936,
+        "size": 362,
+        "status": "ready",
+        "questions": 0,
+        "manualChanges": 0,
+        "notesUntouched": true,
+        "sha256": "434b6b2e95f396bd2311bf7f54d29368e14726b22d8933a5722edd6fd0f379b4",
+        "reopen": true,
+        "sourceIncluded": true
+      }
+    },
+    "clockTests": {
+      "correct": 3,
+      "rejected": 4
+    },
+    "shortAnswerRestored": true,
+    "answerReopened": true,
+    "webAnswer": [
+      {
+        "chars": 2191,
+        "version": "47f0f18c50fb21b9725b94ed73e6fd18e5cfbfaab2129ae245591b6409bce127",
+        "hasGETandPOST": true,
+        "sourceId": "S1",
+        "answerMatches": true,
+        "cited": true
+      }
+    ],
+    "upgrade": [
+      {
+        "previous": "2d579bacded1ac2606ea28a37e93ada036e3048e",
+        "dmgSha256": "52f308e095d59cb1907e14c737404a5f208635976930358619b767a244629180",
+        "checks": [
+          "cancel-upgrade",
+          "clean-install",
+          "deny-then-grant",
+          "upgrade",
+          "cancel-restore",
+          "rollback",
+          "restore-with-attachments"
+        ]
+      },
+      {
+        "previous": "aa37f49e929f63a73fc896339c8240beab5cf2c8",
+        "dmgSha256": "52f308e095d59cb1907e14c737404a5f208635976930358619b767a244629180",
+        "checks": [
+          "cancel-upgrade",
+          "clean-install",
+          "deny-then-grant",
+          "upgrade",
+          "cancel-restore",
+          "rollback",
+          "restore-with-attachments"
+        ]
+      }
+    ]
+  },
+  "docker": {
+    "probes": [
+      {
+        "status": "completed",
+        "sourceCount": 1,
+        "sharedWithModel": false,
+        "request": "direct",
+        "sources": [
+          {
+            "id": "S1",
+            "kind": "url",
+            "bodyChars": 2191,
+            "hasGET": true,
+            "hasPOST": true,
+            "version": "47f0f18c50fb21b9725b94ed73e6fd18e5cfbfaab2129ae245591b6409bce127"
+          }
+        ]
+      },
+      {
+        "status": "blocked",
+        "code": "PAGE_FAILED",
+        "sourceCount": 1,
+        "sharedWithModel": false,
+        "request": "multi",
+        "sources": [
+          {
+            "id": "S1",
+            "kind": "url",
+            "bodyChars": 2191,
+            "hasGET": true,
+            "hasPOST": true,
+            "version": "47f0f18c50fb21b9725b94ed73e6fd18e5cfbfaab2129ae245591b6409bce127"
+          }
+        ]
+      },
+      {
+        "status": "completed",
+        "sourceCount": 1,
+        "sharedWithModel": false,
+        "request": "github",
+        "sources": [
+          {
+            "id": "S1",
+            "kind": "searxng",
+            "bodyChars": 2400,
+            "hasGET": false,
+            "hasPOST": false,
+            "version": "7ad925a9cd52d3daad1c90da81248f2edf86b28ecbc611d6634fbddfa4d645df"
+          }
+        ]
+      },
+      {
+        "status": "completed",
+        "sourceCount": 1,
+        "sharedWithModel": false,
+        "request": "search",
+        "sources": [
+          {
+            "id": "S1",
+            "kind": "searxng",
+            "bodyChars": 2191,
+            "hasGET": true,
+            "hasPOST": true,
+            "version": "47f0f18c50fb21b9725b94ed73e6fd18e5cfbfaab2129ae245591b6409bce127"
+          }
+        ]
+      },
+      {
+        "status": "completed",
+        "sourceCount": 1,
+        "sharedWithModel": false,
+        "request": "search",
+        "sources": [
+          {
+            "id": "S1",
+            "kind": "searxng",
+            "bodyChars": 2191,
+            "hasGET": true,
+            "hasPOST": true,
+            "version": "47f0f18c50fb21b9725b94ed73e6fd18e5cfbfaab2129ae245591b6409bce127"
+          }
+        ]
+      },
+      {
+        "status": "blocked",
+        "code": "SEARCH_UNAVAILABLE",
+        "sourceCount": 0,
+        "sharedWithModel": false,
+        "request": "search",
+        "sources": []
+      }
+    ],
+    "reopenedCount": 6,
+    "recovery": {
+      "readReopened": true,
+      "stationLength": 499,
+      "noSecretsInProvidersDevicesDb": true,
+      "secretMarkers": 4,
+      "deleteSession": true,
+      "revokedRead": 401,
+      "revokedWrite": 401
+    },
+    "upgrade": [
+      {
+        "commit": "aa37f49e929f63a73fc896339c8240beab5cf2c8",
+        "fingerprint": "f5920c784225932ae2c24f4ea15270b7226ba24ed922bff55bc946028dd95ee3",
+        "architecture": "linux/arm64"
+      },
+      {
+        "commit": "ca6d32acddc1a2f6f5a7fd8798bec2da04474b76",
+        "fingerprint": "19dc6a0e5a9891ffe92a04682102a4f59dba40a61bed82702329346927d367cc",
+        "architecture": "linux/arm64"
+      }
+    ],
+    "upgradeChecks": {
+      "oldSchema": 11,
+      "newSchema": 11,
+      "attachmentBytes": 68,
+      "corruptedAttachmentRejected": true,
+      "unconfirmedSave": 403,
+      "restoreIntoExistingTargetRejected": true
+    }
+  },
+  "validation": {
+    "sha": "379e123d681f0fcb5187ed7f70cc03dcb13784b0",
+    "url": "https://github.com/Treasoni/study-system/actions/runs/52436396323",
+    "jobs": [
+      {
+        "name": "validate (windows-latest)",
+        "url": "https://github.com/Treasoni/study-system/actions/runs/52436396323/job/162208435027",
+        "conclusion": "success",
+        "evidence": [
+          "Ran 53 tests in 108.375s",
+          "✔ both entry points lead to the same handoff and invalid memory is rejected (3792.7428ms)",
+          "ℹ tests 86",
+          "ℹ pass 86",
+          "ℹ fail 0",
+          "ℹ skipped 0",
+          "All Study System validations passed.",
+          "✔ both entry points lead to the same handoff and invalid memory is rejected (3187.3975ms)",
+          "ℹ tests 9",
+          "ℹ pass 9",
+          "ℹ fail 0",
+          "ℹ skipped 0",
+          "Clean public snapshot, install and local stable upgrade passed.",
+          "Release ZIP merge and backup restore passed."
+        ]
+      },
+      {
+        "name": "validate (macos-latest)",
+        "url": "https://github.com/Treasoni/study-system/actions/runs/52436396323/job/162208435235",
+        "conclusion": "success",
+        "evidence": [
+          "Ran 53 tests in 44.670s",
+          "✔ both entry points lead to the same handoff and invalid memory is rejected (2106.640958ms)",
+          "ℹ tests 89",
+          "ℹ pass 89",
+          "ℹ fail 0",
+          "ℹ skipped 0",
+          "All Study System validations passed.",
+          "✔ both entry points lead to the same handoff and invalid memory is rejected (2070.745541ms)",
+          "ℹ tests 9",
+          "ℹ pass 9",
+          "ℹ fail 0",
+          "ℹ skipped 0",
+          "Clean public snapshot, install and local stable upgrade passed.",
+          "Release ZIP merge and backup restore passed."
+        ]
+      },
+      {
+        "name": "validate (ubuntu-latest)",
+        "url": "https://github.com/Treasoni/study-system/actions/runs/52436396323/job/162208435255",
+        "conclusion": "success",
+        "evidence": [
+          "Ran 53 tests in 28.459s",
+          "✔ both entry points lead to the same handoff and invalid memory is rejected (2311.032629ms)",
+          "ℹ tests 89",
+          "ℹ pass 89",
+          "ℹ fail 0",
+          "ℹ skipped 0",
+          "All Study System validations passed.",
+          "✔ both entry points lead to the same handoff and invalid memory is rejected (2177.123641ms)",
+          "ℹ tests 9",
+          "ℹ pass 9",
+          "ℹ fail 0",
+          "ℹ skipped 0",
+          "Clean public snapshot, install and local stable upgrade passed.",
+          "Release ZIP merge and backup restore passed."
+        ]
+      }
+    ]
+  },
+  "reviewChecks": {
+    "commit": "7da620f18eaf11a842f0c9499e006aed79760ea9",
+    "source": "379e123d681f0fcb5187ed7f70cc03dcb13784b0",
+    "snapshot": "e287303b65286ca6199e6451d502522e0a6d016131176e4fbea2af4a413e7f50",
+    "cancelledBeforeRunning": [
+      162215884201,
+      162215885562
+    ],
+    "runs": [
+      {
+        "id": 52438644423,
+        "name": "Verify reviewed Study System candidates",
+        "status": "completed",
+        "outcome": "success",
+        "jobs": [
+          {
+            "id": 162222655347,
+            "name": "candidate (macos-latest, macos)",
+            "status": "completed",
+            "outcome": "success"
+          },
+          {
+            "id": 162222657210,
+            "name": "candidate (ubuntu-latest, docker)",
+            "status": "completed",
+            "outcome": "success"
+          },
+          {
+            "id": 162222658002,
+            "name": "candidate (windows-latest, windows)",
+            "status": "completed",
+            "outcome": "success"
+          }
+        ],
+        "url": "https://github.com/Treasoni/study-system/actions/runs/52438644423"
+      },
+      {
+        "id": 52438644437,
+        "name": "Validate Study System",
+        "status": "completed",
+        "outcome": "success",
+        "jobs": [
+          {
+            "id": 162223432254,
+            "name": "validate (macos-latest)",
+            "status": "completed",
+            "outcome": "success"
+          },
+          {
+            "id": 162223433972,
+            "name": "validate (ubuntu-latest)",
+            "status": "completed",
+            "outcome": "success"
+          },
+          {
+            "id": 162223490606,
+            "name": "validate (windows-latest)",
+            "status": "completed",
+            "outcome": "success"
+          }
+        ],
+        "url": "https://github.com/Treasoni/study-system/actions/runs/52438644437"
+      }
+    ]
+  },
+  "legacyUpgrade": {
+    "file": "legacy-upgrade.json",
+    "sha256": "422c7a313b3b85559a4ecfa56f9e8d295fdad773bad42c458636c80adef5a503"
+  }
+}

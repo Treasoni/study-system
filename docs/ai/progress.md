@@ -2,6 +2,8 @@
 
 ## 已完成
 
+[AI-27](tasks.md) 在 `release/v0.1.0` 修复 Rulesync 测试遗漏分版本报告的问题。[源码 CI](https://github.com/Treasoni/study-system/actions/runs/52436396323) 通过后，以 `379e123` 为候选源码推送审阅清单 `7da620f`。[清单提交校验](https://github.com/Treasoni/study-system/actions/runs/52438644437)和[三端原生打包](https://github.com/Treasoni/study-system/actions/runs/52438644423)均通过。两项 macOS 任务首次排队被取消，单独重试成功。[阶段 7 复验](../phase7-acceptance/379e123/README.md)通过旧版升级专项，仍暂缓公开发布。
+
 [AI-26](tasks.md) 在 `release/v0.1.0` 独立工作树完成[旧模板升级](../distribution.md#旧安装一次性接入)，重新打包并复核[应用候选 aa37f49](../phase7-acceptance/aa37f49/README.md)。[ced1bce](https://github.com/Treasoni/study-system/commit/ced1bceeb1f1825335780e548086e6c7faec1310) 只包含审阅清单与打包工作流。模板兼容改动单独验证，未打入该候选。
 
 [AI-25](tasks.md) 修复候选 ca6d32a 复验中的三类问题。[本地自动写作](../phase3.md)分开处理短材料样稿、章节和自测，按段核对原文里的时刻、单位和比较条件。Docker 在代理返回双栈基准测试地址时可[按页授权解析](../phase2.md)。开发实测与候选验收分别记录，原包和历史报告保持不变。
@@ -46,8 +48,6 @@ AI-03 为仍调用旧 Stop 路径的 Codex 会话保留了兼容入口。新旧�
 
 ## 正在进行
 
-[AI-27](tasks.md) 已复现 [60285bb 的三平台校验失败](https://github.com/Treasoni/study-system/actions/runs/52272224081)。Rulesync 测试的临时目录遗漏了分版本验收报告。现同步复制文档目录，保留失效链接检查。等待修复提交通过三平台 CI 后再重新打包和复验旧版升级。
-
 [AI-23](tasks.md) 完成[阶段 7](../phase7.md)候选 ca6d32a 的原生打包与重点复验。[验收报告](https://github.com/Treasoni/study-system/blob/feature/visual-app/docs/phase7-acceptance/README.md)和逐项记录绑定新指纹。新包与原始证据在本机 `packaging/candidates/phase7-ca6d32a/`。旧候选 9636141 及 `phase7-rc/` 保留。未创建 Release。
 
 [AI-18](tasks.md) 已实现[阶段 2 资料研究](../phase2.md)。本机工作台可以只读提取讲义、文件、网页和获准笔记中的证据，也可以附加一条搜索路径或授权模型汇总。支持服务连接测试、调用上限、超时、取消、断点恢复、来源版本冲突和人工核对。真实外部服务仍待验收。
@@ -59,6 +59,10 @@ AI-03 为仍调用旧 Stop 路径的 Codex 会话保留了兼容入口。新旧�
 AI-10 的客户端实测等待独立测试库注册。Windows 和 Linux 的实际结果待各自运行器给出。接手前请核实当前分支、暂存区和未跟踪文件。
 
 ## 验证记录
+
+- AI-27 本机 `npm test` 通过 53 项 Python、89 项 Node 和维护检查。`npm run test:distribution` 离线完成全新安装、稳定版快进、ZIP 冲突合并和恢复。`npm run study:release` 通过模板版本检查，仍有历史工作记忆提示。CI 在全新导出上重新验证交接文档，Windows 通过 86 项 Node 测试，macOS 与 Ubuntu 各通过 89 项。
+- AI-27 以 `npm run app:candidate` 导出、核验 395 个文件，清单提交 `7da620f` 只指向已审阅的 `379e123`。本机 `packaging/candidates/phase7-379e123/` 保留原包与证据。`npm run app:acceptance -- check` 返回 2，Windows 23/27、Mac 25/27、Docker 27/28。云端与本机产物指纹分列。
+- AI-27 用 `c8dce5a` 与本轮真实模板同号快照验证另建副本。离线镜像模拟补丁升版，拦截陈旧预览、清单冲突和损坏备份，回退后 219 个旧文件、2 个同名原件及 8 份合成资料均保持原样。Mac 从 `2d579ba` 和 `aa37f49`、Docker 从 `ca6d32a` 和 `aa37f49` 分别验证取消、接续、回退和带图恢复。
 
 - AI-27 修复前隔离测试重现两条断链。修复后 `node --test tests/rulesync.test.mjs` 通过 9 项，包含交接文档和故意破坏链接的反例。
 
@@ -163,6 +167,8 @@ AI-10 的客户端实测等待独立测试库注册。Windows 和 Linux 的实�
 
 ## 当前问题
 
+AI-27 实体手机三项、Windows 真实模型和搜索、两个桌面可信签名及 Mac 公证待补。未开展五人试用。Docker 限定站点检索成功 2/3 次，模型有局部重复。旧安装升级仅使用隔离镜像和合成数据。
+
 AI-26 仍缺 Windows 真实模型与搜索、三个实体手机场景和两个桌面可信签名，另需 Mac 公证、系统隐私弹窗、Windows 人工向导及新人试用。Docker 限站检索三次无候选，直接读官网和 GitHub 搜索正文成功。模板发行暂用本地镜像模拟递增版本，正式附件联调待办。版本检查提示开发仓库历史含旧工作记忆，公开源码请使用核对过的独立导出。
 
 AI-25 数值、时刻和比较条件检查只能识别一部分明确冲突，无法判断所有推理。短选段和小模型仍可能出现重复表述、过短或无效的 JSON，成稿需要人工审阅。双栈重试依赖可用的 IPv4 出口。暂无本轮 Windows、AMD64、真人或签名验收。
@@ -188,6 +194,8 @@ AI-16 的 Windows 本机启动、干净机器安装及 Docker 真实模型调用
 本地生成验证没有阻塞。真实客户端授权、跨机器协作和退役资源清理见[问题记录](issues.md)。
 
 ## 下一步
+
+AI-27 按[新报告](../phase7-acceptance/379e123/README.md)补齐真机、签名、手工安装和试用记录，待真实稳定版附件可用时复验旧安装下载与接入。变更签名、构建或版本后重新核对对应包的指纹与证据。
 
 AI-26 安排真实服务、设备、发行身份及五人试用，另查不同上游的限站检索可用性。正式模板请从独立导出制作新的稳定版附件，按旧版本实际来源试装。任何换包、签名或源码更改都要重新核对指纹，不复用旧回执。
 

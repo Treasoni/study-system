@@ -1,0 +1,84 @@
+{
+  "source": "379e123d681f0fcb5187ed7f70cc03dcb13784b0",
+  "baseline": "c8dce5a9b5701ceb342e3513d595e4de18b2b249",
+  "checks": [
+    {
+      "check": "verified-exports",
+      "old": 219,
+      "new": 395,
+      "version": "1.0.0",
+      "manifest": "e287303b65286ca6199e6451d502522e0a6d016131176e4fbea2af4a413e7f50"
+    },
+    {
+      "check": "local-mirror",
+      "newFiles": 176,
+      "explicitPaths": 134,
+      "simulatedTarget": "v1.0.1",
+      "changedForFixture": [
+        "CHANGELOG.md",
+        "package-lock.json",
+        "package.json"
+      ]
+    },
+    {
+      "check": "legacy-rejection-and-same-path-protection",
+      "firstUnsupported": "apps/desktop/connect.cjs"
+    },
+    {
+      "check": "custom-allowlist-rejected",
+      "refused": [
+        "local",
+        "manual"
+      ],
+      "executedLocalPolicy": false
+    },
+    {
+      "check": "conflicts-guarded",
+      "unresolvedRefused": true,
+      "stalePreviewRefused": true,
+      "initial": {
+        "update": 27,
+        "add": 174,
+        "conflict": 2
+      }
+    },
+    {
+      "check": "verified-adoption",
+      "checkedFiles": 395,
+      "filesMatchingReleaseBytes": 394,
+      "retainedLocal": [
+        "docs/phase7.md"
+      ],
+      "acceptedRelease": [
+        "apps/desktop/connect.cjs"
+      ],
+      "updatedClientSeesCurrent": true
+    },
+    {
+      "check": "backup-verified",
+      "protectedCopies": 4,
+      "corruptionRejected": true
+    },
+    {
+      "check": "restore-verified",
+      "baselineFiles": 219,
+      "conflictingOriginals": 2,
+      "removedAdditions": 174,
+      "privateFileChecks": 8,
+      "postUpgradeFilePreserved": true,
+      "aiCheck": true,
+      "restoreConflictBlocked": true
+    },
+    {
+      "check": "unverified-same-version",
+      "baseOverrideRejected": true,
+      "mode": "separate",
+      "conflicts": 26,
+      "allReleaseFilesMatched": 395,
+      "oldFilesPreserved": 219,
+      "newClientSeesCurrent": true
+    }
+  ],
+  "snapshot": "e287303b65286ca6199e6451d502522e0a6d016131176e4fbea2af4a413e7f50",
+  "result": "pass"
+}
