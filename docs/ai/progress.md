@@ -46,6 +46,8 @@ AI-03 为仍调用旧 Stop 路径的 Codex 会话保留了兼容入口。新旧�
 
 ## 正在进行
 
+[AI-27](tasks.md) 已复现 [60285bb 的三平台校验失败](https://github.com/Treasoni/study-system/actions/runs/52272224081)。Rulesync 测试的临时目录遗漏了分版本验收报告。现同步复制文档目录，保留失效链接检查。等待修复提交通过三平台 CI 后再重新打包和复验旧版升级。
+
 [AI-23](tasks.md) 完成[阶段 7](../phase7.md)候选 ca6d32a 的原生打包与重点复验。[验收报告](https://github.com/Treasoni/study-system/blob/feature/visual-app/docs/phase7-acceptance/README.md)和逐项记录绑定新指纹。新包与原始证据在本机 `packaging/candidates/phase7-ca6d32a/`。旧候选 9636141 及 `phase7-rc/` 保留。未创建 Release。
 
 [AI-18](tasks.md) 已实现[阶段 2 资料研究](../phase2.md)。本机工作台可以只读提取讲义、文件、网页和获准笔记中的证据，也可以附加一条搜索路径或授权模型汇总。支持服务连接测试、调用上限、超时、取消、断点恢复、来源版本冲突和人工核对。真实外部服务仍待验收。
@@ -57,6 +59,8 @@ AI-03 为仍调用旧 Stop 路径的 Codex 会话保留了兼容入口。新旧�
 AI-10 的客户端实测等待独立测试库注册。Windows 和 Linux 的实际结果待各自运行器给出。接手前请核实当前分支、暂存区和未跟踪文件。
 
 ## 验证记录
+
+- AI-27 修复前隔离测试重现两条断链。修复后 `node --test tests/rulesync.test.mjs` 通过 9 项，包含交接文档和故意破坏链接的反例。
 
 - AI-26 `npm run app:candidate -- prepare` 按提交导出 395 项，独立核对内容和清单后 `verify` 通过。Mac 安装副本默认练习三轮、摄影、关闭练习和包内 93 项测试通过。Docker ARM64 重新挂载、升级、恢复、双栈逐页取证和真实模型通过，包内后端 167 项通过、1 项跳过。[原生打包 CI](https://github.com/Treasoni/study-system/actions/runs/52259343855) 三平台通过。Windows 按原生包及非管理员账户验证，交叉构建只做逐文件回读。云端 Mac 因机器不足重试后通过，云端 DMG 和 AMD64 镜像另列。运行 `npm run app:acceptance -- check` 验证原生回执与指纹，返回 2，75/82 项通过。原始材料位于本机 `packaging/candidates/phase7-aa37f49/`。
 - AI-26 `npm test` 通过 53 项 Python、89 项 Node 和维护检查。四个新增回归覆盖旧清单 ZIP 升级与回滚、保留不兼容本地策略、官方克隆快进和同号未知来源的独立接入。`npm run ai:check`、`git diff --check`、`bash .ai/scripts/audit-secrets.sh --project --strict` 和 `npm run study:release` 通过。[验收配置提交的仓库 CI](https://github.com/Treasoni/study-system/actions/runs/52259343885) 三平台通过，未包含未提交的兼容改动。
